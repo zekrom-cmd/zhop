@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Hops Arena</title>
+<meta name="claude:search" content="Schneller Browser-Shooter im Containerhafen: jeder gegen jeden mit B-Hop, Air-Strafe, Walljump, Wallrun, Slide und Greifhaken. Fünf Waffen, Bots, Punkte für krasses Movement.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- vorab -->
+<link rel="modulepreload" href="js/main.js">
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js">
+<link rel="modulepreload" href="js/lib.js">
+<link rel="modulepreload" href="js/stage.js">
+<link rel="modulepreload" href="js/world.js">
+<link rel="modulepreload" href="js/move.js">
+<link rel="modulepreload" href="js/game.js">
+<link rel="modulepreload" href="js/bus.js">
+<link rel="modulepreload" href="js/input.js">
+<link rel="modulepreload" href="js/view.js">
+<link rel="modulepreload" href="js/fx.js">
+<link rel="modulepreload" href="js/tips.js">
+<link rel="modulepreload" href="js/show.js">
+<link rel="modulepreload" href="js/ghost.js">
+<link rel="modulepreload" href="js/deeds.js">
+<link rel="modulepreload" href="js/basic.js">
+<link rel="modulepreload" href="js/math.js">
+<link rel="modulepreload" href="js/meshgen.js">
+<link rel="modulepreload" href="modules/maps/env.js">
+<link rel="modulepreload" href="js/light.js">
+<link rel="modulepreload" href="js/scenery.js">
+<link rel="modulepreload" href="js/flow.js">
+<link rel="modulepreload" href="js/hit.js">
+<link rel="modulepreload" href="js/mapkit.js">
+<link rel="modulepreload" href="modules/maps/patterns.js">
+<link rel="modulepreload" href="modules/weapons/logic.js">
+<link rel="modulepreload" href="modules/bots/index.js">
+<link rel="modulepreload" href="modules/characters/index.js">
+<link rel="modulepreload" href="modules/ui/index.js">
+<link rel="modulepreload" href="modules/weapons/index.js">
+<link rel="modulepreload" href="modules/maps/index.js">
+<link rel="modulepreload" href="modules/bots/core.js">
+<link rel="modulepreload" href="modules/bots/nav.js">
+<link rel="modulepreload" href="modules/bots/bot.js">
+<link rel="modulepreload" href="modules/bots/names.js">
+<link rel="modulepreload" href="modules/characters/rig.js">
+<link rel="modulepreload" href="modules/bots/skill.js">
+<link rel="modulepreload" href="modules/bots/senses.js">
+<link rel="modulepreload" href="modules/characters/pose.js">
+<link rel="modulepreload" href="modules/characters/burst.js">
+<link rel="modulepreload" href="modules/characters/ropes.js">
+<link rel="modulepreload" href="modules/characters/crowd.js">
+<link rel="modulepreload" href="modules/characters/skins/index.js">
+<link rel="modulepreload" href="modules/characters/models.js">
+<link rel="modulepreload" href="modules/characters/portrait.js">
+<link rel="modulepreload" href="modules/ui/fonts.js">
+<link rel="modulepreload" href="modules/ui/style.js">
+<link rel="modulepreload" href="modules/ui/settings.js">
+<link rel="modulepreload" href="modules/ui/dom.js">
+<link rel="modulepreload" href="modules/ui/icons.js">
+<link rel="modulepreload" href="modules/ui/pictures.js">
+<link rel="modulepreload" href="modules/ui/hud.js">
+<link rel="modulepreload" href="modules/ui/boards.js">
+<link rel="modulepreload" href="modules/weapons/fx/index.js">
+<link rel="modulepreload" href="modules/weapons/timing.js">
+<link rel="modulepreload" href="modules/ui/menu.js">
+<link rel="modulepreload" href="modules/weapons/hand.js">
+<link rel="modulepreload" href="modules/weapons/world-models.js">
+<link rel="modulepreload" href="modules/weapons/sound/index.js">
+<link rel="modulepreload" href="modules/bots/aim.js">
+<link rel="modulepreload" href="modules/bots/motor.js">
+<link rel="modulepreload" href="modules/characters/guns.js">
+<link rel="modulepreload" href="modules/characters/kit.js">
+<link rel="modulepreload" href="modules/characters/skins/rabbit.js">
+<link rel="modulepreload" href="modules/characters/skins/robot.js">
+<link rel="modulepreload" href="modules/characters/skins/duck.js">
+<link rel="modulepreload" href="modules/characters/skins/shark.js">
+<link rel="modulepreload" href="modules/characters/skins/ninja.js">
+<link rel="modulepreload" href="modules/characters/skins/pirate.js">
+<link rel="modulepreload" href="modules/characters/skins/astronaut.js">
+<link rel="modulepreload" href="modules/characters/skins/skeleton.js">
+<link rel="modulepreload" href="modules/characters/skins/frog.js">
+<link rel="modulepreload" href="modules/characters/skins/captain.js">
+<link rel="modulepreload" href="modules/characters/skins/knight.js">
+<link rel="modulepreload" href="modules/characters/skins/diver.js">
+<link rel="modulepreload" href="modules/characters/skins/welder.js">
+<link rel="modulepreload" href="modules/ui/keys.js">
+<link rel="modulepreload" href="modules/characters/skins/box.js">
+<link rel="modulepreload" href="modules/characters/skins/firework.js">
+<link rel="modulepreload" href="modules/characters/skins/gold.js">
+<link rel="modulepreload" href="modules/ui/model.js">
+<link rel="modulepreload" href="modules/weapons/fx/particles.js">
+<link rel="modulepreload" href="modules/weapons/fx/body.js">
+<link rel="modulepreload" href="modules/weapons/fx/boom.js">
+<link rel="modulepreload" href="modules/weapons/fx/moves.js">
+<link rel="modulepreload" href="modules/weapons/fx/guns.js">
+<link rel="modulepreload" href="modules/ui/aim.js">
+<link rel="modulepreload" href="modules/weapons/models/index.js">
+<link rel="modulepreload" href="modules/ui/stack.js">
+<link rel="modulepreload" href="modules/weapons/models/arms.js">
+<link rel="modulepreload" href="modules/ui/options.js">
+<link rel="modulepreload" href="modules/weapons/kit.js">
+<link rel="modulepreload" href="modules/weapons/scope.js">
+<link rel="modulepreload" href="modules/weapons/sound/dsp.js">
+<link rel="modulepreload" href="modules/bots/route.js">
+<link rel="modulepreload" href="modules/weapons/anims.js">
+<link rel="modulepreload" href="modules/characters/shade.js">
+<link rel="modulepreload" href="modules/weapons/models/rocket.js">
+<link rel="modulepreload" href="modules/weapons/models/shotgun.js">
+<link rel="modulepreload" href="modules/weapons/models/sniper.js">
+<link rel="modulepreload" href="modules/weapons/models/melee.js">
+<link rel="modulepreload" href="modules/weapons/models/ar.js">
+<link rel="modulepreload" href="js/map.js">
+<link rel="modulepreload" href="modules/weapons/sound/list.js">
+<link rel="modulepreload" href="js/bake.js">
+<link rel="modulepreload" href="modules/weapons/sound/guns.js">
+<link rel="modulepreload" href="modules/weapons/sound/moves.js">
+<link rel="modulepreload" href="modules/weapons/sound/mech.js">
+<link rel="modulepreload" href="modules/weapons/sound/hits.js">
+<link rel="modulepreload" href="modules/weapons/sound/ambient.js">
+<!-- /vorab -->
+<meta name="description" content="Jeder gegen jeden im Containerhafen, mit B-Hop, Walljump, Wallrun, Slide und Greifhaken. Link öffnen, losspielen.">
+<meta property="og:title" content="HOPS">
+<meta property="og:description" content="Jeder gegen jeden im Containerhafen, mit B-Hop, Walljump, Wallrun, Slide und Greifhaken. Link öffnen, losspielen.">
+<meta name="theme-color" content="#2f7fc0">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='3' fill='%23e04a2f'/%3E%3Cpath d='M7 6h6v7.5h6V6h6v20h-6v-7.5h-6V26H7z' fill='%23fff'/%3E%3C/svg%3E">
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #2f7fc0; color: #fff; overscroll-behavior: none; }
+  .spielt { cursor: none; }
+  #c { position: fixed; inset: 0; width: 100%; height: 100%; display: block; outline: none; touch-action: none; }
+  #ui { position: fixed; inset: 0; user-select: none; -webkit-user-select: none; }
+  #boot { position: fixed; inset: 0; display: grid; place-content: center; justify-items: center; background: linear-gradient(#2f7fc0, #a9cfe6 78%, #2c6f86 78%, #1d5468); transition: opacity .45s; font: 700 20px "Saira Condensed", "Arial Narrow", system-ui, sans-serif; }
+  #boot.weg { opacity: 0; pointer-events: none; }
+  #boot h1 { margin: 0; padding: .16em .42em .12em; background: #e04a2f repeating-linear-gradient(90deg, #0000 0 22px, #0002 22px 26px, #fff2 26px 28px, #0000 28px 40px); font: 400 min(21vw, 170px)/1 "Saira Stencil One", Impact, sans-serif; letter-spacing: .03em; }
+  #boot div { width: 100%; height: 12px; margin-top: 14px; background: #0003; }
+  #boot i { display: block; height: 100%; width: 0; background: #fff; transition: width .25s; }
+  #boot p { margin: 12px 0 0; max-width: 34ch; text-align: center; min-height: 1.4em; }
+  #tips { position: fixed; left: 50%; bottom: var(--hu-tipps, 20%); transform: translate(-50%, 8px); display: flex; gap: .5em; align-items: center; width: max-content; max-width: 92vw; box-sizing: border-box; padding: .36em .8em; background: #10283ad9; font: 700 clamp(15px, 1.5vw, 21px)/1.2 "Saira Condensed", "Arial Narrow", system-ui, sans-serif; opacity: 0; transition: opacity .2s, transform .2s, background .2s; pointer-events: none; }
+  #tips.an { opacity: 1; transform: translate(-50%, 0); }
+  #tips.ok { background: #1e9c8c; }
+  #tips kbd { font: inherit; padding: .12em .5em; background: #fbfaf4; color: #10283a; white-space: nowrap; }
+  #show { position: fixed; inset: 0; display: none; pointer-events: none; font: 700 clamp(16px, 1.7vw, 24px)/1.25 "Saira Condensed", "Arial Narrow", system-ui, sans-serif; text-shadow: 0 1px 4px #0009; }
+  #show.an { display: block; }
+  #show::before, #show::after { content: ""; position: absolute; left: 0; right: 0; height: 9vh; background: #0c1a24; }
+  #show::before { top: 0; } #show::after { bottom: 0; }
+  #show div { position: absolute; left: 4vw; bottom: 13vh; display: grid; justify-items: start; gap: .1em; }
+  #show b { font: 400 clamp(30px, 4.6vw, 72px)/1 "Saira Stencil One", Impact, sans-serif; }
+  #show em { font-style: normal; font-size: 1.5em; line-height: 1.1; }
+  #show i { position: absolute; right: 4vw; bottom: 0; line-height: 9vh; z-index: 1; font-style: normal; opacity: .75; }
+  #nomouse { position: fixed; inset: 0; display: none; place-content: center; justify-items: start; gap: 16px; padding: 24px; background: #10283af2; font: 600 21px/1.35 "Saira Condensed", "Arial Narrow", system-ui, sans-serif; z-index: 5; }
+  #nomouse.an { display: grid; }
+  #nomouse b { font: 400 clamp(30px, 4.4vw, 60px)/1.02 "Saira Stencil One", Impact, sans-serif; }
+  #nomouse p { margin: 0; max-width: 56ch; }
+  #nomouse input { box-sizing: border-box; width: min(100%, 26em); padding: 10px 14px; border: 0; background: #fbfaf4; color: #10283a; font: inherit; }
+  #nomouse div { display: flex; flex-wrap: wrap; gap: 12px; }
+  #nomouse button, #nomouse a { padding: 11px 24px; border: 0; background: #2d5a75; color: #fff; font: inherit; font-weight: 700; text-decoration: none; cursor: pointer; }
+  #nomouse a, #nomouse a[hidden] + button { background: #e04a2f; }
+  #nomouse a[hidden] { display: none; }
+  #nomouse :is(button, a):focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+  #touch { display: none; position: fixed; inset: auto 0 0; padding: 12px 16px; background: #10283aee; text-align: center; font: 700 17px "Saira Condensed", system-ui, sans-serif; }
+  @media (hover: none) and (pointer: coarse) { #touch { display: block; } }
+  @media (prefers-reduced-motion: reduce) { #boot, #boot i, #tips { transition: none; } }
+</style>
+</head>
+<body>
+<canvas id="c" tabindex="-1"></canvas>
+<div id="ui"></div>
+<div id="show"><div><b></b><em></em><span></span></div><i>Leertaste überspringt</i></div>
+<div id="nomouse" role="dialog" aria-label="Die Maus lässt sich hier nicht festhalten">
+  <b>Deine Maus haut hier ab</b>
+  <p>Hier drin darf das Spiel die Maus nicht festhalten. Das passiert zum Beispiel in der Claude-App. Öffne diese Adresse in Chrome oder Edge, dann läuft alles richtig:</p>
+  <input readonly aria-label="Adresse des Spiels">
+  <div><a target="_blank" rel="noopener" hidden>Im Browser spielen</a><button class="kopie">Adresse kopieren</button><button class="hier">Hier im Vollbild weiterspielen</button></div>
+</div>
+<div id="touch">Gespielt wird am Rechner mit Maus und Tastatur. Hier kannst du den Bots schon mal zuschauen.</div>
+<div id="boot" role="status"><h1>HOPS</h1><div><i></i></div><p>Container werden gestapelt</p></div>
+<script>
+  // Meldet auch dann etwas Brauchbares, wenn schon das Laden der Skripte scheitert
+  window.bootFail = function (e) {
+    var p = document.querySelector('#boot p'); if (!p || document.querySelector('#boot.weg')) return;
+    p.textContent = document.createElement('canvas').getContext('webgl2') ? 'Das Spiel konnte nicht laden. Lade die Seite neu. (' + (e && e.message || e) + ')' : 'Dein Browser zeigt gerade kein 3D. Schalte in den Browser-Einstellungen die Hardwarebeschleunigung ein und lade neu.';
+  };
+  addEventListener('error', function (e) { if (e.error || e.target.tagName === 'SCRIPT') bootFail(e.error || 'Skript fehlt'); }, true);
+</script>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

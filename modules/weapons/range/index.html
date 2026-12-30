@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Hops Schießstand</title>
+<meta name="claude:search" content="Schießstand zum Ausprobieren der fünf Waffen aus dem Browser-Shooter Hops Arena. Man läuft, springt und slidet in Ego-Sicht durch einen bunten Low-Poly-Containerhafen und ballert auf Hafenpuppen, die stehen, pendeln, springen und rennen. In der Pause gibt es Einstellungen und ein Klangbrett mit allen Geräuschen. Ähnlich wie Krunker, gespielt mit Maus und Tastatur.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira+Condensed:wght@500;700;800&family=Saira+Stencil+One&display=swap">
+<link rel="stylesheet" href="range.css">
+</head>
+<body class="laden">
+<canvas id="bild" tabindex="-1"></canvas>
+<div id="rand"></div>
+
+<div id="hud" aria-hidden="true">
+  <div id="kreuz"><i></i><i></i><i></i><i></i><b></b></div>
+  <div id="marke"><i></i><i></i><i></i><i></i></div>
+  <div id="zahlen"></div>
+  <div id="meldungen"></div>
+  <div id="leben"><b></b><span><i></i></span></div>
+  <div id="tempo"><b>0</b> km/h</div>
+  <p id="tipp"></p>
+  <div id="waffe">
+    <h2></h2>
+    <div class="zahl"><b></b><small></small></div>
+    <div class="magazin"><i></i></div>
+    <ol></ol>
+  </div>
+  <ul id="hinweise"><li id="feind"><kbd>B</kbd> <span>Puppen schießen zurück</span></li><li><kbd>Esc</kbd> <span>Pause</span></li></ul>
+  <p id="toast"></p>
+</div>
+
+<main id="start">
+  <h1 aria-label="Schießstand"><span class="kiste">Schieß</span><span class="kiste weiss">stand</span></h1>
+  <button id="los" type="button"><span>Losballern</span></button>
+  <p id="fehler" role="alert" hidden></p>
+  <ul id="tasten" class="tasten">
+    <li><span class="kreis"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></span> laufen</li>
+    <li><kbd class="breit">Leertaste</kbd> springen</li>
+    <li><kbd>Shift</kbd> sliden</li>
+    <li><kbd>E</kbd> Greifhaken</li>
+    <li><svg class="maus" viewBox="0 0 22 30" role="img" aria-label="Linksklick"><use href="#maus"/><path d="M10 3.5A7.6 7.6 0 0 0 3.5 11v2.5H10z"/></svg> ballern</li>
+    <li><svg class="maus" viewBox="0 0 22 30" role="img" aria-label="Rechtsklick"><use href="#maus"/><path d="M12 3.5A7.6 7.6 0 0 1 18.5 11v2.5H12z"/></svg> zielen</li>
+    <li><kbd>R</kbd> nachladen</li>
+    <li><kbd>1</kbd> bis <kbd>5</kbd> <svg class="maus" viewBox="0 0 22 30" role="img" aria-label="oder Mausrad"><use href="#maus"/><rect x="9" y="5" width="4" height="8" rx="2"/></svg> Waffe</li>
+    <li><kbd>Q</kbd> letzte Waffe</li>
+  </ul>
+  <p id="handy">Hier brauchst du Maus und Tastatur. Mach den Link am Rechner auf.</p>
+</main>
+
+<section id="pause" aria-labelledby="pausentitel" tabindex="-1" hidden>
+  <div id="links">
+    <h2 id="pausentitel"><span class="kiste">Pause</span></h2>
+    <button id="weiter" type="button"><span>Weiterballern</span></button>
+    <div id="regler">
+      <label><span>Mausgefühl</span><output id="sens-wert"></output><input id="sens" type="range" min="0.2" max="6" step="0.05"></label>
+      <label><span>Sichtfeld</span><output id="fov-wert"></output><input id="fov" type="range" min="80" max="125" step="1"></label>
+      <label><span>Lautstärke</span><output id="volume-wert"></output><input id="volume" type="range" min="0" max="1" step="0.01"></label>
+      <fieldset id="quality"><legend>Grafik</legend>
+        <label><input type="radio" name="quality" value="auto"><span>Automatisch</span></label>
+        <label><input type="radio" name="quality" value="niedrig"><span>Niedrig</span></label>
+        <label><input type="radio" name="quality" value="mittel"><span>Mittel</span></label>
+        <label><input type="radio" name="quality" value="hoch"><span>Hoch</span></label>
+      </fieldset>
+    </div>
+    <p id="bilanz"></p>
+  </div>
+  <div id="klangbrett"><h2>Klangbrett</h2><div id="klaenge"></div></div>
+</section>
+
+<svg width="0" height="0" aria-hidden="true"><symbol id="maus" viewBox="0 0 22 30"><rect x="2" y="2" width="18" height="26" rx="9" fill="none" stroke="currentColor" stroke-width="2.4"/></symbol></svg>
+<script type="module" src="range.js"></script>
+</body>
+</html>

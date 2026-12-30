@@ -1,0 +1,60 @@
+<!doctype html><meta charset="utf-8"><title>Map-Vorschau</title>
+<style>html,body{margin:0;background:#111;overflow:hidden}canvas{display:block}</style>
+<canvas id="c"></canvas>
+<script type="module">
+// Vorschau mit der echten Bühne (js/stage.js), damit Bilder so aussehen wie im Spiel
+import { THREE } from '/js/lib.js';
+import { createStage } from '/js/stage.js';
+const q = new URLSearchParams(location.search), W = Number(q.get('w') ?? 960), H = Number(q.get('h') ?? 540);
+const map = (await import(q.get('map'))).buildMap(), bake = await import(q.get('bake'));
+const canvas = document.getElementById('c'); canvas.style.width = W + 'px'; canvas.style.height = H + 'px';
+const stage = createStage(canvas), { renderer, scene } = stage;
+const mesh = stage.setMap(map, bake, '"Saira Stencil One", Impact, "Arial Black", sans-serif');
+stage.setQuality('hoch'); renderer.setPixelRatio(1); renderer.setSize(W, H, false);
+const marks = new THREE.Group(); marks.visible = false; scene.add(marks);
+const dot = (x, y, z, s, col) => { const m = new THREE.Mesh(new THREE.BoxGeometry(...s), new THREE.MeshBasicMaterial({ color: col, fog: false })); m.position.set(x, y + s[1] / 2, z); marks.add(m); return m; };
+for (const s of map.spawns) { dot(s.x, s.y, s.z, [0.8, 1.8, 0.8], 0xff2bd6); dot(s.x - Math.sin(s.yaw) * 1.1, s.y + 1, s.z - Math.cos(s.yaw) * 1.1, [0.3, 0.3, 0.3], 0xffffff); }
+for (const b of map.boosts ?? []) dot((b.x0 + b.x1) / 2, b.y, (b.z0 + b.z1) / 2, [b.x1 - b.x0, 0.06, b.z1 - b.z0], 0x00e5ff);
+const zone = (z, col) => { const m = new THREE.Mesh(new THREE.CylinderGeometry(z.r, z.r, z.h ?? 3, 20, 1, true), new THREE.MeshBasicMaterial({ color: col, wireframe: true })); m.position.set(z.x, z.y + (z.h ?? 3) / 2, z.z); marks.add(m); dot(z.x - Math.sin(z.yaw ?? 0) * 1.4, z.y + 0.2, z.z - Math.cos(z.yaw ?? 0) * 1.4, [0.4, 0.4, 0.4], col); };
+if (map.course) { zone(map.course.start, 0x39ff14); zone(map.course.finish, 0xff3b30); for (const k of map.course.checkpoints) zone(k, 0xffd60a); }
+// Sprungplatten zeichnet im Spiel js/fx.js, hier genügt ein Feld
+for (const p of map.pads) { const m = new THREE.Mesh(new THREE.CylinderGeometry(p.r, p.r, 0.08, 20), new THREE.MeshBasicMaterial({ color: 0xffb02e })); m.position.set(p.x, p.y + 0.04, p.z); scene.add(m); }
+let line = null, first = true;
+// v: { eye, yaw, pitch, fov (senkrecht) } | { eye, look } | { plan, x, z, size, cut, grid }   dazu name, marks, path
+window.view = (v) => {
+  marks.visible = !!v.marks;
+  if (line) { scene.remove(line); line = null; }
+  if (v.path) { line = new THREE.Line(new THREE.BufferGeometry().setFromPoints(v.path.map((p) => new THREE.Vector3(...p))), new THREE.LineBasicMaterial({ color: 0xff0066, depthTest: false, fog: false })); line.renderOrder = 99; scene.add(line); }
+  let cam;
+  const fog = scene.fog;
+  if (v.plan) {
+    const s = v.size / 2, a = W / H; cam = new THREE.OrthographicCamera(-s * a, s * a, s, -s, 0.1, 900);
+    const top = v.cut ?? map.max[1] + 60; cam.position.set(v.x, top, v.z); cam.up.set(0, 0, -1); cam.lookAt(v.x, top - 10, v.z); scene.fog = null;
+  } else {
+    cam = new THREE.PerspectiveCamera(v.fov ?? 59, W / H, 0.05, 1600); cam.position.set(...v.eye);
+    if (v.look) cam.lookAt(...v.look); else cam.rotation.set(v.pitch ?? 0, v.yaw ?? 0, 0, 'YXZ');
+    if (v.far) scene.fog = null;
+  }
+  cam.updateMatrixWorld(); cam.updateProjectionMatrix();
+  stage.camera.position.copy(cam.position);
+  if (first) { stage.render(3); renderer.setPixelRatio(1); renderer.setSize(W, H, false); renderer.shadowMap.needsUpdate = true; first = false; }
+  if (stage.env) stage.env.update(3, cam);
+  renderer.info.reset(); renderer.clear(); renderer.render(scene, cam); scene.fog = fog;
+  const o = document.createElement('canvas'); o.width = W; o.height = H; const x = o.getContext('2d'); x.drawImage(canvas, 0, 0, W, H);
+  if (v.plan && v.grid) {
+    const s = v.size, k = H / s; x.font = '12px Arial'; x.lineWidth = 1;
+    const X = (wx) => W / 2 + (wx - v.x) * k, Z = (wz) => H / 2 + (wz - v.z) * k;
+    for (let g = Math.ceil((v.x - W / 2 / k) / v.grid) * v.grid; X(g) < W; g += v.grid) { x.strokeStyle = g ? 'rgba(255,255,255,.28)' : 'rgba(255,60,60,.9)'; x.beginPath(); x.moveTo(X(g), 0); x.lineTo(X(g), H); x.stroke(); x.fillStyle = '#000'; x.fillRect(X(g) + 1, 0, 32, 14); x.fillStyle = '#fff'; x.fillText('x' + g, X(g) + 3, 11); }
+    for (let g = Math.ceil((v.z - H / 2 / k) / v.grid) * v.grid; Z(g) < H; g += v.grid) { x.strokeStyle = g ? 'rgba(255,255,255,.28)' : 'rgba(255,60,60,.9)'; x.beginPath(); x.moveTo(0, Z(g)); x.lineTo(W, Z(g)); x.stroke(); x.fillStyle = '#000'; x.fillRect(0, Z(g) + 1, 32, 14); x.fillStyle = '#fff'; x.fillText('z' + g, 3, Z(g) + 12); }
+  }
+  if (v.name) { x.font = 'bold 15px Arial'; const w = x.measureText(v.name).width; x.fillStyle = 'rgba(0,0,0,.65)'; x.fillRect(0, H - 22, w + 12, 22); x.fillStyle = '#fff'; x.fillText(v.name, 6, H - 6); }
+  return o;
+};
+window.sheet = (views, cols) => {
+  const rows = Math.ceil(views.length / cols), o = document.createElement('canvas'); o.width = W * cols; o.height = H * rows; const x = o.getContext('2d');
+  views.forEach((v, i) => x.drawImage(window.view(v), (i % cols) * W, Math.floor(i / cols) * H));
+  return o.toDataURL('image/jpeg', 0.9);
+};
+window.info = { count: mesh.count, tris: mesh.idx.length / 3 };
+window.ready = true;
+</script>

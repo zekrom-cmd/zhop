@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HOPS: Testseite Menü und HUD</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #a9c0da; }
+  #view { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+  #still { position: fixed; top: 0; left: 50%; height: 100%; transform: translateX(-50%); }
+  #still:not([src]) { display: none; }
+  #ui { position: fixed; inset: 0; }
+  /* Platzhalter für das Zielfernrohr aus dem Waffenmodul */
+  #scope { position: fixed; inset: 0; pointer-events: none; visibility: hidden;
+    background:
+      linear-gradient(#101417, #101417) center / 2px 88vmin no-repeat,
+      linear-gradient(#101417, #101417) center / 88vmin 2px no-repeat,
+      radial-gradient(circle closest-side at center, transparent 0 88%, #101417 88.6%); }
+  #note { position: fixed; left: 50%; bottom: 8px; transform: translateX(-50%); padding: 4px 10px; border-radius: 4px;
+    background: #242c33; color: #f1f0ea; font: 13px/1.4 system-ui, sans-serif; pointer-events: none; }
+  #note:empty { display: none; }
+</style>
+</head>
+<body>
+<canvas id="view"></canvas>
+<img id="still" alt="">
+<div id="scope"></div>
+<div id="ui"></div>
+<div id="note"></div>
+<script type="module" src="./demo.js"></script>
+</body>
+</html>

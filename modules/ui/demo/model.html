@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HOPS: Testseite Vorschaubilder</title>
+<link href="https://fonts.googleapis.com/css2?family=Saira+Stencil+One&display=swap" rel="stylesheet">
+<style>
+  body { margin: 0; padding: 12px 20px 40px; background: #e7e5de; color: #242c33; font: 13px/1.3 system-ui, sans-serif; }
+  section { display: flex; flex-wrap: wrap; gap: 8px 10px; margin-bottom: 12px; }
+  figure { margin: 0; position: relative; border-radius: 6px; }
+  figcaption { position: absolute; left: 8px; bottom: 5px; opacity: 0.75; font-variant-numeric: tabular-nums; }
+  canvas { display: block; }
+</style>
+</head>
+<body>
+<section id="karte"></section>
+<section id="koerper"></section>
+<section id="figuren"></section>
+<section id="gross"></section>
+<script type="module">
+// Bilder: node tools/shot.mjs http://localhost:8123/modules/ui/demo/model.html /tmp/model.png 3
+// Weiter unten geht es mit #figuren und #gross, andere Karten mit ?map=../../maps/x.js
+import { THREE } from '../../../js/lib.js';
+import { mapModel, objectImage } from '../model.js';
+
+const { PI } = Math;
+const HELL = '#f1f0ea', GELB = '#f2ae1e', BLAU = '#0f5aa6', DUNKEL = '#242c33', ROT = '#e5432a', PETROL = '#0e9488';
+const log = [];
+
+// Bild rechnen, Zeit messen, in den Abschnitt hängen. Danach kurz Luft holen, damit die Seite nicht hängt.
+async function show(where, ground, text, make) {
+  const a = performance.now(), cv = make(), ms = performance.now() - a, f = document.createElement('figure'), c = document.createElement('figcaption');
+  f.style.background = ground;
+  f.style.color = ground === HELL || ground === GELB ? DUNKEL : HELL;
+  c.textContent = `${text}, ${ms.toFixed(0)} ms`;
+  f.append(cv, c);
+  document.getElementById(where).append(f);
+  log.push(`${text} ${ms.toFixed(1)}`);
+  await new Promise((r) => setTimeout(r));
+}
+
+/* ------------------------------------------------------------ Testkörper */
+const paint = (color, o) => new THREE.MeshStandardMaterial({ color, ...o });
+const at = (o, x, y, z) => { o.position.set(x, y, z); return o; };
+
+// Spielzeuggewehr aus lauter Einzelteilen: verschachtelte Gruppen, gespiegelte und gedrehte Teile, rund 500 Dreiecke
+function rifle(col) {
+  const g = new THREE.Group(), body = paint(col), dark = paint(0x2c343b), steel = paint(0x9aa7b0);
+  const box = (m, l, h, w, f, y, x = 0) => at(new THREE.Mesh(new THREE.BoxGeometry(w, h, l), m), x, y, -f);
+  const tube = (m, l, r, f, y, n = 14) => {
+    const o = at(new THREE.Mesh(new THREE.CylinderGeometry(r, r, l, n), m), 0, y, -f);
+    o.rotation.x = PI / 2;
+    return o;
+  };
+  g.add(box(body, 0.3, 0.085, 0.05, 0.08, 0.055), box(dark, 0.24, 0.055, 0.056, 0.34, 0.06)); // Gehäuse, Handschutz
+  g.add(box(body, 0.24, 0.07, 0.04, -0.18, 0.04), box(dark, 0.03, 0.12, 0.044, -0.31, 0.02)); // Schaft
+  g.add(tube(steel, 0.2, 0.011, 0.55, 0.066), tube(dark, 0.06, 0.018, 0.66, 0.066)); // Lauf
+  g.add(tube(dark, 0.16, 0.024, 0.08, 0.14, 18), tube(paint(0x9fd4e0), 0.165, 0.018, 0.08, 0.14, 18)); // Zielfernrohr
+  const grip = box(dark, 0.045, 0.12, 0.038, -0.02, -0.045), mag = box(dark, 0.06, 0.15, 0.03, 0.12, -0.055);
+  grip.rotation.x = 0.3; mag.rotation.x = -0.12;
+  g.add(grip, mag, box(dark, 0.02, 0.03, 0.02, 0.04, 0.108), box(dark, 0.02, 0.03, 0.02, 0.12, 0.108));
+  // Schrauben links, dann alles gespiegelt noch einmal
+  const side = new THREE.Group();
+  for (const f of [-0.02, 0.08, 0.18]) {
+    const s = at(new THREE.Mesh(new THREE.CylinderGeometry(0.009, 0.009, 0.008, 8), steel), 0.027, 0.055, -f);
+    s.rotation.z = PI / 2;
+    side.add(s);
+  }
+  const twin = side.clone();
+  twin.scale.x = -1;
+  return g.add(side, twin);
+}
+
+// Mehrere Materialien, runde Körper, verlaufende Farben
+function shapes() {
+  const g = new THREE.Group(), knot = new THREE.TorusKnotGeometry(0.42, 0.14, 90, 12);
+  const crate = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), [0xe5432a, 0xf2ae1e, 0x0f5aa6, 0x0e9488, 0x7b3257, 0xf1f0ea].map((c) => paint(c)));
+  crate.rotation.y = 0.5;
+  const ball = new THREE.SphereGeometry(0.55, 28, 18), P = ball.attributes.position, tint = [];
+  for (let i = 0; i < P.count; i++) tint.push(0.9, 0.35 + P.getY(i) * 0.6, 0.05);
+  ball.setAttribute('color', new THREE.Float32BufferAttribute(tint, 3));
+  return g.add(
+    at(crate, -2.2, 0, 0),
+    at(new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.45, 1.3, 28), paint(0x0e9488)), -0.7, 0.15, 0),
+    at(new THREE.Mesh(ball, paint(0xffffff, { vertexColors: true })), 0.7, 0.05, 0),
+    at(new THREE.Mesh(new THREE.ConeGeometry(0.55, 1.1, 6), paint(0x7b3257, { flatShading: true })), 2, 0.05, 0),
+    at(new THREE.Mesh(knot, paint(0xe5432a)), 3.4, 0.12, 0),
+  );
+}
+
+// Geht auch ganz ohne three: nur die Felder einer BufferGeometry
+const sides = [[-1, 1, 1, 1], [1, 1, 1, -1], [1, -1, -1, -1], [-1, -1, -1, 1]].flatMap(([x0, z0, x1, z1]) => [x0, 0, z0, x1, 0, z1, 0, 1, 0]);
+const roof = { attributes: { position: { itemSize: 3, array: new Float32Array(sides) } } };
+
+/* --------------------------------------------------------------- Bilder */
+const kit = await import(new URLSearchParams(location.search).get('map') ?? '../../../js/map.js'), map = (kit.buildMap ?? kit.default)();
+try { await document.fonts.load('80px "Saira Stencil One"'); } catch { /* dann eben Impact */ }
+
+await show('karte', HELL, '480 × 300', () => mapModel(map));
+await show('karte', BLAU, '480 × 300, andere Seite', () => mapModel(map, { yaw: -PI / 4 }));
+await show('karte', GELB, '240 × 150', () => mapModel(map, { width: 240, height: 150 }));
+
+const gun = rifle(0xf4a81d), many = shapes();
+await show('koerper', HELL, 'Gewehr', () => objectImage(gun));
+await show('koerper', BLAU, 'schräg', () => objectImage(gun, { yaw: PI / 2 - 0.45, pitch: 0.25 }));
+await show('koerper', DUNKEL, 'andere Seite', () => objectImage(gun, { yaw: -PI / 2 + 0.4, pitch: 0.3, width: 240 }));
+await show('koerper', ROT, 'Umriss', () => objectImage(gun, { mask: '#fff', width: 200, height: 100 }));
+await show('koerper', HELL, 'Körper mit Schatten', () => objectImage(many, { width: 560, height: 180, yaw: 0.15, pitch: 0.4, table: true }));
+await show('koerper', PETROL, 'ohne three', () => objectImage(roof, { width: 180, height: 180, yaw: 0.5, pitch: 0.4 }));
+await show('koerper', GELB, 'Umriss', () => objectImage(many, { width: 360, height: 120, yaw: 0.15, pitch: 0.4, mask: DUNKEL }));
+
+// Echte Waffen und Figuren, sobald ihre Module da sind
+const [guns, skins] = await Promise.all(['../../weapons/world-models.js', '../../characters/portrait.js'].map((p) => import(p).catch(() => null)));
+if (guns) for (let slot = 0; slot < 5; slot++) {
+  const m = guns.worldModel(slot);
+  await show('figuren', [HELL, BLAU, GELB, PETROL, ROT][slot], `Waffe ${slot + 1}`, () => objectImage(m, { width: 236, height: 118 }));
+}
+if (skins) for (const [i, yaw] of [PI + 0.5, PI - 0.4, PI / 2, 0.4].entries()) {
+  const m = skins.skinModel('worker', { slot: i });
+  await show('figuren', [HELL, BLAU, GELB, PETROL][i], 'Figur', () => objectImage(m, { width: 240, height: 340, yaw, pitch: 0.12, table: i < 1 }));
+}
+
+await show('gross', HELL, '960 × 600', () => mapModel(map, { width: 960, height: 600 }));
+await show('gross', BLAU, '960 × 600, andere Seite', () => mapModel(map, { width: 960, height: 600, yaw: -PI / 4 }));
+
+document.getElementById(location.hash.slice(1))?.scrollIntoView();
+console.log(log.join(' | '));
+window.ready = true;
+</script>
+</body>
+</html>

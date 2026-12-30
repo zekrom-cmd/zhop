@@ -1,0 +1,46 @@
+// Stempelkarte: zählt sie richtig, und nur einmal? Aufruf: node test/deeds.test.mjs
+import { createBus } from '../js/bus.js';
+import { createDeeds, DEEDS } from '../js/deeds.js';
+import { TAGS } from '../js/game.js';
+import { newState } from '../js/move.js';
+
+let bad = 0;
+const ok = (n, c, t = '') => { console.log(c ? 'ok  ' : 'FAIL', n, t); if (!c) bad++; };
+const mem = new Map(), store = { getItem: (k) => mem.get(k) ?? null, setItem: (k, v) => mem.set(k, v) };
+const bus = createBus(), me = { id: 'me', alive: true, score: 0, s: newState(0, 0, 0), run: { walls: 0, skims: 0 } }, fighters = [me, ...Array.from({ length: 7 }, (_, i) => ({ id: 'b' + i, score: i * 100 }))];
+let time = 10, level = 'normal';
+const make = () => createDeeds({ bus, store, info: () => ({ me, fighters, level, time }) });
+let D = make();
+const got = []; bus.on('deed', (d) => got.push(d.id));
+const kill = (tags = [], more = {}) => bus.emit('kill', { from: 'me', to: 'b1', tags, streak: 1, mult: 1, points: 100, ...more });
+
+ok('Jeder Auftrag hat alles, was die Karte braucht', DEEDS.every((d) => d.id && d.group && d.name && d.text && d.need > 0) && new Set(DEEDS.map((d) => d.id)).size === DEEDS.length, `${DEEDS.length} Aufträge`);
+for (const t of ['head', 'faster', 'slide', 'wall', 'hook', 'surf', 'water', 'noscope', 'direct', 'back']) if (!TAGS[t]) ok(`Tag ${t} gibt es wirklich`, false);
+bus.emit('kill', { from: 'b1', to: 'b2', tags: ['head'], streak: 9, mult: 3 });
+kill(['head'], { replay: true });
+ok('Fremde Kills und Wiederholungen zählen nicht', D.count === 0);
+kill();
+ok('Erster Kill', got.join() === 'first' && D.done('first'));
+time += 3; kill(['slide']);
+ok('Doppelpack in 4 Sekunden', D.done('double') && !D.done('triple') && D.value('slide') === 1);
+time += 2; kill(['slide']); time += 9; kill(['slide']);
+ok('Zähler laufen weiter, Stempel gibt es einmal', D.done('slide') && got.filter((x) => x === 'slide').length === 1 && D.done('triple'));
+bus.emit('move', { id: 'me', what: 'perfect', v: 4 }); bus.emit('move', { id: 'b1', what: 'perfect', v: 30 });
+ok('Hops zählen nur für mich', D.value('hops5') === 4 && !D.done('hops5'));
+bus.emit('move', { id: 'me', what: 'perfect', v: 5 });
+ok('Fünf am Stück', D.done('hops5') && D.value('hops15') === 5);
+Object.assign(me.s, { vx: 20, ground: false, time: 5, leftT: 1.5, surf: 1.2 }); me.run.walls = 4;
+D.update(0.016, me);
+ok('Tempo, Flugzeit und Walljumps', D.done('kmh60') && D.done('air3') && D.done('walls4') && !D.done('kmh100') && Math.abs(D.value('surf3') - 1.2) < 1e-9);
+me.s.hook = {}; me.s.vx = 39; D.update(0.016, me);
+ok('Am Haken zählt Tempo nicht', !D.done('kmh100')); me.s.hook = null;
+bus.emit('match', { phase: 'end' });
+ok('Letzter Platz ist kein Sieg', !D.done('win'));
+me.score = 3100; level = 'gottlos'; bus.emit('match', { phase: 'end' });
+ok('Sieg auf Gottlos', D.done('win') && D.done('winhard') && D.done('score3000'));
+const n = D.count; D.dispose(); D = make();
+ok('Bleibt nach dem Neuladen', D.count === n && D.value('hops15') === 5);
+D.reset(); ok('Zurücksetzen', D.count === 0 && D.value('hops15') === 0);
+mem.set('hops-stempel', '{kaputt'); D.dispose(); D = make(); ok('Kaputter Speicher stört nicht', D.count === 0);
+console.log(bad ? `${bad} Fehler` : 'alles grün');
+process.exit(bad ? 1 : 0);
