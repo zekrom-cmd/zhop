@@ -3,6 +3,11 @@
 FFA-Shooter im Browser, ähnlich wie Krunker.io, aber mit mehr Skill im Movement: B-Hop, Walljump, Wallrun, Slide, Surfen und Greifhaken.
 Low-Poly, reines JavaScript mit three.js, kein Build-Schritt. Grafik und Sound sind fast komplett im Code erzeugt. Spaßprojekt, in Arbeit.
 
+## Online spielen
+
+Sobald GitHub Pages eingeschaltet ist, läuft das Spiel unter **https://zekrom-cmd.github.io/zhop/** (am Rechner, in Chrome oder Edge).
+Wie man es einschaltet, steht in [GH-PAGES.md](GH-PAGES.md). Für die lokale Entwicklung gilt weiterhin `npm start`.
+
 ## Starten
 
 Zum Spielen reicht Node (getestet mit Version 22), ohne `npm install`:

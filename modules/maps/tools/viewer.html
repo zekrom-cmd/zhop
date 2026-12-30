@@ -3,8 +3,8 @@
 <canvas id="c"></canvas>
 <script type="module">
 // Vorschau mit der echten Bühne (js/stage.js), damit Bilder so aussehen wie im Spiel
-import { THREE } from '/js/lib.js';
-import { createStage } from '/js/stage.js';
+import { THREE } from '../../../js/lib.js';
+import { createStage } from '../../../js/stage.js';
 const q = new URLSearchParams(location.search), W = Number(q.get('w') ?? 960), H = Number(q.get('h') ?? 540);
 const map = (await import(q.get('map'))).buildMap(), bake = await import(q.get('bake'));
 const canvas = document.getElementById('c'); canvas.style.width = W + 'px'; canvas.style.height = H + 'px';

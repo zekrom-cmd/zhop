@@ -17,7 +17,8 @@ import * as basic from './basic.js';
 const $ = (s) => document.querySelector(s);
 const params = new URLSearchParams(location.search);
 const canvas = $('#c'), bus = createBus();
-const HOME = 'https://claude.ai/artifact/K7RzPdxwT6oqSQGhiuMFx7'; // Adresse für den normalen Browser
+// Adresse für den normalen Browser: auf GitHub Pages die eigene, sonst das Artifact
+const HOME = location.hostname.endsWith('.github.io') ? location.origin + location.pathname : 'https://claude.ai/artifact/K7RzPdxwT6oqSQGhiuMFx7';
 const progress = (k, text) => { const i = $('#boot i'); if (i) i.style.width = Math.round(k * 100) + '%'; if (text) $('#boot p').textContent = text; };
 
 // Fehlt ein Modul oder hat es einen Fehler, übernimmt das einfache Ersatzteil.
