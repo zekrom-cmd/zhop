@@ -1,5 +1,6 @@
 // Tasten: Aktionen, Beschriftung, Belegung. Baut kein DOM und läuft deshalb auch in Node.
 // Ein Code meint die Stelle auf der Tastatur, nicht das Zeichen: KeyboardEvent.code, dazu 'Mouse0' bis 'Mouse4', 'WheelUp', 'WheelDown'.
+import { PAD, padCap } from '../../js/pad.js';
 
 export const ACTIONS = [
   { id: 'forward', name: 'Vorwärts', group: 'Bewegen' },
@@ -110,9 +111,16 @@ export function label(code, short = false) {
   return code;
 }
 
+// Aufschrift für eine Aktion: der Knopf am Controller, solange damit gespielt wird, sonst die erste Taste. Leer, wenn es keine gibt.
+export const capOf = ({ keys }, act, short = false) => (PAD.on ? padCap(act) : label(keys?.[act]?.[0], short));
+
 // Tastenhilfe für Menü und Pause: [was es tut, Aufschriften der Tasten, true = macht zuerst Platz, wenn es eng wird].
 // Zwischen zwei Aufschriften kann „bis“ stehen. Es zählt immer die erste Taste. Was keine hat, fehlt.
 export function hints({ keys }) {
+  if (PAD.on) {
+    return [['Laufen', 'Linker Stick'], ['Hüpfen', padCap('jump')], ['Sliden', padCap('slide')], ['Greifhaken', padCap('hook')], ['Schießen', padCap('fire'), true], ['Zielen', padCap('ads'), true],
+      ['Waffen', padCap('next')], ['Nachladen', padCap('reload')], ['Aufkleber', padCap('sticker'), true]].map(([what, cap, spare]) => [what, [cap], ...(spare ? [true] : [])]);
+  }
   const caps = (...ids) => {
     const codes = ids.map((id) => keys[id]?.[0]).filter(Boolean), names = codes.map((c) => label(c, true)), row = codes.join();
     if (row === 'KeyW,KeyA,KeyS,KeyD' && names.every((n) => n.length === 1)) return [names.join('')]; // in Frankreich ZQSD

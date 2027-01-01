@@ -41,7 +41,7 @@ async function start({ gear = 40, map = 80, server = 0, join = 40, click = 0, es
     './lib.js': { ...math, THREE: any() }, './move.js': { M: { tick: 1 / 128 }, speedOf: () => 0 }, './meshgen.js': { buildMesh: () => ({}) }, './modes.js': { MODES: [] },
     './stage.js': { createStage: () => any({ warm: { start() {}, ready: async () => {}, busy: false } }) }, './world.js': { World: class { solid() { return false; } sees() { return true; } ray() { return {}; } } },
     './game.js': { RULES: { time: 1 }, TAGS: {}, createGame: (o) => { R.maps.push(o.map?.id ?? 'ohne Karte'); note(`Runde auf ${R.maps.at(-1)}`); return round(); } },
-    './input.js': { createInput: () => input }, './bus.js': { createBus: () => bus }, './tips.js': { createTips: () => any({ update() {} }), useLabels() {} }, './silvester.js': { createSilvester: () => any({ active: false }), clock: () => () => 0, since: () => null },
+    './input.js': { createInput: () => input }, './pad.js': { PAD: { on: false }, createPad: () => ({ tick() {} }) }, './bus.js': { createBus: () => bus }, './tips.js': { createTips: () => any({ update() {} }), useLabels() {} }, './silvester.js': { createSilvester: () => any({ active: false }), clock: () => () => 0, since: () => null },
     './ghost.js': { createGhost: () => null, keep: () => ({ getItem: () => null, setItem() {} }) }, './duell.js': { createDuell: () => any({ load: null, update() {} }), trackSum: () => 0 },
   })[p] ?? any();
   const LOAD = async (p) => {

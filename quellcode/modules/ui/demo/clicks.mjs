@@ -1,5 +1,5 @@
-// Bedient das Menü wie ein Mensch und prüft, was dabei herauskommt: node modules/ui/demo/clicks.mjs [menu|online|spiel|ende|fenster|groessen|handy]
-// Ohne Angabe laufen alle sieben Teile gleichzeitig, jeder in seinem eigenen Browser.
+// Bedient das Menü wie ein Mensch und prüft, was dabei herauskommt: node modules/ui/demo/clicks.mjs [menu|online|spiel|ende|fenster|groessen|handy|pad]
+// Ohne Angabe laufen alle acht Teile gleichzeitig, jeder in seinem eigenen Browser.
 import { spawn } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { serve } from '../../../tools/serve.mjs';
@@ -13,7 +13,7 @@ import { PICTURES } from '../map-pictures.js';
 const part = process.argv[2];
 if (!part) {
   const run = (name) => new Promise((done) => { let out = ''; const p = spawn(process.execPath, [process.argv[1], name]); p.stdout.on('data', (d) => { out += d; }); p.stderr.on('data', (d) => { out += d; }); p.on('close', (code) => { console.log(out.trim()); done(code); }); });
-  const codes = await Promise.all(['menu', 'online', 'spiel', 'ende', 'fenster', 'groessen', 'handy'].map(run));
+  const codes = await Promise.all(['menu', 'online', 'spiel', 'ende', 'fenster', 'groessen', 'handy', 'pad'].map(run));
   console.log(codes.some(Boolean) ? '\nFehler, siehe oben' : '\nalles gut');
   process.exit(codes.some(Boolean) ? 1 : 0);
 }
@@ -196,7 +196,7 @@ ok('Alles gespeichert', await page.evaluate(() => { const s = JSON.parse(localSt
 
 /* Zurücksetzen baut die Seite neu, der Fokus bleibt trotzdem auf dem Knopf. Gemessen im flachen Fenster, wo die Seiten rollen. */
 await page.setViewportSize({ width: 900, height: 500 }); await box('Optionen').click();
-for (const tab of ['Maus', 'Tasten', 'Bild und Ton', 'Fadenkreuz', 'Anzeige']) {
+for (const tab of ['Maus', 'Tasten', 'Controller', 'Bild und Ton', 'Fadenkreuz', 'Anzeige']) {
   await board.getByRole('tab', { name: tab }).click(); await board.getByRole('button', { name: 'Zurücksetzen' }).focus(); await page.keyboard.press('Enter');
   const at = await page.evaluate(() => { const e = document.activeElement, r = e.getBoundingClientRect(), i = document.querySelector('.hu-body').getBoundingClientRect(); return { name: e.textContent.slice(0, 20), tab: document.querySelector('[role=tab][aria-selected=true]').textContent, ring: e.matches(':focus-visible'), in: r.top >= i.top && r.bottom <= i.bottom }; });
   ok(`Zurücksetzen mit der Tastatur auf „${tab}“: Der Fokus bleibt auf dem Knopf`, at.name === 'Zurücksetzen' && at.tab === tab && at.ring && at.in, JSON.stringify(at));
@@ -992,7 +992,7 @@ await load('state=menu&gl=0&set={"map":"nacht"}'); await readable('Menü mit lan
 await load('state=menu&gl=0'); await readable('Menü', '.hu-layer.an .hu-stack');
 for (const t of ['Karte', 'Spielart', 'Gegner', 'Waffe', 'Figur', 'Aufkleber', 'Stempelkarte', 'Optionen']) {
   await box('^' + t).click();
-  for (const tab of t === 'Optionen' ? ['Maus', 'Tasten', 'Bild und Ton', 'Fadenkreuz', 'Anzeige'] : [t]) { if (t === 'Optionen') await board.getByRole('tab', { name: tab }).click(); await still(); await readable(tab === t ? t : `Optionen, ${tab}`, '.hu-board'); }
+  for (const tab of t === 'Optionen' ? ['Maus', 'Tasten', 'Controller', 'Bild und Ton', 'Fadenkreuz', 'Anzeige'] : [t]) { if (t === 'Optionen') await board.getByRole('tab', { name: tab }).click(); await still(); await readable(tab === t ? t : `Optionen, ${tab}`, '.hu-board'); }
   await page.keyboard.press('Escape');
 }
 await load('state=menu&gl=0&best=1&set={"map":"kaikante"}'); await box('^Karte').click(); await still(); await readable('Karte mit Zeiten und Stempel', '.hu-board'); await page.evaluate(() => localStorage.clear()); // sonst fehlt unten das Schild der Fahrschule
@@ -1080,7 +1080,7 @@ for (const [w, h] of [[1280, 720], [620, 900], [420, 780], [900, 500]]) {
   const wrong = [];
   for (const t of ['Karte', 'Spielart', 'Gegner', 'Waffe', 'Figur', 'Aufkleber', 'Stempelkarte', 'Optionen']) {
     await box('^' + t).click(); await page.evaluate(() => Promise.all(document.querySelector('.hu-board').getAnimations().map((a) => a.finished)));
-    for (const tab of t === 'Optionen' ? ['Maus', 'Tasten', 'Bild und Ton', 'Fadenkreuz', 'Anzeige'] : [null]) {
+    for (const tab of t === 'Optionen' ? ['Maus', 'Tasten', 'Controller', 'Bild und Ton', 'Fadenkreuz', 'Anzeige'] : [null]) {
       if (tab) await board.getByRole('tab', { name: tab }).click();
       const r = await page.evaluate(() => { const b = document.querySelector('.hu-board'), q = b.getBoundingClientRect(), i = b.querySelector('.hu-body'); const bar = i.querySelector('.hu-tabs, .hu-register'), gap = () => (bar ? Math.abs(bar.getBoundingClientRect().top - i.getBoundingClientRect().top) : 0), a = gap(); i.scrollTop = 150; const loose = Math.max(a, gap()); i.scrollTop = 0; return { in: q.left >= 0 && q.top >= 0 && q.right <= innerWidth + 1 && q.bottom <= innerHeight + 1 && q.width > 200 && q.height > 100, wide: i.scrollWidth - i.clientWidth, loose }; });
       if (!r.in || r.wide > 1 || r.loose > 1) wrong.push(`${tab ?? t}${!r.in ? ' liegt außerhalb' : r.wide > 1 ? ` ragt ${r.wide}px heraus` : ` klebt nicht oben (${r.loose}px)`}`);
@@ -1388,7 +1388,7 @@ await load(`state=menu&gl=0&home=${home}`); await how({ share: 'NotAllowedError'
 await page.getByLabel('Dein Name', { exact: true }).click(); await page.keyboard.press('Enter'); ok('Die Eingabetaste im Namen schickt nichts los', await sent() === '[]' && await idle());
 const done = () => board.getByRole('button', { name: 'Fertig' }).click(); // schmal liegt die Tafel über dem Turm
 await box('^Karte').click(); await board.getByRole('radio', { name: 'Freibad' }).click(); await done(); await box('Figur').click(); await board.getByRole('radio').nth(2).click(); await done(); ok('Karte und Figur kann man trotzdem aussuchen', await S('map') === 'freibad' && await S('skin') === 2);
-await box('Stempelkarte').click(); ok('Die Stempelkarte geht auf', await board.locator('.hu-stempel').count() > 0); await done(); await box('Optionen').click(); ok('Optionen auch', await board.getByRole('tab').count() === 5);
+await box('Stempelkarte').click(); ok('Die Stempelkarte geht auf', await board.locator('.hu-stempel').count() > 0); await done(); await box('Optionen').click(); ok('Optionen auch', await board.getByRole('tab').count() === 6);
 await load(`state=menu&gl=0&case=online&home=${home}#K7QXM`); await go.click(); out = await sent(); ok('Mit Raumlink geht der Raum mit', out.includes(`"${home}#K7QXM"`) && await idle(), out);
 await box('^Gegner').click(); for (const n of ['Online zocken', 'Eigenen Raum aufmachen']) await board.getByRole('button', { name: n }).click(); ok('Auch online startet nichts', (await sent()).split('share').length === 3 && await idle());
 await load(`state=menu&gl=0&home=${home}#K7QXM`); await go.click(); out = await sent(); ok('Auch wenn das Handy selbst kein Online hat: Der Rechner braucht den Code', out.includes(`"${home}#K7QXM"`) && await idle(), out);
@@ -1407,6 +1407,86 @@ for (const [w, h] of [[390, 844], [360, 640], [844, 390], [667, 375]]) {
   ok(`Die Tafeln auch in ${w}×${h}`, !wrong.length, wrong.join());
 }
 
+}
+
+if (part === 'pad') {
+await load('state=menu&gl=0');
+// Der Controller selbst kommt aus js/pad.js, hier zählt nur, was das Menü daraus macht
+const device = (on, more = {}) => page.evaluate(async ([on, more]) => { const { PAD } = await import('/js/pad.js'); Object.assign(PAD, { on, there: true, kind: 'xbox', held: false }, more); demo.bus.emit('device', { pad: PAD.on, there: PAD.there, kind: PAD.kind }); }, [on, more]);
+const nav = async (...list) => { let r; for (const k of list) r = await page.evaluate((k) => demo.ui.nav(k), k); return { ...await at(), r }; };
+const ring = () => page.evaluate(() => { const e = document.activeElement, q = getComputedStyle(e.querySelector('.hu-front') ?? e); return q.outlineStyle === 'solid' && parseFloat(q.outlineWidth) >= 2; });
+const plain = await keys();
+await device(true);
+ok('Mit Controller zeigt die Hilfe seine Knöpfe', await keys() === 'Linker Stick Laufen,LB Hüpfen,R3 Sliden,RB Greifhaken,RT Schießen,LT Zielen,Y Waffen,X Nachladen,Steuerkreuz hoch Aufkleber', await keys());
+await device(true, { kind: 'ps' }); ok('bei PlayStation die von dort', /L1 Hüpfen/.test(await keys()) && /△ Waffen/.test(await keys()), await keys());
+await device(true); await page.evaluate(() => document.activeElement.blur());
+ok('Ohne Fokus springt der erste Druck auf Spielen', /^Spielen/.test((await nav('ok')).name) && (await calls('onPlay')).length === 0 && await ring());
+const way = []; for (const k of ['down', 'right', 'down', 'left', 'down']) way.push((await nav(k)).name.split(':')[0]);
+ok('Im Stapel geht es zum Nachbarn', way.join() === 'Karte,Spielart,Waffe,Gegner, Chillig,Figur', way.join());
+await nav('up', 'up'); let a = await nav('ok'); ok('ok öffnet die Tafel, der Fokus steht auf der gewählten Karte', await board.count() === 1 && a.name === 'Kranplatz' && await ring(), JSON.stringify(a));
+a = await nav('right'); ok('Wandern wählt noch nicht aus', a.name !== 'Kranplatz' && await S('map') === 'kranplatz', a.name);
+await nav('ok'); ok('ok wählt aus, die Tafel bleibt', await S('map') !== 'kranplatz' && await board.count() === 1, await S('map'));
+await nav('down', 'down', 'down', 'down', 'down'); ok('Ganz unten rollt die Tafel mit', await page.evaluate(() => { const r = document.activeElement.getBoundingClientRect(), b = document.querySelector('.hu-body').getBoundingClientRect(); return !!document.activeElement.closest('.hu-board') && r.bottom <= b.bottom + 1 && r.top >= b.top - 1; }), (await at()).name);
+a = await nav('back'); ok('back schließt die Tafel, der Fokus geht zurück', await board.count() === 0 && /^Karte/.test(a.name), a.name);
+ok('back ohne Tafel macht im Menü nichts', (await nav('back')).r === false);
+await box('Optionen').click(); a = await nav('tabR', 'tabR'); ok('tabR wechselt den Reiter', a.name === 'Controller' && await ring() && await board.getByText('PlayStation').count() === 0 && await board.getByText('ist da').count() === 1, a.name);
+await nav('down'); const was = await S('padSens'); a = await nav('right'); ok('Schieber: rechts stellt höher', await S('padSens') > was && a.r === true, `${was} ${await S('padSens')}`);
+await nav('left'); ok('links wieder zurück', await S('padSens') === was);
+await nav('down', 'down', 'down', 'down', 'ok'); ok('Schalter mit ok', await S('padInvert') === true, (await at()).name);
+ok('Rollen geht auch ohne Fokus', await page.evaluate(() => demo.ui.scroll(5000) && demo.ui.scroll(-5000) && document.querySelector('.hu-body').scrollTop === 0));
+await board.getByRole('button', { name: 'Zurücksetzen' }).click(); ok('Zurücksetzen nimmt die Vorgaben', await S('padInvert') === false && await S('padSens') === DEFAULTS.padSens);
+await device(false, { there: false }); ok('Ohne Controller steht da, was zu tun ist', await board.getByText('drück irgendeinen Knopf').count() === 1); await nav('tabL', 'back');
+ok('Mit Maus und Tastatur steht alles wie vorher da', await keys() === plain && await page.evaluate(() => !document.querySelector('.hu').classList.contains('pad')), await keys());
+/* Pause */
+await load('state=pause&gl=0'); await page.locator('.hu-pause.an').waitFor(); await device(true); a = await nav('down'); ok('Pause: Der Fokus wandert', !/^Weiter/.test(a.name), a.name);
+await nav('back'); ok('back spielt weiter', (await calls('onResume')).length === 1);
+await load('state=pause&gl=0'); await page.locator('.hu-pause.an').waitFor(); await device(true); await nav('start'); ok('start auch', (await calls('onResume')).length === 1);
+/* Endtafel */
+await load('state=end&gl=0&freeze=1'); await device(true, { held: true }); await page.evaluate(() => { demo.ui.show('game'); demo.ui.show('end'); demo.step(6); });
+ok('Endtafel: Solange ein Knopf gehalten wird, zündet nichts', await page.locator('.hu-reihe.scharf').count() === 0);
+await device(true); await page.evaluate(() => demo.step(1.2)); a = await at(); const starts = (await calls('onPlay')).length;
+ok('danach sind die Knöpfe scharf', await page.locator('.hu-reihe.scharf').count() === 1, a.name); await page.evaluate(() => document.activeElement.blur()); a = await nav('right'); await ring(); await nav('ok');
+ok('und ok startet', (await calls('onPlay')).length === starts + 1, a.name);
+/* Der Weg durch lange Seiten: hoch kommt man an denselben Zeilen vorbei wie runter, erst ganz oben stehen die Reiter */
+const open = (t) => page.evaluate((t) => { [...document.querySelectorAll('.hu-layer.an .hu-box')].find((e) => e.textContent.startsWith(t)).click(); return Promise.all(document.querySelector('.hu-board').getAnimations().map((a) => a.finished)).then(() => 0); }, t);
+const walk = (way, n = 60) => page.evaluate(([way, n]) => { const body = document.querySelector('.hu-board .hu-body'), out = []; for (let i = 0; i < n; i++) { const was = document.activeElement, top = body.scrollTop; demo.ui.nav(way); const e = document.activeElement; if (e === was && Math.abs(body.scrollTop - top) < 1) break; if (e !== was) out.push(e.closest('.hu-zeile, .hu-taste')?.firstChild.textContent ?? e.textContent); } return out; }, [way, n]);
+for (const [w, h] of [[1280, 720], [360, 640], [900, 500]]) {
+  await page.setViewportSize({ width: w, height: h }); await load('state=menu&gl=0'); await device(true); await open('Optionen');
+  for (const tab of ['Maus', 'Tasten', 'Controller', 'Bild und Ton', 'Fadenkreuz', 'Anzeige']) {
+    if (tab !== 'Maus') await nav('tabR');
+    const down = await walk('down'), up = await walk('up'), want = [...down.slice(0, -1).reverse(), tab, 'Fertig'];
+    ok(`${w}×${h}, ${tab}: hoch liegt dasselbe wie runter, dann der Reiter, dann „Fertig“`, down.length > 2 && up.join() === want.join(), `${down.join()} | ${up.join()}`);
+  }
+}
+await nav('down'); a = await nav('tabL', 'down', 'down'); ok('In einer Auswahl steht man zuerst auf dem, was gilt', a.on && a.group === 'Farbe', JSON.stringify(a));
+ok('Gewählt und angesteuert sehen verschieden aus', await page.evaluate(() => { const b = document.querySelectorAll('.hu-farben button'); return !getComputedStyle(b[0]).boxShadow.includes(getComputedStyle(b[0]).outlineColor); }));
+a = await nav('up', 'up'); ok('Auf den Reitern blättern links und rechts gleich um', a.name === 'Fadenkreuz' && (await nav('right')).name === 'Anzeige' && await board.getByText('Killfeed').count() === 1 && (await nav('left')).on, a.name);
+await nav('back'); await open('Figur'); const line = () => board.locator('p').innerText(), mine = await line(); await nav('right'); const his = await line(); await nav('left'); ok('Der Spruch gehört zur Figur, auf der man steht', his !== mine && await line() === mine, `${mine} | ${his}`);
+await nav('back'); await open('Stempelkarte'); const top = () => page.evaluate(() => document.querySelector('.hu-body').scrollTop); await nav('down', 'down', 'down', 'down'); const low = await top(); await nav('up');
+ok('Stempelkarte: runter rollt, hoch rollt erst wieder zurück', low > 100 && await top() < low && !/Fertig/.test((await at()).name), `${low} ${await top()}`);
+await nav('back'); await open('Stempelkarte'); a = await nav('tabR'); const b2 = await nav('tabR'); ok('Die Schultern blättern auch im Register', /^Kills/.test(a.name) && /^Spielarten/.test(b2.name) && /^Kills/.test((await nav('tabL')).name), `${a.name} | ${b2.name}`);
+for (const [w, h] of [[1280, 720], [360, 640]]) {
+  await page.setViewportSize({ width: w, height: h }); await load('state=menu&gl=0'); await device(true); await open('Optionen'); await nav('tabR', 'tabR'); await walk('down');
+  const q = await page.evaluate(() => { const r = document.activeElement.getBoundingClientRect(), i = document.querySelector('.hu-body'); return { name: document.activeElement.textContent, free: i.getBoundingClientRect().bottom - r.bottom, fade: parseFloat(getComputedStyle(i, '::after').height) }; });
+  ok(`${w}×${h}: Der letzte Knopf steht nicht im Verlauf`, q.name === 'Zurücksetzen' && q.free >= q.fade - 1, JSON.stringify(q));
+}
+await nav('back'); await open('Stempelkarte'); await nav('down'); const reg = await at(); await nav('down'); const sunk = await top(); a = await nav('up', 'right'); await page.waitForTimeout(700);
+ok('Register in zwei Reihen: runter rollt gleich, rechts springt zur nächsten Gruppe', sunk > 0 && /^Movement/.test(reg.name) && /^Kills/.test(a.name) && await top() > sunk, `${reg.name} ${sunk} | ${a.name} ${await top()}`);
+await nav('back'); await open('Karte'); await walk('down'); await walk('up', 3); const mid = await top(); await walk('up', 1);
+ok('In der obersten Reihe sieht man auch wieder, was darüber steht', mid > 0 && await top() === 0 && (await at()).group === 'Karte', `${mid} ${await top()} ${(await at()).name}`);
+for (const w of [360, 390, 420, 560]) { await page.setViewportSize({ width: w, height: 760 }); await load('state=menu&gl=0'); await open('Optionen'); const rows = await page.locator('.hu-tabs button').evaluateAll((l) => new Set(l.map((e) => Math.round(e.getBoundingClientRect().top))).size); ok(`Alle Reiter in einer Reihe bei ${w}`, rows === 1, rows); }
+/* Menüknopf und Vollbild */
+await page.setViewportSize({ width: 1280, height: 720 }); await load('state=menu&gl=0'); await device(true); await nav('start'); ok('Der Menüknopf spielt los', (await calls('onPlay')).length === 1);
+await load('state=menu&gl=0'); await device(true); await open('Karte'); await nav('right', 'ok', 'start'); ok('auch von einer Tafel aus, mit der neuen Karte', (await calls('onPlay')).length === 1 && await S('map') !== 'kranplatz');
+await load('state=menu&gl=0'); await device(true); await nav('up', 'up', 'up'); ok('Ganz oben liegt das Vollbild', await page.evaluate(() => document.activeElement.classList.contains('hu-fs')) && await ring()); await page.evaluate(() => { demo.ui.onFullscreen = () => demo.calls.push(['onFullscreen']); }); await nav('ok'); ok('und geht an', (await calls('onFullscreen')).length === 1);
+/* Lange Endtafel */
+await page.setViewportSize({ width: 360, height: 640 }); await load('state=end&gl=0&freeze=1&bots=15'); await device(true);
+ok('Die Tabelle am Ende rollt', await page.evaluate(() => { const t = document.querySelector('.hu-ende .hu-scroll'); return t.scrollHeight > t.clientHeight + 2 && demo.ui.scroll(60) && t.scrollTop > 0 && demo.ui.nav('down') && t.scrollTop > 60; }));
+for (const [w, h] of [[360, 640], [900, 500]]) {
+  await page.setViewportSize({ width: w, height: h }); await load('state=menu&gl=0'); await device(true); await page.evaluate(() => [...document.querySelectorAll('.hu-layer.an .hu-box')].find((e) => e.textContent.includes('Optionen')).click()); await nav('tabR', 'tabR');
+  const off = await page.evaluate(() => { const b = document.querySelector('.hu-body').getBoundingClientRect(); return [...document.querySelectorAll('.hu-body :is(button, input, b, small)')].filter((e) => { const r = e.getBoundingClientRect(); return r.width && (r.right > b.right + 1 || r.left < b.left - 1); }).map((e) => e.textContent); });
+  ok(`Die Seite passt in ${w}×${h}`, !off.length, off.join()); await page.screenshot({ path: `/tmp/pad-${w}.png` });
+}
 }
 
 ok(`Keine Fehlermeldungen (${part})`, !problems.length, problems.slice(0, 3).join('\n'));

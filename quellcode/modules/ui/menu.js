@@ -233,10 +233,10 @@ export function createMenu(cx) {
       const say = h('p', '', skins[S.skin]?.text ?? ''), g = group('hu-grid hu-skins', 'Figur'); g.style.setProperty('--c', 'var(--pflaume)');
       skins.forEach((s, i) => {
         const b = radio('hu-karte', i === S.skin, () => { S.skin = i; mark(g, b); text(say, s.text ?? ''); cx.sound('click'); cx.changed('skin'); refresh(); }, pics.frame(pics.skin(s, i % 5, true)), h('b', '', s.name));
-        b.addEventListener('pointerenter', () => text(say, s.text ?? ''));
+        b.addEventListener('pointerenter', () => text(say, s.text ?? '')); b.addEventListener('focus', () => text(say, s.text ?? ''));
         g.append(b);
       });
-      g.addEventListener('pointerleave', () => text(say, skins[S.skin]?.text ?? ''));
+      for (const t of ['pointerleave', 'focusout']) g.addEventListener(t, () => text(say, skins[S.skin]?.text ?? ''));
       body.append(say, g);
     } },
     foes: { title: 'Gegner', color: 'var(--blau)', fill(body) {
@@ -360,7 +360,8 @@ export function createMenu(cx) {
   const fitAll = () => { tower.fit(); pTower.fit(); };
   document.fonts?.load?.('40px "Saira Stencil One"').then(fitAll, () => {});
   addEventListener('hashchange', () => { cx.readLink(); refresh(); });
-  return { el, pause, boards, refresh, renew, close, share, arena, shared, tune: () => { if (tune()) layout(); }, layout: () => { fitAll(); layout(); }, enter: () => { tower.enter(); el.classList.add('erst'); setTimeout(() => el.classList.remove('erst'), 800); }, get open() { return open; }, focus: (again) => (again && !pressed.hidden ? pressed : go).focus({ preventScroll: true, focusVisible: false }), focusPause: () => pTower.querySelector('button').focus({ preventScroll: true, focusVisible: false }) };
+  const main = () => (pressed.hidden ? go : pressed);
+  return { el, pause, boards, main, refresh, renew, close, share, arena, shared, tune: () => { if (tune()) layout(); }, layout: () => { fitAll(); layout(); }, enter: () => { tower.enter(); el.classList.add('erst'); setTimeout(() => el.classList.remove('erst'), 800); }, get open() { return open; }, focus: (again) => (again && !pressed.hidden ? pressed : go).focus({ preventScroll: true, focusVisible: false }), focusPause: () => pTower.querySelector('button').focus({ preventScroll: true, focusVisible: false }) };
 }
 
 // Balken für den Vergleich, aus den echten Werten der Waffen: Schaden pro Schuss, Schüsse pro Sekunde, beste Entfernung

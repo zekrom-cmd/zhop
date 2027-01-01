@@ -118,6 +118,7 @@ const BOARD = `
 [role=radio] :is(canvas,.hu-leer){pointer-events:none}
 .hu-body{scroll-padding:calc(var(--u)*76) 0 calc(var(--u)*50)}
 .hu-body :focus-visible{outline:calc(var(--u)*4) solid var(--blau);outline-offset:calc(var(--u)*2)}
+.hu-body .hu-zeile > :is(input,.hu-schalter):focus{outline-offset:calc(var(--u)*-1)} /* sonst liegt der Rahmen auf dem Satz darunter */
 .hu-body p{margin:0 0 calc(var(--u)*16);max-width:62ch;color:var(--matt)}
 .hu-body .hu-link{max-width:none;padding:calc(var(--u)*14) calc(var(--u)*18);background:#fff;color:var(--dunkel);font-weight:700;overflow-wrap:anywhere;user-select:all;-webkit-user-select:all}
 .hu-body h3{margin:calc(var(--u)*22) 0 calc(var(--u)*8);font-size:calc(var(--u)*24);font-weight:800;line-height:1.1}
@@ -591,6 +592,16 @@ const STICKERS = `
 .hu-kleber[aria-checked=true]{border-color:var(--weiss)}
 .hu-kleber[aria-checked=true]::after{content:"Ausgewählt";position:absolute;left:calc(var(--u)*-4);top:calc(var(--u)*-4);padding:calc(var(--u)*1) calc(var(--u)*10);background:var(--weiss);font-weight:700;transform:translateY(-50%)}
 .hu-body p:has(> kbd){text-wrap:balance}
+.hu-taste > b{justify-self:start;padding:calc(var(--u)*3) calc(var(--u)*12);background:#fff;box-shadow:inset 0 calc(var(--u)*-3) 0 var(--beton)}
+.hu-knoepfe .hu-taste{grid-template-columns:minmax(calc(var(--u)*150),1fr) 2fr}
+/* Mit dem Controller muss der Rahmen immer zu sehen sein, nicht nur, wenn der Browser es für richtig hält */
+.pad button.hu-box:focus{--out:calc(var(--u)*12);z-index:41!important}
+.pad button.hu-box:focus .hu-front{outline:calc(var(--u)*6) solid var(--dunkel);outline-offset:calc(var(--u)*-9)}
+.pad button.hu-box:is(.weiss,.gelb,.himmel):focus .hu-front{outline-color:var(--blau)}
+.pad .hu-dice:focus,.pad .hu-schild:focus,.pad .hu-zu:focus,.pad .hu-body :focus,.pad .hu-ende .hu-knopf:focus{outline:calc(var(--u)*5) solid var(--blau);outline-offset:calc(var(--u)*2)}
+.pad .hu-zu:focus{outline-color:currentColor}.pad .hu-ende .hu-knopf:focus{outline-color:#fff}.pad .hu-kleber:focus{outline-color:var(--dunkel)}
+.pad .hu-farben button:focus{outline-color:var(--dunkel);outline-offset:calc(var(--u)*3)} /* blau ist dort schon die gewählte */
+.pad .hu-fs:focus{outline:calc(var(--u)*5) solid var(--blau);outline-offset:calc(var(--u)*2)}
 .hu-body kbd{display:inline-block;padding:0 .5em;background:var(--dunkel);color:#fff;font:inherit;font-weight:700}
 .hu-offen{display:grid;grid-template-columns:repeat(auto-fill,minmax(max(190px,40%),1fr));gap:calc(var(--u)*14) calc(var(--u)*24);margin:0;padding:0;list-style:none}
 .hu-offen li{display:grid;grid-template-columns:calc(var(--u)*84) 1fr;gap:calc(var(--u)*14);align-items:center;font-size:max(13px,calc(var(--u)*18));line-height:1.15;color:var(--matt);text-wrap:balance}
@@ -619,8 +630,8 @@ const NARROW = `
 .hu.narrow .kurs.schule .hu-marke:has(.neu) small:not(.neu){display:none} /* sonst reicht er bis ans Fadenkreuz */
 .hu.narrow .hu-wand > div{grid-template-columns:repeat(3,minmax(0,1fr))}
 .hu.narrow .hu-kleber.alle{grid-column:1/-1}
-.hu.narrow .hu-tabs{margin-bottom:calc(var(--u)*16);padding:calc(var(--u)*8) calc(var(--u)*12) 0}
-.hu.narrow .hu-tabs button{padding-inline:calc(var(--u)*11)}
+.hu.narrow .hu-tabs{gap:0;margin-bottom:calc(var(--u)*16);padding:calc(var(--u)*8) calc(var(--u)*12) 0}
+.hu.narrow .hu-tabs button{flex:1 1 auto;padding-inline:calc(var(--u)*7)} /* so passen alle sechs bis 360 px in eine Reihe */
 .hu.narrow .hu-arten{grid-template-columns:minmax(0,1fr);gap:calc(var(--u)*7)}
 .hu.narrow .hu-art{grid-template-columns:calc(var(--u)*44) minmax(0,1fr);padding:calc(var(--u)*6) calc(var(--u)*11) calc(var(--u)*7) calc(var(--u)*13)}
 .hu.narrow .hu-karten{--n:2}

@@ -4,7 +4,8 @@ import { RULES, TAGS } from '../../js/game.js';
 import { LEVELS } from '../../js/flow.js';
 import { h, text, on, css, fit, num, times, clock, lap } from './dom.js';
 import { ICONS, gun } from './icons.js';
-import { label } from './keys.js';
+import { label, capOf } from './keys.js';
+import { PAD, padCap } from '../../js/pad.js';
 import { createAim } from './aim.js';
 import { createGoal } from './goal.js';
 
@@ -64,7 +65,7 @@ export function createHud(cx) {
   let there = false, lineT = 0, fresh = false, over = false, spot = { top: 0, room: 0, e: 1 }; // im Ziel, Rest der Duell-Zeile, Meldung noch nicht vermessen, liegt sie auf dem Fadenkreuz, ihr Platz
   const live = (d) => d && !d.replay;
   // Die Taste fürs Nachladen, leer ohne Belegung. hold: nur eine, die man halten kann, das Mausrad kennt kein Loslassen.
-  const key = (hold) => label((settings.keys?.reload ?? ['KeyR']).find((c) => !hold || !c.startsWith('Wheel')), true);
+  const key = (hold) => (PAD.on ? padCap('reload') : label((settings.keys?.reload ?? ['KeyR']).find((c) => !hold || !c.startsWith('Wheel')), true));
 
   const shot = { x: 0, y: 0 };
   function project(x, y, z) {
@@ -249,7 +250,7 @@ export function createHud(cx) {
         css(ammoRow, 'visibility', melee ? 'hidden' : 'inherit');
         if (!melee) { text(ammoNow, String(hud.ammo)); text(ammoMax, '/ ' + hud.mag); }
         on(ammo, 'leer', !melee && hud.ammo <= Math.floor(hud.mag * 0.2));
-        slots.forEach((e, i) => { const x = hud.slots?.[i]; text(e.firstChild, label(settings.keys['slot' + (i + 1)]?.[0], true)); css(e, 'display', !me?.allow || me.allow.includes(i) ? 'block' : 'none'); on(e, 'an', i === hud.slot); on(e, 'leer', x?.ammo === 0); on(e, 'kalt', x?.ready === false); });
+        slots.forEach((e, i) => { const x = hud.slots?.[i]; text(e.firstChild, capOf(settings, 'slot' + (i + 1), true)); css(e, 'display', !me?.allow || me.allow.includes(i) ? 'block' : 'none'); on(e, 'an', i === hud.slot); on(e, 'leer', x?.ammo === 0); on(e, 'kalt', x?.ready === false); });
         // Unter dem Fadenkreuz: In der Runde lädt R nach. Im Parcours führt es gehalten an den Start, ein kurzer Druck bleibt unter dem Viertel.
         // Dort teilen sich Satz und Ansagen den Platz: Der Balken geht vor, der Satz nach einem Sturz wartet.
         const course = !timed && alive && cx.mode === 'game', empty = timed && alive && !melee && hud.ammo === 0 && !hud.reloading && !((tight || barred) && winT > 0);

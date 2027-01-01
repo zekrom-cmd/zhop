@@ -676,6 +676,19 @@ test('Schalter: Aus ändert sich nichts, und es geht keine Anfrage raus', async 
   });
 });
 
+test('Eingeschaltet auf einer Seite, die keinen Server nennt: Dann fragt auch niemand nach einem, auf GitHub Pages stünde sonst nur ein 404 in der Konsole', async (t) => {
+  for (const [name, globals, want, asks] of [
+    ['an', { HOPS_DIRECT: true }, 'ready direkt', []], ['an, und ein Server ist genannt, antwortet aber nicht', { HOPS_DIRECT: true, HOPS_SERVER: 'https://server.example' }, 'ready direkt', ['https://server.example/rooms']],
+    ['an, aber der Browser kann es nicht', { HOPS_DIRECT: true, RTCPeerConnection: undefined }, 'off', [`${HOST}/rooms`]], ['aus', {}, 'off', [`${HOST}/rooms`]],
+  ]) await t.test(name, async (t) => {
+    const time = new Time(t), asked = [], bus = createBus(); let seen = 'off'; bus.on('net', (d) => { seen = `${d.state}${d.direct ? ' direkt' : ''}`; });
+    browser(t, { location: new URL(`${HOST}/spiel/`), ...globals });
+    const net = createNet({ bus, now: () => time.t, fetch: (u) => { asked.push(u); return none(); } }); t.after(() => net.dispose());
+    for (let i = 0; i < 20 && seen !== want; i++) { await time.pass(20); await sleep(2); }
+    await time.pass(1000); assert.deepEqual([seen, asked], [want, asks]);
+  });
+});
+
 test('Leere Raumwahl und NEU machen einen eigenen Raum auf, jeder andere Code fragt erst', async (t) => {
   browser(t);
   for (const [room, code, asks] of [['', /^[A-Z2-9]{5}$/, false], [undefined, /^[A-Z2-9]{5}$/, false], ['neu', /^[A-Z2-9]{5}$/, false], ['OPEN1', /^OPEN1$/, true], ['https://hops.example/#k7-qxm', /^K7QXM$/, true]]) await t.test(String(room), async (t) => {

@@ -1,8 +1,9 @@
-// Einstellungen: fünf Reiter, jede Änderung gilt sofort und wird gespeichert.
+// Einstellungen: sechs Reiter, jede Änderung gilt sofort und wird gespeichert.
 import { h, button, text, on, css, num } from './dom.js';
 import { RANGES, fit, resetSettings, cm360 } from './settings.js';
 import { ACTIONS, codeOf, label, learn, layoutReady, bind, unbind, missing } from './keys.js';
 import { createRange } from './range.js';
+import { PAD, PAD_PAUSE, padCap, padName } from '../../js/pad.js';
 
 /* ------------------------------------------------------ Bausteine für Zeilen */
 export function controls(cx) {
@@ -62,7 +63,7 @@ export function controls(cx) {
       return h('div', 'hu-zeile', lab, w);
     },
   };
-  const resetOne = (path) => { const [obj, key, group] = at(path); const old = structuredClone(S); resetSettings(S, { sens: 'maus', adsSens: 'maus', fov: 'bild', shake: 'bild', volume: 'ton', music: 'ton', voice: 'ton', hudSize: 'hud', crosshair: 'fadenkreuz' }[group]); const v = obj[key]; restore(S, old); at(path)[0][key] = v; };
+  const resetOne = (path) => { const [obj, key, group] = at(path); const old = structuredClone(S); resetSettings(S, { sens: 'maus', adsSens: 'maus', padSens: 'pad', padInvert: 'pad', padAim: 'pad', padRumble: 'pad', padDead: 'pad', fov: 'bild', shake: 'bild', volume: 'ton', music: 'ton', voice: 'ton', hudSize: 'hud', crosshair: 'fadenkreuz' }[group]); const v = obj[key]; restore(S, old); at(path)[0][key] = v; };
   return C;
 }
 function restore(to, from) { for (const k in from) if (from[k] && typeof from[k] === 'object' && !Array.isArray(from[k])) restore(to[k], from[k]); else to[k] = from[k]; }
@@ -94,7 +95,7 @@ export function tabStop(group) {
 }
 
 /* --------------------------------------------------------------- Seiten */
-const TABS = [['maus', 'Maus'], ['tasten', 'Tasten'], ['bild', 'Bild und Ton'], ['fadenkreuz', 'Fadenkreuz'], ['hud', 'Anzeige']];
+const TABS = [['maus', 'Maus'], ['tasten', 'Tasten'], ['pad', 'Controller'], ['bild', 'Bild und Ton'], ['fadenkreuz', 'Fadenkreuz'], ['hud', 'Anzeige']];
 const COLORS = [['#ffffff', 'Weiß'], ['#f2ae1e', 'Gelb'], ['#35e0ff', 'Cyan'], ['#5dff6a', 'Grün'], ['#ff5a3c', 'Rot'], ['#ff6ad5', 'Pink'], ['#1a2229', 'Schwarz']];
 const pct = (v) => `${Math.round(v * 100)} %`, loud = (v) => (v ? pct(v) : 'Aus');
 
@@ -158,7 +159,28 @@ export function createOptions(cx) {
       return [range.el, ...rows];
     },
     tasten: () => keyPage(),
+    pad: padPage,
   };
+
+  /* ---- Controller ---- */
+  // Was wo liegt, ist fest. Die Namen richten sich nach dem, was angeschlossen ist.
+  const MOVES = [['Laufen', () => 'Linker Stick'], ['Umsehen', () => 'Rechter Stick'], ...[['jump'], ['slide'], ['hook'], ['fire'], ['ads'], ['reload'], ['next'], ['prev'], ['last'], ['sticker'], ['scores']].map(([id]) => [ACTIONS.find((a) => a.id === id).name, () => padCap(id)]), ['Pause', () => padName(PAD_PAUSE)]];
+  function padPage(C) {
+    const state = h('p'), list = h('div', 'hu-knoepfe');
+    state.setAttribute('role', 'status');
+    const show = () => {
+      text(state, PAD.there ? `${PAD.kind === 'ps' ? 'PlayStation-Controller' : 'Controller'} ist da, du kannst sofort damit spielen.` : 'Kein Controller zu sehen. Schließ ihn an und drück irgendeinen Knopf, vorher meldet ihn der Browser nicht.');
+      list.replaceChildren(...MOVES.map(([what, cap]) => h('div', 'hu-taste', h('span', '', what), h('b', '', cap()))));
+    };
+    show(); cx.onDevice = show;
+    return [state,
+      C.slide('Empfindlichkeit', 'padSens', (v) => num(v, 2), { note: (v) => `Stick ganz am Rand: ${num(220 * v)} Grad pro Sekunde` }),
+      C.slide('Zielhilfe', 'padAim', loud, { note: () => 'Bremst den Blick am Gegner ab und zieht ein Stück mit. Gilt nur mit Controller' }),
+      C.slide('Vibration', 'padRumble', loud),
+      C.slide('Totzone', 'padDead', pct, { note: () => 'Höher stellen, wenn sich der Blick von selbst dreht' }),
+      C.toggle('Blick umkehren', 'padInvert', 'Stick nach vorn schaut nach unten'),
+      h('h3', '', 'Was liegt wo'), list];
+  }
 
   /* ---- Tasten belegen ---- */
   function keyPage() {
@@ -204,7 +226,7 @@ export function createOptions(cx) {
   }
 
   function open(id = now) {
-    stop?.(); stop = null; cx.onCross = null; now = id;
+    stop?.(); stop = null; cx.onCross = cx.onDevice = null; now = id;
     bs.forEach((b, i) => { b.setAttribute('aria-selected', String(TABS[i][0] === id)); b.tabIndex = TABS[i][0] === id ? 0 : -1; });
     const C = controls(cx), rows = pages[id](C).filter(Boolean);
     page.replaceChildren(...rows, h('div', 'hu-reihe', reset(id)));

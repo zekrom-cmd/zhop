@@ -10,6 +10,8 @@ import { createScores, createDeath, createEnd } from './boards.js';
 import { createMenu, kind } from './menu.js';
 import { createStamps, stamp } from './stamps.js';
 import { createStickers } from './stickers.js';
+import { createNav } from './nav.js';
+import { PAD } from '../../js/pad.js';
 
 export { loadSettings };
 export { label } from './keys.js';
@@ -238,6 +240,32 @@ export function createUI({ root, bus, settings, maps = [], weapons = [], skins =
     if (d.state !== 'connecting') opening = false;
     if (was === `${cx.features.online} ${!!cx.net?.direct}`) menu.refresh(); else menu.renew();
   });
+
+  /* -------------------------------------------------- Controller */
+  // Bedient wird die offene Tafel, sonst der Stapel, die Pause oder die Endtafel
+  const nav = createNav(cx, () => {
+    if (menu.open) { const { body } = menu.open.el; return { root: menu.open.el, body, main: () => body.querySelector('[aria-checked=true], [aria-selected=true]') ?? body.querySelector('button, input') }; }
+    if (mode === 'menu') return { root: menu.el, main: () => menu.main() };
+    if (mode === 'pause') return { root: menu.pause, main: () => menu.pause.querySelector('.hu-box') };
+    if (mode === 'end') return { root: end.el, body: end.el.querySelector('.hu-scroll'), main: () => [...end.el.querySelectorAll('.hu-reihe button')].find((b) => !b.hidden) };
+    return {};
+  });
+  const resume = () => { if (mode !== 'pause') return false; cx.sound('start'); ui.onResume?.(); return true; };
+  const play = () => { if (mode !== 'menu' || cx.busy) return false; menu.main().click(); return true; };
+  // what: up, down, left, right, ok, back, tabL, tabR, start. true = es ist etwas passiert
+  ui.nav = (what) => {
+    if (grab) { grab({ type: 'keydown', code: 'Escape' }); return true; } // es wird gerade auf eine neue Taste gewartet
+    if (what === 'ok') return nav.ok();
+    if (what === 'start') return resume() || play();
+    if (what === 'tabL' || what === 'tabR') return nav.tab(what === 'tabL' ? -1 : 1);
+    if (what !== 'back') return nav.move(what);
+    if (menu.open) { cx.byKey = true; cx.sound('back'); menu.close(); return true; }
+    if (mode === 'menu' && cx.busy === 'Verbinde' && !cx.stuck) { cancel(); return true; }
+    return resume();
+  };
+  ui.scroll = (px) => nav.scroll(px);
+  const device = () => { el.classList.toggle('pad', PAD.on); cx.onDevice?.(); menu.refresh(); };
+  bus.on('device', device); device();
 
   let date = today();
   ui.update = (dt, d) => {

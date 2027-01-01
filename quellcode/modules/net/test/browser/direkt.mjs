@@ -133,7 +133,7 @@ if (PACK) await part('Paket', async () => {
   ok(await page.evaluate(() => globalThis.HOPS_DIRECT === true), 'Die Zeile in index.html schaltet Online ein');
   ok(await until(() => page.locator('.hu-box').filter({ visible: true, hasText: 'Raum ABCDE' }).count(), 8000), 'Wer einen Einladungslink öffnet, sieht den Raum im Menü'); await sleep(4000);
   ok(!asked.length && !await page.evaluate(() => LINES), 'Vor dem Klick geht nichts nach außen', asked);
-  ok(lost.every((p) => p === '/rooms' || p === '/favicon.ico'), 'Keine Datei fehlt', lost);
+  ok(lost.every((p) => p === '/favicon.ico'), 'Keine Datei fehlt, und niemand fragt nach einem Server', lost);
 });
 
 await part('Zu zweit', async () => {
@@ -238,6 +238,7 @@ await part('Was schiefgehen kann', async () => {
   const A = await open('Anna'), code = await A.create(), B = await open('Bodo', { hash: `#${code}`, deaf: true }), t = Date.now(); await B.box('Raum ').click();
   const e = await until(async () => (await B.info()).error, 25000); ok(/Router lassen keine direkte Verbindung zu/.test(e ?? ''), 'Keine Leitung: Der Gast liest, dass es an den Routern liegt', `${e} (nach ${Date.now() - t} ms)`); await B.shot('3-router');
   ok((await A.info()).mode === 'game' && (await A.room().evaluate(() => room.match.humans)) === 1, 'Anna spielt ungestört weiter');
+  if (PACK) return; // im Paket ist es fest eingeschaltet
   const O = await open('Otto', { conf: null }); await sleep(500);
   ok(!O.asked.size && ![...O.files].some((f) => /direct\.js|meet\.js|tab\.js/.test(f)) && (await O.info()).net === '', 'Ausgeschaltet: nichts geladen, niemand gefragt, kein Online', [...O.files].filter((f) => /net\//.test(f)).length + ' Dateien aus modules/net');
 });

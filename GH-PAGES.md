@@ -38,17 +38,16 @@ bash tools/pages.sh /tmp/hops-paket --direkt   # der Zielordner muss leer sein o
 
 ## Was getestet wurde
 
-Fassung `v-2701011746-893bbbce`, 1.1.2027, mit einem lokalen Server, der die Dateien wie Pages unter `/zhop/` ausliefert, in Chrome unter Linux:
+Fassung `v-2701012325-b94e3148`, 2.1.2027, mit einem lokalen Server, der die Dateien wie Pages unter `/zhop/` ausliefert, in Chrome unter Linux:
 
 - Spiel lädt, drei Karten (Kranplatz, Bahnhof, Nachtschicht) starten mit 7 Bots, der Sound-Worker läuft.
 - Spiel startet auch ohne CDN (Kopie in `js/vendor`) und mit gesperrtem `localStorage`.
 - Bei verbotenem Mausfang steht im Hinweis die Pages-Adresse.
 - „Mit Freunden“ mit mehreren Chrome-Fenstern auf einem Rechner und eigenem Vermittler: `node modules/net/test/browser/direkt.mjs --paket <ordner>`.
-- `npm test` in `quellcode`: 60 Testdateien, alle grün.
+- `npm test` in `quellcode`: 61 Testdateien, alle grün.
 
 Noch nicht getestet:
 
 - „Mit Freunden“ über das echte Internet und in Safari.
+- Ein echter Controller. Geprüft ist es nur mit einem nachgemachten (`node test/pad.mjs menue` und `hand`).
 - Der Weg über das CDN. Es war in der Testumgebung gesperrt, three.js kam deshalb aus `js/vendor`.
-
-Bekannt und harmlos: Die Konsole meldet einen 404 für `/rooms`. Damit sucht das Spiel einen eigenen Server, den es hier nicht gibt.

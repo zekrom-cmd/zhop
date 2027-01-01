@@ -19,7 +19,7 @@ Läuft der Server woanders als das Spiel, steht seine Adresse in `globalThis.HOP
 ```html
 <script>globalThis.HOPS_DIRECT = true;</script> <!-- vor js/main.js -->
 ```
-Mehr braucht es nicht, das Menü zeigt den Knopf dann von selbst. Die Seite muss über https laufen und darf nicht im Rahmen einer anderen stecken, sonst bleibt online aus.
+Mehr braucht es nicht, das Menü zeigt den Knopf dann von selbst. Die Seite muss über https laufen und darf nicht im Rahmen einer anderen stecken, sonst bleibt online aus. Wer einen eigenen Server hat, lässt die Zeile weg.
 
 Auf die Seite gehören außer dem Spiel, das offline ohnehin dabei ist:
 - `modules/net/index.js`, alles aus `modules/net/client/` und `modules/net/shared/`

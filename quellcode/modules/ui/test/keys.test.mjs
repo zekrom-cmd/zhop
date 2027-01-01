@@ -321,3 +321,32 @@ test('actionOf: Zwei Einstellungen kommen sich nicht in die Quere', () => {
   assert.equal(actionOf(b, 'KeyE'), 'hook');
   assert.equal(actionOf(a, 'KeyE'), 'jump');
 });
+
+/* ------------------------------------------------------------ Controller */
+test('Mit dem Controller nennen Hilfe und capOf seine Knöpfe, sonst bleibt alles bei den Tasten', async () => {
+  const { PAD } = await import('../../../js/pad.js'), { hints, capOf } = await browser({ language: 'de-DE' }), s = fresh(), before = JSON.stringify(hints(s));
+  assert.equal(capOf(s, 'jump', true), 'Leertaste');
+  Object.assign(PAD, { on: true, kind: 'ps' });
+  try {
+    assert.equal(capOf(s, 'jump'), 'L1'); assert.equal(capOf(s, 'slot1'), '', 'Waffe 1 bis 5 liegen dort nicht');
+    assert.deepEqual(hints(s).map(([n]) => n), JSON.parse(before).map(([n]) => n)); assert.ok(hints(s).every(([, caps]) => caps[0]));
+  } finally { Object.assign(PAD, { on: false, kind: 'xbox' }); }
+  assert.equal(JSON.stringify(hints(s)), before);
+});
+
+test('nearest: nimmt den Nachbarn, zur Seite nur auf gleicher Höhe', async () => {
+  const { nearest } = await import('../nav.js'), me = { x: 0, y: 0, w: 100, h: 40 };
+  const list = [{ x: 110, y: 0, w: 100, h: 40 }, { x: 0, y: 50, w: 100, h: 40 }, { x: 110, y: 50, w: 100, h: 40 }, { x: 0, y: 100, w: 210, h: 40 }];
+  assert.equal(nearest(me, list, 'right'), 0); assert.equal(nearest(me, list, 'down'), 1); assert.equal(nearest(me, list, 'left'), -1); assert.equal(nearest(me, list, 'up'), -1);
+  assert.equal(nearest(list[3], [me, ...list.slice(0, 3)], 'up'), 2); assert.equal(nearest(me, [list[2]], 'right'), -1);
+});
+
+test('nearest: überspringt keine Zeile, auch wenn die nächste nur rechts außen etwas hat', async () => {
+  const { nearest } = await import('../nav.js'), reset = { x: 0, y: 400, w: 80, h: 30 }, rows = [{ x: 0, y: 100, w: 300, h: 16 }, { x: 260, y: 200, w: 40, h: 20 }, { x: 260, y: 300, w: 40, h: 20 }];
+  assert.equal(nearest(reset, rows, 'up'), 2); assert.equal(nearest(rows[2], [rows[0], rows[1], reset], 'up'), 1); assert.equal(nearest(rows[2], [rows[0], rows[1], reset], 'down'), 2);
+});
+
+test('nearest: Liegen zwei gleich nah, ist es der linke, auch bei krummen Breiten', async () => {
+  const { nearest } = await import('../nav.js'), wide = { x: 0, y: 0, w: 200, h: 40 };
+  for (const e of [-0.4, 0, 0.4]) assert.equal(nearest(wide, [{ x: 0, y: 50, w: 98.4 + e, h: 40 }, { x: 101, y: 50, w: 98.4, h: 40 }], 'down'), 0);
+});

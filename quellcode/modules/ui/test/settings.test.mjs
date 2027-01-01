@@ -307,11 +307,11 @@ test('cm360: Mausweg pro Drehung wie in den üblichen CS-Rechnern', () => {
 /* ---------------------------------------------------------- Zurücksetzen */
 test('resetSettings: Setzt genau eine Gruppe im selben Objekt zurück', () => {
   const groups = {
-    maus: ['sens', 'adsSens', 'invert'], tasten: ['keys'], bild: ['fov', 'quality', 'shake', 'fps'], ton: ['volume', 'music', 'voice'],
+    maus: ['sens', 'adsSens', 'invert'], tasten: ['keys'], pad: ['padSens', 'padInvert', 'padAim', 'padRumble', 'padDead'], bild: ['fov', 'quality', 'shake', 'fps'], ton: ['volume', 'music', 'voice'],
     hud: ['hudSize', 'feed', 'numbers', 'tips', 'flashes', 'strafe'], fadenkreuz: ['crosshair'],
   };
   const changed = () => ({
-    name: 'Digga', map: 'hafen', slot: 2, skin: 3, mode: 'online', bots: 3, difficulty: 'schwer', sens: 3, adsSens: 0.5, invert: true,
+    name: 'Digga', map: 'hafen', slot: 2, skin: 3, mode: 'online', bots: 3, difficulty: 'schwer', sens: 3, adsSens: 0.5, invert: true, padSens: 2, padInvert: true, padAim: 0.5, padRumble: 0, padDead: 0.2,
     fov: 90, quality: 'hoch', shake: 0.5, fps: true, volume: 0.1, music: 0.9, voice: 0.2, hudSize: 1.2, feed: false, numbers: false, tips: false, flashes: false, strafe: true,
     crosshair: { ...DEFAULTS.crosshair, style: 'kreis', size: 3 }, keys: { ...structuredClone(DEFAULTS.keys), jump: ['KeyX'], hook: [] },
   });

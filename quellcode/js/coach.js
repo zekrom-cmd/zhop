@@ -2,7 +2,8 @@
 // Links hängt dazu eine Tafel mit der Erklärung und den Tasten, die der Fahrlehrer in diesem Moment drückt. Nach zwei Stürzen oder 20 Sekunden gibt es einen Extratipp.
 // Wer den Kurs geschafft hat, bekommt den Führerschein und beim nächsten Mal nur noch Hilfe, wenn es irgendwo zweimal schiefgeht oder länger nicht weitergeht.
 import { STEP, newGhost, pose, unpack } from './ghost.js';
-import { keyName } from './tips.js';
+import { keyName, forPad } from './tips.js';
+import { PAD, PAD_SKIP, padName } from './pad.js';
 import { clamp, wrap } from './math.js';
 
 const BITS = [['left', 2], ['forward', 1], ['back', 4], ['right', 8], ['jump', 16], ['slide', 32], ['hook', 64], ['fire', 128]];
@@ -45,7 +46,7 @@ export function createCoach({ bus, settings, store = null }) {
   };
   T.has = () => !!L;
 
-  const fill = (e, s) => e.replaceChildren(...s.split(/(\{\w+\})/).filter(Boolean).map((x) => x[0] === '{' ? make('kbd', '', keyName(settings, x.slice(1, -1))) : x));
+  const fill = (e, s) => e.replaceChildren(...forPad(s).split(/(\{\w+\})/).filter(Boolean).map((x) => x[0] === '{' ? make('kbd', '', keyName(settings, x.slice(1, -1))) : x));
   // Vorgemacht wird ab der Stelle, an der du nach einem Sturz stehst. Ab dem Checkpoint käme er manchmal von hinten an.
   function begin(n) {
     const c = C.checkpoints[n - 1], p = c?.back ?? c, D = tape.D;
@@ -74,8 +75,9 @@ export function createCoach({ bus, settings, store = null }) {
     const k = T.on && at === real && at < L.length - 1 && (fell >= SKIP || (off && idle >= LONG)) ? free() : '';
     if (k === offer) return;
     offer = k; who.className = k ? 'aus' : '';
-    if (k) who.replaceChildren(make('kbd', '', k.replace('Key', '')), ' Station auslassen'); else who.replaceChildren('Fahrlehrer');
+    if (k) who.replaceChildren(make('kbd', '', PAD.on ? padName(PAD_SKIP) : k.replace('Key', '')), ' Station auslassen'); else who.replaceChildren('Fahrlehrer');
   }
+  T.pass = () => T.key({ code: offer }); // vom Controller
   T.key = (e) => { if (offer && e.code === offer && !e.repeat && T.on) { left.push(L[real].title); T.skip?.(); } };
   globalThis.addEventListener?.('keydown', T.key);
   globalThis.addEventListener?.('resize', () => { if (T.lesson) hint(); }); // passt die Tafel noch ins Fenster?
@@ -124,7 +126,8 @@ export function createCoach({ bus, settings, store = null }) {
     if (!pro && !early && real < L.length - 1) early = near(me.s, L[real].soon);
     const n = early ? real + 1 : real;
     T.on = playing && !over && settings.tips !== false && (!pro || fell >= HELP || idle > LOST);
-    const now = JSON.stringify(settings.keys ?? 0);
+    const now = JSON.stringify(settings.keys ?? 0) + PAD.on + PAD.kind;
+    if (now !== sig) offer = null; // auch dort steht ein Knopfname
     if (n !== at || now !== sig) { sig = now; if (n < L.length) station(n); }
     pass(c?.home === false);
     el.classList.toggle('an', T.on);

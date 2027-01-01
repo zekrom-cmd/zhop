@@ -140,8 +140,8 @@ Es spielen Freunde, deshalb im Zweifel für den Spieler. Abgelehnt wird nur, was
 Zielhilfen erkennt es nicht. Für offene Runden mit Fremden wäre das zu wenig.
 
 ## Direkt, ohne Server
-Eingeschaltet mit `createNet({ direct })` oder `globalThis.HOPS_DIRECT`: `true` oder `{ brokers, ice }`. Es greift nur, wenn unter `/rooms` kein Server antwortet, die Seite nicht im Rahmen einer anderen steckt
-und der Browser WebRTC und `crypto.subtle` hat. Das erste `net` hat dann schon `direct: true`, und offene Runden gibt es nicht.
+Eingeschaltet mit `createNet({ direct })` oder `globalThis.HOPS_DIRECT`: `true` oder `{ brokers, ice }`. Es greift nur, wenn die Seite nicht im Rahmen einer anderen steckt und der Browser WebRTC und `crypto.subtle` hat.
+Ist ein Server genannt (`server` oder `HOPS_SERVER`) und antwortet er unter `/rooms`, geht der vor. Sonst fragt das Modul gar nicht erst nach einem. Das erste `net` hat dann schon `direct: true`, und offene Runden gibt es nicht.
 ```
 Gast  --- Angebot, verschlüsselt --->  Vermittler (alle zugleich)  --->  Gastgeber
 Gast  <---------- Antwort ----------                               <---  Gastgeber

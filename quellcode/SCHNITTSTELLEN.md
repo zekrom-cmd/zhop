@@ -42,6 +42,7 @@ Wenn ein Vorschlag hier nicht passt, bau ihn sinnvoll um und schreib es in die R
 | `mapkit.js` | Baukasten für Karten |
 | `map.js`, `bake.js` | Karte Kranplatz und ihr Licht. Die Einrichtung steht in `hafen-kai.js` (Wasserkante, Schiff, Schute), `hafen-halle.js` (Halle, Kran, Platz) und `hafen-lager.js` (Container, Baubüro, Sandberg) |
 | `school.js`, `school.bake.js`, `school.ghost.js` | Übungskarte Fahrschule, ihr Licht und die Vorführung des Fahrlehrers |
+| `pad.js`, `pad-aim.js` | Controller: Belegung und Knopfnamen, Sticks, Vibration, Zielhilfe |
 | `coach.js`, `tips.js`, `strafe.js` | Fahrlehrer mit Tafel und Führerschein, Tipps fürs Movement, Strafe-Hilfe |
 | `ghost.js`, `show.js` | Geist im Parcours, „Kill der Runde“ und Siegerehrung |
 | `duell.js` | Deine Bestzeit als Datei für Freunde, die dann gegen deinen Geist laufen |
@@ -90,6 +91,18 @@ lange Rampen aus einem Stück bauen (`X('z', z0, z1, [[x - 7, y], [x + 7, y], [x
 **Strafe-Hilfe** (`js/strafe.js`, Option `settings.strafe`): Balken unter dem Fadenkreuz. `strafeAt(s, inp)` sagt vor einem Tick, wie viel Tempo der gerade bringt und wie viel möglich wäre,
 `createMeter()` macht daraus eine Note je Sprung. Beides ist reine Rechnung und wird in `test/strafe.test.mjs` gegen die echte Physik geprüft.
 An Stationen mit `strafe: true` ist der Balken auch ohne die Option da, solange der Fahrlehrer sich zeigt (siehe Übungskarten).
+
+## Controller: `js/pad.js`, `js/pad-aim.js`
+
+Xbox, PlayStation und alles andere, was der Browser als `standard` meldet. `createPad()` liest ihn am Anfang von `advance(dt)` (`HOPS.pad.tick(dt)`), beim Laden in einer eigenen kleinen Schleife, damit das Menü schon geht.
+- **Knöpfe** werden zu Tasten `Pad0` bis `Pad15` und gehen durch dieselbe Tabelle wie Tastatur und Maus (`PAD_KEYS`). Danach weiß das Spiel nicht mehr, woher sie kamen. Der allererste Druck weckt den Controller nur.
+- **Linker Stick** wird in `input.take()` zu `f` und `r`: am Boden stufenlos, in der Luft wie Tasten (`steer`), weil `js/move.js` dort W, W+D und nur D unterscheidet. **Rechter Stick** dreht `input.yaw` und `input.pitch` wie die Maus.
+- **Mausfang:** Mit dem Controller spielt man ohne (`input.free`), ein Klick mitten in der Runde holt die Maus dazu. Chrome, Edge und Firefox ab 155 zählen einen Knopf laut ihren Quellen wie einen Klick, Ton und Vollbild sollten dort also gehen. Safari nicht. Mit einem echten Controller ist das noch nicht ausprobiert.
+- **Nach dem Abpfiff** zählt ein Stick im Menü erst, wenn er einmal los war. Sonst rutscht, wer noch läuft, auf der Endtafel von „Nochmal“ auf „Menü“.
+- **`PAD.on`** = zuletzt kam etwas vom Controller. Danach richten sich Knopfnamen, Zielhilfe und Vibration, jeder Wechsel kommt als Ereignis `device` `{ pad, there, kind }`. Eine Taste, ein Klick oder eine deutliche Mausbewegung schaltet zurück.
+- **Zielhilfe** (`createAssist`): Bremst den Blick an einem sichtbaren Gegner auf gut die Hälfte und geht ein Stück mit ihm mit, solange ein Stick bewegt wird. Springt nie auf ein Ziel. Für Maus und Tastatur ist sie immer aus.
+- **Menü:** `ui.nav(was)` und `ui.scroll(px)`, siehe `modules/ui/README.md`. Einstellungen: `padSens`, `padAim`, `padRumble`, `padDead`, `padInvert`.
+- Tests: `node test/pad.test.mjs` (ohne Browser), `node test/pad.mjs menue` und `node test/pad.mjs hand` (ganzes Spiel mit nachgemachtem Controller, je rund 80 s).
 
 ## Schwung: `js/flow.js`
 

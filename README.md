@@ -45,6 +45,8 @@ three.js kommt vom CDN, ohne Netz springt die Kopie in `js/vendor` ein. „Mit F
 | R, T, Tab, Esc | nachladen, Aufkleber, Rangliste, Pause |
 | F, F2 | Vollbild, Bilder pro Sekunde |
 
+Mit Controller (Xbox, PlayStation und andere, die der Browser erkennt) geht es auch: einmal einen Knopf drücken, dann bedient er auch das Menü. Die Belegung steht im Spiel unter „Einstellungen“.
+
 ## Testen
 
 Alles im Ordner `quellcode`:
