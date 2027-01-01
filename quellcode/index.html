@@ -1,0 +1,343 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Hops Arena</title>
+<meta name="claude:search" content="Schneller Browser-Shooter im Containerhafen: jeder gegen jeden mit B-Hop, Air-Strafe, Walljump, Wallrun, Slide und Greifhaken. Fünf Waffen, Bots, Punkte für krasses Movement.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- vorab -->
+<link rel="modulepreload" href="js/main.js">
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js">
+<link rel="modulepreload" href="js/basic.js">
+<link rel="modulepreload" href="js/bus.js">
+<link rel="modulepreload" href="js/clip.js">
+<link rel="modulepreload" href="js/coach.js">
+<link rel="modulepreload" href="js/deeds.js">
+<link rel="modulepreload" href="js/duell.js">
+<link rel="modulepreload" href="js/flow.js">
+<link rel="modulepreload" href="js/fx.js">
+<link rel="modulepreload" href="js/game.js">
+<link rel="modulepreload" href="js/ghost.js">
+<link rel="modulepreload" href="js/hit.js">
+<link rel="modulepreload" href="js/input.js">
+<link rel="modulepreload" href="js/lib.js">
+<link rel="modulepreload" href="js/life.js">
+<link rel="modulepreload" href="js/light.js">
+<link rel="modulepreload" href="js/mapkit.js">
+<link rel="modulepreload" href="js/math.js">
+<link rel="modulepreload" href="js/meshgen.js">
+<link rel="modulepreload" href="js/modes.js">
+<link rel="modulepreload" href="js/move.js">
+<link rel="modulepreload" href="js/parcel.js">
+<link rel="modulepreload" href="js/potato.js">
+<link rel="modulepreload" href="js/radar.js">
+<link rel="modulepreload" href="js/scenery.js">
+<link rel="modulepreload" href="js/scheiben-bild.js">
+<link rel="modulepreload" href="js/scheiben.js">
+<link rel="modulepreload" href="js/shadow.js">
+<link rel="modulepreload" href="js/show.js">
+<link rel="modulepreload" href="js/silvester.js">
+<link rel="modulepreload" href="js/sonder.js">
+<link rel="modulepreload" href="js/stage.js">
+<link rel="modulepreload" href="js/steady.js">
+<link rel="modulepreload" href="js/sticker-art.js">
+<link rel="modulepreload" href="js/sticker.js">
+<link rel="modulepreload" href="js/strafe.js">
+<link rel="modulepreload" href="js/tips.js">
+<link rel="modulepreload" href="js/tour-card.js">
+<link rel="modulepreload" href="js/view.js">
+<link rel="modulepreload" href="js/warm.js">
+<link rel="modulepreload" href="js/world.js">
+<link rel="modulepreload" href="modules/bots/aim.js">
+<link rel="modulepreload" href="modules/bots/auto.js">
+<link rel="modulepreload" href="modules/bots/baked/index.js">
+<link rel="modulepreload" href="modules/bots/bot.js">
+<link rel="modulepreload" href="modules/bots/brain.js">
+<link rel="modulepreload" href="modules/bots/bytes.js">
+<link rel="modulepreload" href="modules/bots/core.js">
+<link rel="modulepreload" href="modules/bots/fight.js">
+<link rel="modulepreload" href="modules/bots/hands.js">
+<link rel="modulepreload" href="modules/bots/index.js">
+<link rel="modulepreload" href="modules/bots/motor.js">
+<link rel="modulepreload" href="modules/bots/names.js">
+<link rel="modulepreload" href="modules/bots/nav.js">
+<link rel="modulepreload" href="modules/bots/party.js">
+<link rel="modulepreload" href="modules/bots/route.js">
+<link rel="modulepreload" href="modules/bots/senses.js">
+<link rel="modulepreload" href="modules/bots/skill.js">
+<link rel="modulepreload" href="modules/bots/start.js">
+<link rel="modulepreload" href="modules/bots/tactics.js">
+<link rel="modulepreload" href="modules/bots/tricks.js">
+<link rel="modulepreload" href="modules/characters/burst.js">
+<link rel="modulepreload" href="modules/characters/crowd.js">
+<link rel="modulepreload" href="modules/characters/guns.js">
+<link rel="modulepreload" href="modules/characters/index.js">
+<link rel="modulepreload" href="modules/characters/kit.js">
+<link rel="modulepreload" href="modules/characters/lamps.js">
+<link rel="modulepreload" href="modules/characters/models.js">
+<link rel="modulepreload" href="modules/characters/portrait.js">
+<link rel="modulepreload" href="modules/characters/pose.js">
+<link rel="modulepreload" href="modules/characters/rig.js">
+<link rel="modulepreload" href="modules/characters/ropes.js">
+<link rel="modulepreload" href="modules/characters/shade.js">
+<link rel="modulepreload" href="modules/characters/skins/astronaut.js">
+<link rel="modulepreload" href="modules/characters/skins/box.js">
+<link rel="modulepreload" href="modules/characters/skins/captain.js">
+<link rel="modulepreload" href="modules/characters/skins/diver.js">
+<link rel="modulepreload" href="modules/characters/skins/duck.js">
+<link rel="modulepreload" href="modules/characters/skins/firework.js">
+<link rel="modulepreload" href="modules/characters/skins/frog.js">
+<link rel="modulepreload" href="modules/characters/skins/gold.js">
+<link rel="modulepreload" href="modules/characters/skins/index.js">
+<link rel="modulepreload" href="modules/characters/skins/knight.js">
+<link rel="modulepreload" href="modules/characters/skins/ninja.js">
+<link rel="modulepreload" href="modules/characters/skins/pirate.js">
+<link rel="modulepreload" href="modules/characters/skins/rabbit.js">
+<link rel="modulepreload" href="modules/characters/skins/robot.js">
+<link rel="modulepreload" href="modules/characters/skins/shark.js">
+<link rel="modulepreload" href="modules/characters/skins/skeleton.js">
+<link rel="modulepreload" href="modules/characters/skins/welder.js">
+<link rel="modulepreload" href="modules/characters/skins/worker.js">
+<link rel="modulepreload" href="modules/characters/store.js">
+<link rel="modulepreload" href="modules/maps/env.js">
+<link rel="modulepreload" href="modules/maps/index.js">
+<link rel="modulepreload" href="modules/maps/patterns.js">
+<link rel="modulepreload" href="modules/music/index.js">
+<link rel="modulepreload" href="modules/music/score.js">
+<link rel="modulepreload" href="modules/net/client/client.js">
+<link rel="modulepreload" href="modules/net/client/clock.js">
+<link rel="modulepreload" href="modules/net/client/game.js">
+<link rel="modulepreload" href="modules/net/client/links.js">
+<link rel="modulepreload" href="modules/net/index.js">
+<link rel="modulepreload" href="modules/net/shared/names.js">
+<link rel="modulepreload" href="modules/net/shared/proto.js">
+<link rel="modulepreload" href="modules/net/shared/track.js">
+<link rel="modulepreload" href="modules/ui/aim.js">
+<link rel="modulepreload" href="modules/ui/boards.js">
+<link rel="modulepreload" href="modules/ui/dom.js">
+<link rel="modulepreload" href="modules/ui/fonts.js">
+<link rel="modulepreload" href="modules/ui/goal.js">
+<link rel="modulepreload" href="modules/ui/hud.js">
+<link rel="modulepreload" href="modules/ui/icons.js">
+<link rel="modulepreload" href="modules/ui/index.js">
+<link rel="modulepreload" href="modules/ui/keys.js">
+<link rel="modulepreload" href="modules/ui/menu.js">
+<link rel="modulepreload" href="modules/ui/model.js">
+<link rel="modulepreload" href="modules/ui/options.js">
+<link rel="modulepreload" href="modules/ui/pictures.js">
+<link rel="modulepreload" href="modules/ui/range.js">
+<link rel="modulepreload" href="modules/ui/settings.js">
+<link rel="modulepreload" href="modules/ui/stack.js">
+<link rel="modulepreload" href="modules/ui/stamps.js">
+<link rel="modulepreload" href="modules/ui/stickers.js">
+<link rel="modulepreload" href="modules/ui/style.js">
+<link rel="modulepreload" href="modules/weapons/logic.js">
+<link rel="modulepreload" href="modules/weapons/timing.js">
+<link rel="modulepreload" href="modules/weapons/world-models.js">
+<link rel="modulepreload" href="js/bake.js" fetchpriority="low">
+<link rel="modulepreload" href="js/hafen-halle.js" fetchpriority="low">
+<link rel="modulepreload" href="js/hafen-kai.js" fetchpriority="low">
+<link rel="modulepreload" href="js/hafen-lager.js" fetchpriority="low">
+<link rel="modulepreload" href="js/map.js" fetchpriority="low">
+<link rel="modulepreload" href="modules/bots/baked/kranplatz.nav.js" fetchpriority="low">
+<link rel="modulepreload" href="modules/music/bass.js" fetchpriority="low">
+<link rel="modulepreload" href="modules/music/clips.js" fetchpriority="low">
+<link rel="modulepreload" href="modules/music/crew.js" fetchpriority="low">
+<link rel="modulepreload" href="modules/music/drums.js" fetchpriority="low">
+<link rel="modulepreload" href="modules/music/dsp.js" fetchpriority="low">
+<link rel="modulepreload" href="modules/music/reeds.js" fetchpriority="low">
+<link rel="modulepreload" href="modules/music/toys.js" fetchpriority="low">
+<link rel="modulepreload" href="modules/weapons/anims.js" fetchpriority="low">
+<link rel="modulepreload" href="modules/weapons/check.js" fetchpriority="low">
+<link rel="modulepreload" href="modules/weapons/fx/body.js" fetchpriority="low">
+<link rel="modulepreload" href="modules/weapons/fx/boom.js" fetchpriority="low">
+<link rel="modulepreload" href="modules/weapons/fx/guns.js" fetchpriority="low">
+<link rel="modulepreload" href="modules/weapons/fx/index.js" fetchpriority="low">
+<link rel="modulepreload" href="modules/weapons/fx/moves.js" fetchpriority="low">
+<link rel="modulepreload" href="modules/weapons/fx/particles.js" fetchpriority="low">
+<link rel="modulepreload" href="modules/weapons/fx/party.js" fetchpriority="low">
+<link rel="modulepreload" href="modules/weapons/hand.js" fetchpriority="low">
+<link rel="modulepreload" href="modules/weapons/index.js" fetchpriority="low">
+<link rel="modulepreload" href="modules/weapons/kit.js" fetchpriority="low">
+<link rel="modulepreload" href="modules/weapons/models/ar.js" fetchpriority="low">
+<link rel="modulepreload" href="modules/weapons/models/arms.js" fetchpriority="low">
+<link rel="modulepreload" href="modules/weapons/models/index.js" fetchpriority="low">
+<link rel="modulepreload" href="modules/weapons/models/melee.js" fetchpriority="low">
+<link rel="modulepreload" href="modules/weapons/models/rocket.js" fetchpriority="low">
+<link rel="modulepreload" href="modules/weapons/models/shotgun.js" fetchpriority="low">
+<link rel="modulepreload" href="modules/weapons/models/sniper.js" fetchpriority="low">
+<link rel="modulepreload" href="modules/weapons/scope.js" fetchpriority="low">
+<link rel="modulepreload" href="modules/weapons/sound/dsp.js" fetchpriority="low">
+<link rel="modulepreload" href="modules/weapons/sound/index.js" fetchpriority="low">
+<link rel="modulepreload" href="modules/weapons/sound/places.js" fetchpriority="low">
+<link rel="modulepreload" href="modules/weapons/sound/raum.js" fetchpriority="low">
+<!-- /vorab -->
+<meta name="description" content="Jeder gegen jeden im Containerhafen, mit B-Hop, Walljump, Wallrun, Slide und Greifhaken. Link öffnen, losspielen.">
+<meta property="og:title" content="HOPS">
+<meta property="og:description" content="Jeder gegen jeden im Containerhafen, mit B-Hop, Walljump, Wallrun, Slide und Greifhaken. Link öffnen, losspielen.">
+<meta name="theme-color" content="#2f7fc0">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='3' fill='%23e04a2f'/%3E%3Cpath d='M7 6h6v7.5h6V6h6v20h-6v-7.5h-6V26H7z' fill='%23fff'/%3E%3C/svg%3E">
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #2f7fc0; color: #fff; overscroll-behavior: none; }
+  .spielt { cursor: none; }
+  #c { position: fixed; inset: 0; width: 100%; height: 100%; display: block; outline: none; touch-action: none; }
+  #ui { position: fixed; inset: 0; user-select: none; -webkit-user-select: none; }
+  /* Ladebild: Der Container hängt am Kran wie später im Menü. Sein Schriftzug ist ein Pfad, damit er sofort stimmt und nicht erst mit der Schrift kommt. */
+  #boot { --b: min(.14vw, .125vh); position: fixed; inset: 0; overflow: hidden; background: linear-gradient(#2f7fc0, #a9cfe6 78%, #2c6f86 78%, #1d5468); transition: opacity .45s; font: 700 max(16px, var(--b) * 25)/1.3 "Saira Condensed", "Arial Narrow", system-ui, sans-serif; }
+  #boot.weg { opacity: 0; pointer-events: none; }
+  #boot section { position: absolute; inset: 0; transition: transform .4s cubic-bezier(.3, .9, .5, 1); } /* rückt neben das Menü, sobald es steht, siehe beside() in js/main.js */
+  #boot section[style] p { top: 57.5%; } /* unter der Schute läge er dann hinter der Tastenhilfe */
+  #boot svg { position: absolute; left: 50%; top: calc(38% - var(--b) * 225); width: calc(var(--b) * 640); margin-left: calc(var(--b) * -313); overflow: visible; transform-origin: 48% -90vh; animation: boot-kran 3.2s ease-in-out infinite alternate; }
+  @keyframes boot-kran { from { transform: rotate(-.7deg); } to { transform: rotate(.7deg); } }
+  /* Der Balken ist eine Schute, auf die Container rollen. #boot i verschiebt das Skript unten. */
+  #boot div { position: absolute; left: 50%; bottom: 21.4%; width: calc(var(--b) * 620); margin-left: calc(var(--b) * -310); }
+  #boot div::after { content: ""; display: block; height: calc(var(--b) * 30); margin: 0 calc(var(--b) * -34); background: linear-gradient(#24404f 58%, #7d3426 58%); clip-path: polygon(0 0, 100% 0, 95.5% 100%, 4.5% 100%); }
+  #boot span { display: block; height: calc(var(--b) * 48); overflow: hidden; background: linear-gradient(#0000 72%, #10283a4d 72%); }
+  #boot i { display: block; width: 100% !important; height: 100%; transform: translateX(-100%); box-shadow: inset 0 calc(var(--b) * 4) #ffffff40, inset 0 calc(var(--b) * -4) #0000002e;
+    background: repeating-linear-gradient(90deg, #1a222973 0 calc(var(--b) * 2), #0000 0 calc(var(--b) * 62)), repeating-linear-gradient(90deg, #ffffff2b 0 calc(var(--b) * 1.5), #0000 0 calc(var(--b) * 5), #0000002b 0 calc(var(--b) * 7), #0000 0 calc(var(--b) * 10.333)), linear-gradient(90deg, #f2ae1e 10%, #0e9488 0 20%, #e5432a 0 30%, #f1f0ea 0 40%, #0f5aa6 0 50%, #2e8540 0 60%, #f2ae1e 0 70%, #7b3257 0 80%, #58b7dc 0 90%, #e5432a 0); }
+  #boot p { position: absolute; left: 50%; top: calc(78.6% + var(--b) * 46); width: max-content; max-width: min(90vw, 34em); margin: 0; transform: translateX(-50%); text-align: center; text-wrap: balance; animation: boot-text .2s .35s backwards; }
+  @keyframes boot-text { from { opacity: 0; } }
+  #boot.kaputt svg { animation: none; } #boot.kaputt div { visibility: hidden; } /* nichts tut so, als ginge es noch weiter */
+  #boot.kaputt section { transform: none !important; } #boot.kaputt:not(.weg) + #ui { display: none; } /* der Fehler steht groß da, nicht neben einem Menü, das auf nichts mehr antwortet */
+  .klecks { position: fixed; width: 27vmin; pointer-events: none; animation: klecks 6s linear both; }
+  @keyframes klecks { 0% { transform: scale(.35); opacity: 0; } 1.6% { transform: scale(1.12); opacity: 1; } 3.5% { transform: none; } 60% { opacity: .96; } 100% { transform: translateY(9vh); opacity: 0; } }
+  #strafe { position: fixed; left: 50%; top: 54.6%; width: 22vmin; height: .9vmin; margin-left: -11vmin; pointer-events: none; font: 700 clamp(15px, 2.3vmin, 26px)/1 "Saira Condensed", "Arial Narrow", system-ui, sans-serif; }
+  #strafe i { position: absolute; inset: 0; background: linear-gradient(90deg, #fbfaf440, #fbfaf4c0 28%, #d9f20b 42% 56%, #fbfaf4a0 72%, #ff5a3c 98%); box-shadow: 0 0 0 .22vmin #10283acc; }
+  #strafe b { position: absolute; top: -.75vmin; width: .8vmin; height: 2.4vmin; margin-left: -.4vmin; background: #fbfaf4; box-shadow: 0 0 0 .22vmin #10283a; }
+  #strafe b.top { background: #d9f20b; }
+  #strafe.kurve i { background: linear-gradient(90deg, #fbfaf480, #fbfaf4d0 24%, #d9f20b 31% 65%, #ff5a3c 80%); }
+  #strafe span { white-space: nowrap; position: absolute; left: 105%; top: -.75vmin; color: #fbfaf4; -webkit-text-stroke: .5vmin #10283a; paint-order: stroke fill; opacity: 0; }
+  #strafe span.gut { color: #ffc02e; } #strafe span.top { color: #d9f20b; }
+  #coach { position: fixed; left: 2.6vmin; top: 17vmin; width: 17.5em; box-sizing: border-box; padding: .75em .95em .85em; background: #1c56a6; border: .15em solid #fbfaf4; box-shadow: 0 0 0 .24em #1c56a6; border-radius: .5em; pointer-events: none; font: 600 clamp(15px, 2.35vmin, 27px)/1.22 "Saira Condensed", "Arial Narrow", system-ui, sans-serif; color: #fbfaf4; opacity: 0; transform-origin: 0 0; transition: opacity .2s; }
+  body:not(.spielt) :is(#coach, #schein, #blitz) { visibility: hidden; }
+  #coach.an { opacity: 1; }
+  #coach.neu { animation: tafel .22s ease-out; }
+  @keyframes tafel { from { transform: rotateX(88deg); } }
+  #coach header { display: flex; align-items: center; gap: .42em; font-size: 1.62em; line-height: 1; }
+  #coach header b { padding: .1em .32em .06em; background: #fbfaf4; color: #1c56a6; border-radius: .14em; font: 400 1em/1 "Saira Stencil One", Impact, sans-serif; }
+  #coach header strong { font-weight: 800; }
+  #coach p { margin: .55em 0 0; line-height: 1.32; }
+  #coach p.hilfe { padding: .4em .6em .45em; background: #ffc02e; color: #10283a; border-radius: .25em; }
+  #coach p.hilfe[hidden] { display: none; }
+  #coach kbd { display: inline-block; font: inherit; font-weight: 800; line-height: 1.08; padding: .02em .36em .06em; background: #fbfaf4; color: #1c56a6; border-radius: .2em; white-space: nowrap; }
+  #coach p.hilfe kbd { background: #10283a; color: #fbfaf4; }
+  @media (max-height: 460px) { #coach:has(p.hilfe:not([hidden])) { font-size: 13px; } } /* flaches Fenster: mit Extratipp ragte die Tafel sonst unten raus */
+  #coach.knapp p:not(.hilfe) { display: none; }
+  #coach footer { display: grid; gap: .3em; margin-top: .75em; padding-top: .6em; border-top: .1em solid #fbfaf455; }
+  #coach footer > span { font-size: .84em; color: #7ff0e4; }
+  #coach footer > span.aus { color: #ffc02e; }
+  #coach span.aus kbd { margin-right: .2em; background: #ffc02e; color: #10283a; }
+  #coach .tasten { display: flex; flex-wrap: wrap; align-items: center; gap: .3em; }
+  #coach .tasten kbd { min-width: 1.05em; padding: .14em .42em; text-align: center; background: #0f3d7c; color: #fbfaf4b8; }
+  #coach .tasten kbd.breit { min-width: 3.9em; } /* so passt die Maus auch neben vier Tasten */
+  #coach .tasten kbd.an { background: #2fd0c0; color: #10283a; transform: translateY(.07em); }
+  #coach .tasten i { display: block; width: 3.4em; margin-left: auto; }
+  #coach svg { display: block; width: 100%; overflow: visible; fill: none; stroke: #fbfaf48c; stroke-width: 3.4; stroke-linecap: round; stroke-linejoin: round; }
+  #coach .tasten i.l .l, #coach .tasten i.r .r, #coach .tasten i.u .u, #coach .tasten i.d .d { stroke: #2fd0c0; stroke-width: 5; }
+  #coach .tasten i:is(.l, .r, .u, .d) rect { stroke: #2fd0c0; }
+  #blitzlicht { position: fixed; inset: 0; pointer-events: none; opacity: 0; background: radial-gradient(circle at 62% 40%, #fff 0, #fff 18%, #ffcfae 46%, #ff6a3c 100%); }
+  #blitzlicht.an { animation: blitz .34s ease-out; }
+  @keyframes blitz { from { opacity: .92; } to { opacity: 0; } }
+  #blitz { position: fixed; right: 2.6vmin; top: 34vmin; width: 36vmin; margin: 0; padding: .9vmin; box-sizing: border-box; background: #f4f2ea; pointer-events: none; transform: translateX(120%) rotate(6deg); visibility: hidden; font: 700 clamp(12px, 1.7vmin, 20px)/1.1 "Saira Condensed", "Arial Narrow", system-ui, sans-serif; font-variant-numeric: tabular-nums; }
+  #blitz.an { transform: rotate(1.8deg); visibility: visible; transition: transform .3s .12s cubic-bezier(.2, 1, .4, 1); }
+  #blitz.weg { transform: translateX(120%) rotate(6deg); visibility: hidden; transition: transform .25s ease-in, visibility 0s .25s; }
+  #blitz canvas, #schein canvas { display: block; width: 100%; filter: grayscale(1) contrast(1.35) brightness(1.08); }
+  #blitz figcaption { display: flex; align-items: baseline; gap: 1.1em; padding: .35em .5em .3em; background: #14181b; color: #f4f2ea; }
+  #blitz figcaption b { font-size: 1.55em; line-height: 1; }
+  #blitz figcaption span:last-child { margin-left: auto; }
+  #schein { position: fixed; left: 3vmin; top: 17vmin; width: 21em; box-sizing: border-box; padding: .9em 1.1em 1em; background: #f3b9c0; color: #2b2024; border-radius: .7em; pointer-events: none; font: 600 clamp(15px, 2.3vmin, 26px)/1.2 "Saira Condensed", "Arial Narrow", system-ui, sans-serif; opacity: 0; transform: translateX(-110%) rotate(-7deg); }
+  #schein.an { opacity: 1; transform: rotate(-1.6deg); transition: transform .42s cubic-bezier(.2, 1.1, .4, 1), opacity .1s; }
+  #schein h2 { margin: 0; font: 400 2em/1 "Saira Stencil One", Impact, sans-serif; }
+  #schein small { font-size: .92em; }
+  #schein div { display: flex; gap: .9em; margin-top: .8em; }
+  #schein div > :first-child { flex: none; width: 7.4em; height: 9.2em; object-fit: cover; background: #2b202426; }
+  #schein dl { margin: 0; flex: 1; }
+  #schein dt { font-size: .8em; opacity: .72; line-height: 1.05; }
+  #schein dd { margin: 0 0 .32em; font-weight: 800; }
+  #schein em { position: absolute; right: .45em; bottom: .6em; padding: .1em .4em .04em; border: .13em solid #c22f1e; color: #c22f1e; font: 400 1.4em/1.1 "Saira Stencil One", Impact, sans-serif; transform: rotate(-11deg); }
+  #schein.an em { animation: stempel .26s .62s cubic-bezier(.3, 0, .6, 1) backwards; }
+  @keyframes stempel { from { transform: rotate(-4deg) scale(3.2); opacity: 0; } 70% { transform: rotate(-11deg) scale(.93); opacity: 1; } }
+  #tips { position: fixed; left: 50%; bottom: var(--hu-tipps, 20%); transform: translate(-50%, 8px); width: max-content; max-width: min(92vw, 31em); box-sizing: border-box; padding: .4em .8em; background: #10283ad9; text-align: center; text-wrap: balance; font: 700 clamp(15px, 2.65vmin, 42px)/1.34 "Saira Condensed", "Arial Narrow", system-ui, sans-serif; opacity: 0; transition: opacity .2s, transform .2s; pointer-events: none; }
+  @media (max-aspect-ratio: 23/20) { #tips { max-width: 66vw; } } /* sonst verdeckt ein langer Tipp im schmalen Fenster die Waffe */
+  body:not(.spielt) #tips { visibility: hidden; }
+  #tips.an { opacity: 1; transform: translate(-50%, 0); }
+  #tips.tot { margin-bottom: 3.4vmin; } /* Abstand zum Balken bis zum Wiedereinstieg */
+  #tips.ok { background: #1e9c8c; animation: sitzt .3s ease-out; }
+  #tips.ok::before { content: "✓ "; }
+  @keyframes sitzt { 40% { transform: translate(-50%, 0) scale(1.14); } }
+  #tips kbd { display: inline-block; font: inherit; line-height: 1.1; padding: .05em .45em .07em; background: #fbfaf4; color: #10283a; white-space: nowrap; }
+  /* Kill der Runde: zwei Container übereinander, lackiert wie im Menü. Sie bringen ihren Hintergrund mit und sind deshalb überall lesbar. */
+  #show { --u: min(.0625vw, .1111vh); --rot: #e5432a; --weiss: #f1f0ea; --dunkel: #242c33; position: fixed; inset: 0; display: none; pointer-events: none; font: 700 calc(var(--u) * 27)/1.2 "Saira Condensed", "Arial Narrow", system-ui, sans-serif; }
+  #show.an { display: block; }
+  #show::before, #show::after { content: ""; position: absolute; left: 0; right: 0; height: 8vh; background: #1a2229; }
+  #show::before { top: 0; } #show::after { bottom: 0; }
+  #show div { position: absolute; z-index: 1; left: calc(var(--u) * 64); bottom: calc(8vh + var(--u) * 40); max-width: calc(var(--u) * 760); display: grid; animation: show-kran .34s .12s cubic-bezier(.2, .8, .4, 1) backwards; }
+  @keyframes show-kran { from { transform: translateY(calc(var(--u) * -70)); opacity: 0; } 55% { opacity: 1; } 78% { transform: translateY(calc(var(--u) * 5)); } }
+  #show :is(b, em, span) { --c: var(--weiss); --rillen: linear-gradient(90deg, var(--c) calc(var(--u) * 9), #0000 0 calc(100% - var(--u) * 9), var(--c) 0), repeating-linear-gradient(90deg, #ffffff21 0 calc(var(--u) * 1.5), #0000 0 calc(var(--u) * 7), #00000026 0 calc(var(--u) * 8.5), #00000012 0 calc(var(--u) * 13)); position: relative; padding: 0 calc(var(--u) * 30); }
+  #show b { --c: var(--rot); padding: calc(var(--u) * 24) calc(var(--u) * 30) calc(var(--u) * 15); margin-bottom: calc(var(--u) * 3); white-space: nowrap; color: var(--weiss); font: 400 calc(var(--u) * 68)/1 "Saira Stencil One", Impact, sans-serif; text-transform: uppercase;
+    background: linear-gradient(90deg, #0000 calc(var(--u) * 92), var(--c) 0 calc(100% - var(--u) * 92), #0000 0) 0 0/100% calc(var(--u) * 13) no-repeat, repeating-linear-gradient(-55deg, #f2ae1e 0 calc(var(--u) * 11), var(--dunkel) 0 calc(var(--u) * 22)) 0 0/100% calc(var(--u) * 13) no-repeat, var(--rillen) var(--c); box-shadow: inset 0 calc(var(--u) * -6) 0 #b73622; }
+  #show em { padding-top: calc(var(--u) * 11); color: var(--dunkel); background: var(--rillen) var(--c); font: 400 calc(var(--u) * 42)/1.1 "Saira Stencil One", Impact, sans-serif; text-transform: uppercase; overflow-wrap: anywhere; }
+  #show span { padding-bottom: calc(var(--u) * 15); color: var(--dunkel); background: var(--rillen) var(--c); box-shadow: inset 0 calc(var(--u) * -5) 0 #c1c0bb; }
+  /* Dach und Türseite liegen in der Tiefe nach rechts oben */
+  #show b::before { content: ""; position: absolute; left: 0; bottom: 100%; width: 100%; height: calc(var(--u) * 16.8); transform-origin: 0 100%; transform: skewX(-55deg); background: repeating-linear-gradient(90deg, #00000014 0 calc(var(--u) * 2), #0000 0 calc(var(--u) * 20)) #ea6955; }
+  #show :is(b, em, span)::after { content: ""; position: absolute; left: 100%; top: 0; width: calc(var(--u) * 24); height: 100%; transform-origin: 0 0; transform: skewY(-35deg); background: linear-gradient(90deg, #0000 18%, #ffffff57 0 25%, #0000 0 36%, #ffffff57 0 43%, #0000004d 0 48%, #0000 0 58%, #ffffff57 0 65%, #0000 0 76%, #ffffff57 0 83%, #0000 0) color-mix(in srgb, var(--c) 66%, #000); }
+  #show i { position: absolute; right: calc(var(--u) * 64); bottom: 0; line-height: 8vh; z-index: 1; font-style: normal; color: var(--weiss); }
+  #show kbd { font: inherit; padding: .12em .5em; margin-right: .3em; background: var(--weiss); color: var(--dunkel); }
+  @media (prefers-reduced-motion: reduce) { #show div { animation: none; } }
+  #nomouse { position: fixed; inset: 0; display: none; place-content: center; justify-items: start; gap: 16px; padding: 24px; background: #10283af2; font: 600 21px/1.35 "Saira Condensed", "Arial Narrow", system-ui, sans-serif; z-index: 5; }
+  #nomouse.an { display: grid; }
+  #nomouse b { font: 400 clamp(30px, 4.4vw, 60px)/1.02 "Saira Stencil One", Impact, sans-serif; }
+  #nomouse p { margin: 0; max-width: 56ch; }
+  #nomouse input { box-sizing: border-box; width: min(100%, 26em); padding: 10px 14px; border: 0; background: #fbfaf4; color: #10283a; font: inherit; }
+  #nomouse div { display: flex; flex-wrap: wrap; gap: 12px; }
+  #nomouse button, #nomouse a { padding: 11px 24px; border: 0; background: #2d5a75; color: #fff; font: inherit; font-weight: 700; text-decoration: none; cursor: pointer; }
+  #nomouse a, #nomouse a[hidden] + button { background: #e04a2f; }
+  #nomouse a[hidden] { display: none; }
+  #nomouse :is(button, a):focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+  #touch { display: none; position: fixed; inset: auto 0 0; padding: 12px 16px; background: #10283aee; text-align: center; font: 700 17px "Saira Condensed", system-ui, sans-serif; }
+  @media (hover: none) and (pointer: coarse) { #touch { display: block; } }
+  @media (prefers-reduced-motion: reduce) { #boot, #boot section, #tips, #coach, #schein.an { transition: none; } #boot :is(svg, p), #tips.ok, #coach.neu, #schein.an em, #blitzlicht.an { animation: none; } #blitz.an, #blitz.weg { transition: none; } }
+</style>
+</head>
+<body>
+<canvas id="c" tabindex="-1"></canvas>
+<div id="boot" role="status"><section><svg viewBox="0 0 640 330" role="img" aria-label="HOPS"><defs><pattern id="boot-r" width="20" height="9" patternUnits="userSpaceOnUse"><path fill="#fff2" d="M0 0h2v9H0z"/><path fill="#0003" d="M10 0h2.5v9H10z"/><path fill="#0001" d="M12.5 0H20v9h-7.5z"/></pattern><pattern id="boot-w" width="26" height="9" patternUnits="userSpaceOnUse" patternTransform="rotate(38)"><path fill="#1a2229" d="M0 0h26v9H0z"/><path fill="#f2ae1e" d="M0 0h13v9H0z"/></pattern></defs><path fill="none" stroke="#1a2229" stroke-width="4" d="M191 0v-2000M421 0v-2000M176 23 80 108M436 23l156 85"/><path fill="#1a2229" d="M150 10l16-11h280v24l-16 11z"/><path fill="url(#boot-w)" d="M150 10h280v24H150z"/><path fill="none" stroke="#1a2229" stroke-width="4" d="M175 10v-2010M405 10v-2010M160 34 34 140M420 34l126 106"/><path fill="#ea6955" d="M20 140l46-32h540l-46 32z"/><path fill="#97301c" d="M560 140l46-32v185l-46 32z"/><path fill="#fff6" d="M568 134v185l3-2v-185zM577 128v185l3-2v-185zM589 120v185l3-2v-185zM597 114v185l3-2v-185z"/><path fill="#e5432a" d="M20 140h540v185H20z"/><path fill="url(#boot-r)" d="M34 140h512v185H34z"/><path fill="#b73622" d="M20 318h540v7H20z"/><path fill="#7a2215" d="M24 145h12v8H24zM544 145h12v8h-12zM24 309h12v8H24zM544 309h12v8h-12z"/><path fill="#f1f0ea" d="M71 176H103V288H71zM134 245H110V219H134V176H166V288H134zM255 232Q255 218 254 213Q254 207 253 204Q251 201 248 200Q245 200 239 200Q232 200 230 200V175Q231 175 234 175H239Q257 175 267 177Q277 180 282 187Q286 193 287 203Q288 212 288 232Q288 249 287 258Q286 268 283 274Q280 280 273 284Q267 288 255 289zM204 284Q199 282 196 277Q193 273 191 266Q190 261 190 253Q189 246 189 232Q189 215 190 206Q191 197 194 190Q197 184 204 180Q210 177 223 175V232Q223 242 223 250Q223 257 225 260Q226 263 229 264Q232 264 239 264Q245 264 248 264V289Q246 289 243 289H239Q215 289 204 284zM311 176H344V288H311zM351 228H354Q360 228 362 228Q365 227 366 226Q368 225 368 222Q369 220 369 215Q369 209 368 207Q368 204 366 203Q365 202 362 201Q360 201 354 201H351V176H364Q376 176 384 178Q391 181 395 186Q399 190 400 197Q402 204 402 215Q402 225 400 231Q399 238 396 243Q391 248 384 250Q376 253 364 253H351zM480 200Q472 200 468 200Q462 200 456 200V175H461Q474 175 488 176Q493 177 499 178V202Q493 201 480 200zM472 255Q472 252 471 250Q471 248 470 248Q468 247 466 247L446 245Q428 243 422 233Q419 229 418 223Q417 217 417 209Q417 191 426 183Q434 176 450 175V208Q450 210 450 211Q450 213 450 214Q451 215 452 215Q453 215 455 216L478 218Q485 219 489 221Q494 222 497 225Q504 233 504 253Q504 273 495 282Q491 285 485 287Q479 289 472 289zM433 288Q424 287 420 286V262Q430 263 442 264Q450 264 453 264Q462 264 465 264V289H463Q447 289 433 288z"/></svg><div><span><i></i></span></div><p>Container werden gestapelt</p></section></div>
+<div id="ui"></div>
+<div id="show"><div><b></b><em></em><span></span></div><i><kbd>Leertaste</kbd>überspringt</i></div>
+<div id="nomouse" role="dialog" aria-label="Die Maus lässt sich hier nicht festhalten">
+  <b>Deine Maus haut hier ab</b>
+  <p>Hier drin darf das Spiel die Maus nicht festhalten. Das passiert zum Beispiel in der Claude-App. Öffne diese Adresse in Chrome oder Edge, dann läuft alles richtig:</p>
+  <input readonly aria-label="Adresse des Spiels">
+  <div><a target="_blank" rel="noopener" hidden>Im Browser spielen</a><button class="kopie">Adresse kopieren</button><button class="hier">Hier im Vollbild weiterspielen</button></div>
+</div>
+<div id="touch">Gespielt wird am Rechner mit Maus und Tastatur. Hier kannst du den Bots schon mal zuschauen.</div>
+<script>
+  // Der Zug auf der Schute rollt bis zum letzten Schritt aus js/main.js (Breite von #boot i), davor zählen die geladenen Dateien. Dazwischen kriecht er
+  // weiter: So eine Bewegung läuft neben dem Skript her, also tut sich auch etwas, während die Karte gebaut wird. Das geht nur mit Pixeln und nur mit einer Animation auf einmal.
+  (function () {
+    var i = document.querySelector('#boot i'), all = document.querySelectorAll('link[rel=modulepreload]').length, files = 0, at = -1, from = 0, to = 0, t0 = 0, run = null;
+    function pos(s) { return to + (1 - to) * 0.55 * (1 - Math.exp(-s / 4)) - (to - from) * Math.exp(-s / 0.12); }
+    function roll() {
+      var step = (parseFloat(i.style.width) || 0) / 100, k = Math.max(0.03, 0.4 * (step < 0.4 ? Math.min(1, files / all) : 1) + 0.6 * step);
+      if (k < at + 0.02 && k < 1 || !i.animate || !i.isConnected) return;
+      var now = performance.now() / 1000, w = i.offsetWidth;
+      from = at < 0 ? 0 : pos(now - t0); to = Math.max(k, from); at = k; t0 = now;
+      if (run) run.cancel();
+      run = i.animate([0, 0.1, 0.2, 0.35, 0.6, 1, 1.6, 2.5, 4, 6, 9].map(function (s) { return { offset: s / 9, transform: 'translateX(' + (pos(s) - 1) * w + 'px)' }; }), { duration: 9000, fill: 'forwards' });
+    }
+    new MutationObserver(roll).observe(i, { attributes: true, attributeFilter: ['style'] });
+    try { new PerformanceObserver(function (l) { files += l.getEntries().length; roll(); }).observe({ type: 'resource', buffered: true }); } catch (e) { /* dann zählen nur die Schritte */ }
+    roll();
+  })();
+  // Meldet auch dann etwas Brauchbares, wenn schon das Laden der Skripte scheitert
+  window.bootFail = function (e) {
+    var p = document.querySelector('#boot p'); if (!p || document.querySelector('#boot.weg')) return;
+    document.querySelector('#boot').className = 'kaputt';
+    p.textContent = document.createElement('canvas').getContext('webgl2') ? 'Das Spiel konnte nicht laden. Lade die Seite neu. (' + (e && e.message || e) + ')' : 'Dein Browser zeigt gerade kein 3D. Schalte in den Browser-Einstellungen die Hardwarebeschleunigung ein und lade neu.';
+  };
+  addEventListener('error', function (e) { if (e.error || e.target.tagName === 'SCRIPT') bootFail(e.error || 'Skript fehlt'); }, true);
+</script>
+<script type="module" src="modules/ui/fonts.js"></script> <!-- gleich als Erstes, dann steht auch das Ladebild in der richtigen Schrift -->
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

@@ -1,0 +1,60 @@
+// Aufnahmen für Treffer, Einschläge und Oberfläche. Jede beginnt genau am Anschlag, damit sich Schichten auf den Punkt übereinanderlegen lassen.
+const hell = { hz: 44100, fade: 0.012 }, dumpf = { hz: 22050, fade: 0.03 };
+export default {
+  // Treffer: Pokerchips knacken trocken und dicht, ohne nachzuklingen. Klatschen und Hacken geben den Kontakt
+  chip1: ['casino-audio/chips-collide-1', 0.0048, 0.036, hell],
+  chip2: ['casino-audio/chip-lay-1', 0.0055, 0.034, hell],
+  chip3: ['casino-audio/chips-stack-2', 0.0055, 0.036, hell],
+  klatsch: ['opengameart/clap-2', 0.0042, 0.05, hell],
+  hieb: ['rpg-audio/chop', 0.0305, 0.085, hell],
+  pling1: ['impact-sounds/impactMetal_light_003', 0, 0.26, { hz: 32000, fade: 0.05 }],
+  pling2: ['impact-sounds/impactMetal_light_000', 0, 0.2, { hz: 32000, fade: 0.04 }],
+  // Kill: Steeldrum, also ein Ölfass. Erst Dis, dann Ais, das ist genau eine Quinte
+  fass: ['music-jingles/jingles_STEEL16', 0.0078, 0.72, { hz: 22050, fade: 0.12 }],
+  hebel: ['opengameart/lever-1', 0.0105, 0.075, hell],
+  riegel: ['rpg-audio/metalLatch', 0.0325, 0.12, hell],
+  ding: ['mediacut/040-ding', 0.0012, 0.42, { hz: 32000, fade: 0.1 }],
+  konfetti: ['mediacut/183-party-popper', 0.0024, 0.36, { hz: 32000, fade: 0.12 }],
+  schelle: ['freesound/tambourine-1', 0.0088, 0.22, { hz: 32000, fade: 0.08 }],
+  // Körper
+  faust1: ['impact-sounds/impactPunch_medium_000', 0.017, 0.2, dumpf],
+  faust2: ['impact-sounds/impactPunch_medium_003', 0.0185, 0.2, dumpf],
+  faust3: ['impact-sounds/impactPunch_heavy_001', 0.0175, 0.24, dumpf],
+  jacke: ['rpg-audio/dropLeather', 0.1, 0.26, { hz: 22050, fade: 0.03 }],
+  matsch1: ['opengameart/squish-4', 0.0041, 0.1, { hz: 32000, fade: 0.03 }],
+  matsch2: ['opengameart/squish-5', 0.0029, 0.1, { hz: 32000, fade: 0.03 }],
+  sturz: ['opengameart/ground_slam-1', 0.033, 0.4, { hz: 22050, fade: 0.06 }],
+  // Stein, Blech, Holz, Sand
+  stein1: ['opengameart/ground_slam-2', 0.0041, 0.36, { hz: 32000, fade: 0.08 }],
+  stein2: ['opengameart/ground_slam-5', 0.0046, 0.34, { hz: 32000, fade: 0.08 }],
+  hacke1: ['impact-sounds/impactMining_002', 0, 0.16, { hz: 32000, fade: 0.05 }],
+  hacke2: ['impact-sounds/impactMining_003', 0, 0.16, { hz: 32000, fade: 0.05 }],
+  blech1: ['impact-sounds/impactPlate_light_000', 0, 0.2, { hz: 32000, fade: 0.06 }],
+  blech2: ['impact-sounds/impactPlate_medium_001', 0, 0.26, { hz: 32000, fade: 0.08 }],
+  blech3: ['impact-sounds/impactPlate_light_003', 0, 0.2, { hz: 32000, fade: 0.06 }],
+  blech4: ['impact-sounds/impactPlate_light_004', 0, 0.24, { hz: 32000, fade: 0.08 }],
+  blech5: ['impact-sounds/impactPlate_light_002', 0, 0.22, { hz: 32000, fade: 0.06 }],
+  pfosten: ['opengameart/clang-4', 0.0194, 0.17, { hz: 44100, fade: 0.05 }],
+  holz1: ['opengameart/wood_chop-1', 0.0252, 0.2, { hz: 32000, fade: 0.06 }],
+  holz2: ['opengameart/wood_chop-4', 0.0049, 0.19, { hz: 32000, fade: 0.05 }],
+  splitter: ['opengameart/twig_snap-1', 0.1255, 0.262, { hz: 44100, fade: 0.01 }],
+  spaten: ['opengameart/dig-1', 0.0056, 0.14, { hz: 32000, fade: 0.04 }],
+  riesel: ['opengameart/dig-1', 0.52, 0.735, { hz: 32000, fade: 0.05 }],
+  // Wasser
+  platsch1: ['opengameart/splash-5', 0.0825, 0.5, { hz: 32000, fade: 0.12 }],
+  platsch2: ['opengameart/splash-2', 0.0078, 0.4, { hz: 32000, fade: 0.12 }],
+  platsch3: ['opengameart/splash-1', 0.0445, 0.16, { hz: 44100, fade: 0.02 }],
+  plopp: ['mediacut/162-water-pour', 0.004, 0.46, { hz: 22050, fade: 0.06 }],
+  // Luft: Peitsche = echter Überschallknall. Die Biene gibt dem Querschläger ihr unruhiges Flattern
+  peitsche: ['opengameart/whip-1', 0.0005, 0.03, hell],
+  sausen: ['mediacut/001-whoosh-fast', 0, 0.09, { hz: 32000, fade: 0.03 }],
+  biene: ['freesound/bee-1', 0.6, 1.12, { hz: 8000, fade: 0.02 }],
+  // Menü
+  klick1: ['ui-audio/switch28', 0.0052, 0.06, hell],
+  klick2: ['ui-audio/switch10', 0.0065, 0.07, hell],
+  tipp: ['ui-audio/switch14', 0.0055, 0.032, hell],
+  deckel: ['impact-sounds/impactWood_light_000', 0, 0.11, { hz: 22050, fade: 0.04 }],
+  tuer: ['rpg-audio/doorClose_2', 0.0092, 0.3, { hz: 32000, fade: 0.08 }],
+  glocke: ['impact-sounds/impactBell_heavy_001', 0, 1.3, { hz: 16000, fade: 0.4 }],
+  pfeife: ['opengameart/steam_whistle-2', 0.05, 1.95, { hz: 16000, fade: 0.02 }],
+};

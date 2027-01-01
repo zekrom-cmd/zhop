@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Hops Arena: Bots zuschauen</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira+Condensed:wght@500;700;800&family=Saira+Stencil+One&display=swap">
+<style>
+  :root { --tinte: #10283a; --tafel: #10283ae0; --papier: #fbfaf4; --leise: #b4c6cf; --kran: #ffcf3f; --rot: #ff6a4a; --rippen: repeating-linear-gradient(90deg, #0000 0 11px, #0000001f 11px 13px, #ffffff1f 13px 14px, #0000 14px 20px); --schablone: "Saira Stencil One", Impact, sans-serif; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #2f7fc0; color: var(--papier); overscroll-behavior: none; }
+  #c, #o { position: fixed; inset: 0; width: 100%; height: 100%; display: block; outline: none; }
+  #c { touch-action: none; cursor: grab; }
+  #c[data-zieht] { cursor: grabbing; }
+  #o { pointer-events: none; }
+  #pult { position: fixed; inset: 0; pointer-events: none; font: 700 17px/1.2 "Saira Condensed", "Arial Narrow", "Liberation Sans Narrow", system-ui, sans-serif; user-select: none; -webkit-user-select: none; }
+  #pult.weg { display: none; }
+  #pult [hidden] { display: none; }
+  #pult h2, #pult p, #pult dl, #pult dd { margin: 0; }
+  #pult button, #pult input { font: inherit; color: inherit; }
+  #pult button { display: inline-flex; align-items: center; gap: .4em; border: 0; padding: 0 .65em; height: 36px; background: none; cursor: pointer; pointer-events: auto; white-space: nowrap; }
+  #pult button:hover { background: #ffffff1c; }
+  #pult button[aria-pressed="true"], #pult button.gelb { background: var(--kran); color: var(--tinte); }
+  #pult button.gelb:hover { background: #ffe07f; }
+  #pult :focus-visible { outline: 3px solid var(--papier); outline-offset: -3px; }
+  #pult button kbd { font: inherit; font-weight: 500; font-size: .85em; opacity: .65; }
+
+  .links { position: absolute; left: 16px; top: 16px; }
+  .stapel { position: relative; width: 216px; }
+  #pult .kiste { position: absolute; left: 0; top: 0; width: 100%; height: calc(var(--hoch, 33px) - 1px); padding: 0 8px 0 10px; color: #fff; background: var(--farbe) var(--rippen); box-shadow: inset 0 -3px #00000030, inset 0 2px #ffffff26; transition: transform .35s cubic-bezier(.3, 1.3, .5, 1), width .2s; }
+  #pult .kiste:hover { background: var(--farbe) var(--rippen); filter: brightness(1.1); }
+  #pult .kiste[aria-pressed="true"] { background: var(--farbe) var(--rippen); color: #fff; width: 238px; outline: 3px solid var(--kran); outline-offset: 0; }
+  #pult .kiste.hell, #pult .kiste.hell[aria-pressed="true"] { color: var(--tinte); }
+  #pult .kiste.tot { filter: saturate(.35) brightness(.72); }
+  .kiste > span { font: 400 min(16px, calc(var(--hoch, 33px) * .62))/1.15 var(--schablone); overflow: hidden; text-overflow: ellipsis; padding-top: 1px; }
+  .kiste small { font-weight: 500; font-size: 14px; opacity: .85; }
+  .kiste .zahl { margin-left: auto; font-weight: 800; font-size: min(19px, calc(var(--hoch, 33px) * .78)); }
+  .fuss { width: 216px; margin-top: 6px; background: var(--tafel); }
+  .uhr { padding: 7px 10px 5px; font-weight: 500; }
+  #pult .fuss button { width: 100%; justify-content: center; }
+
+  .meldungen { position: absolute; right: 16px; top: 16px; display: grid; gap: 4px; justify-items: end; }
+  .meldungen p { display: flex; gap: .45em; padding: 3px 9px; background: #10283aa6; font-weight: 500; }
+  .meldungen p.mein { background: var(--tinte); }
+  .meldungen b { font-weight: 700; border-bottom: 3px solid var(--farbe); }
+  .ansage { position: absolute; left: 50%; top: 18px; transform: translate(-50%, -8px); padding: .45em .9em; background: var(--tinte); opacity: 0; transition: opacity .2s, transform .2s; max-width: 80vw; }
+  .ansage.an { opacity: 1; transform: translate(-50%, 0); }
+
+  .unten { position: absolute; left: 16px; right: 16px; bottom: 16px; display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; }
+  .karte { width: 238px; box-sizing: border-box; flex: none; padding: 10px 12px 12px; background: var(--tafel); pointer-events: auto; }
+  .titel { display: flex; align-items: center; margin: 0 -8px 2px; }
+  .titel h2 { flex: 1; text-align: center; font: 400 21px/1.1 var(--schablone); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #pult .titel button { height: 30px; font-size: 24px; line-height: 1; padding: 0 9px 3px; }
+  .art { text-align: center; font-weight: 500; color: var(--leise); }
+  .kopf { text-align: center; margin: 1px 0 7px !important; }
+  .leben, .zeile { display: flex; align-items: center; gap: 8px; }
+  .leben span { width: 1.8em; text-align: right; }
+  .balken { flex: 1; height: 10px; background: #ffffff24; }
+  .balken i { display: block; height: 100%; background: #5fd38c; transform-origin: left; transition: transform .12s; }
+  .balken i.wenig { background: var(--rot); }
+  .zeile { justify-content: space-between; margin: 5px 0 9px; font-weight: 500; }
+  .tempo { font-weight: 700; }
+  .tasten { display: flex; justify-content: space-between; }
+  .tasten kbd { font: 700 14px/24px "Saira Condensed", "Arial Narrow", sans-serif; text-align: center; background: #ffffff17; color: var(--leise); }
+  .tasten kbd.an { background: var(--kran); color: var(--tinte); }
+  .wasd { display: grid; grid-template: "x w y" 24px "a s d" 24px / 26px 26px 26px; gap: 3px; }
+  .wasd kbd:nth-child(1) { grid-area: w; } .wasd kbd:nth-child(2) { grid-area: a; } .wasd kbd:nth-child(3) { grid-area: s; } .wasd kbd:nth-child(4) { grid-area: d; }
+  .rest { display: grid; grid-template: 24px 24px / 58px 58px; gap: 3px; }
+
+  .leiste { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+  .gruppe { display: flex; flex-wrap: wrap; background: var(--tafel); }
+
+  .zettel { position: absolute; right: 16px; bottom: 64px; width: 340px; max-width: calc(100vw - 32px); max-height: calc(100vh - 96px); overflow: auto; box-sizing: border-box; padding: 16px 18px 18px; background: var(--tinte); pointer-events: auto; }
+  .zettel h2 { font: 400 23px/1.1 var(--schablone); margin-bottom: 12px !important; }
+  .stufen { display: flex; flex-wrap: wrap; gap: 4px; }
+  #pult .stufen button, #pult .reihe button { background: #ffffff17; }
+  #pult .stufen button[aria-pressed="true"] { background: var(--kran); }
+  .hinweis { font-weight: 500; color: var(--leise); margin: 8px 0 14px !important; }
+  .zettel label { display: grid; gap: 6px; margin-bottom: 14px; }
+  .zettel input[type="range"] { width: 100%; margin: 0; accent-color: var(--kran); }
+  .reihe { display: flex; gap: 6px; }
+  .reihe input { flex: 1; min-width: 0; height: 36px; box-sizing: border-box; border: 0; padding: 0 10px; background: var(--papier); color: var(--tinte) !important; }
+  .zettel label + .hinweis { margin-top: -8px !important; }
+  #pult .zettel > .gelb { width: 100%; justify-content: center; height: 42px; font-size: 19px; }
+  .neu { left: 270px; right: auto; top: 16px; bottom: auto; width: 440px; max-height: calc(100vh - 32px); }
+  .neu .hinweis { margin: 6px 0 12px !important; }
+  .hilfe { width: 420px; }
+  .hilfe dl { display: grid; grid-template-columns: max-content 1fr; gap: 6px 16px; }
+  .hilfe dt { font-weight: 800; } .hilfe dd { font-weight: 500; color: var(--leise); }
+
+  #boot { position: fixed; inset: 0; display: grid; place-content: center; justify-items: center; background: linear-gradient(#2f7fc0, #a9cfe6 78%, #2c6f86 78%, #1d5468); transition: opacity .45s; font: 700 20px "Saira Condensed", "Arial Narrow", system-ui, sans-serif; }
+  #boot.weg { opacity: 0; pointer-events: none; }
+  #boot h1 { margin: 0; padding: .16em .42em .12em; background: #e04a2f repeating-linear-gradient(90deg, #0000 0 22px, #0002 22px 26px, #fff2 26px 28px, #0000 28px 40px); font: 400 min(21vw, 170px)/1 var(--schablone); letter-spacing: .03em; }
+  #boot div { width: 100%; height: 12px; margin-top: 14px; background: #0003; }
+  #boot i { display: block; height: 100%; width: 0; background: #fff; transition: width .25s; }
+  #boot p { margin: 12px 0 0; max-width: 34ch; text-align: center; min-height: 1.4em; }
+
+  @media (max-width: 1240px) { .unten { align-items: flex-end; } .leiste { max-width: 720px; } }
+  @media (max-width: 900px) { .unten { flex-direction: column; align-items: flex-start; } .leiste { justify-content: flex-start; } .zettel { left: 16px; right: 16px; width: auto; top: 16px; bottom: auto; z-index: 60; } }
+  @media (max-width: 620px) { .stapel, .meldungen, .tasten, .art, .zeile, #pult button kbd { display: none; } .unten { left: 8px; right: 8px; bottom: 8px; gap: 8px; } .karte { width: 100%; padding: 6px 12px 10px; } #pult { font-size: 15px; } #pult button { padding: 0 .5em; } }
+  /* Handy quer: Die Karte zum Bot rückt schmal nach oben in die Mitte, die Leiste passt in eine Zeile */
+  @media (max-height: 520px) and (min-width: 621px) {
+    #pult { font-size: 15px; } .art, .zeile, .tasten, .uhr, #pult button kbd { display: none; }
+    .links { left: 10px; top: 10px; } .unten { left: 10px; right: 10px; bottom: 10px; } .meldungen { right: 10px; top: 10px; }
+    .karte { position: fixed; left: 268px; top: 10px; width: 210px; padding: 5px 10px 8px; } .kopf { margin-bottom: 4px !important; } .titel h2 { font-size: 18px; }
+    .leiste { flex-wrap: nowrap; justify-content: flex-start; max-width: none; } .gruppe { flex-wrap: nowrap; } .leiste button { padding: 0 .5em !important; }
+    .ansage { top: 90px; }
+    .neu { display: grid; grid-template-columns: 1fr 1fr; gap: 0 28px; align-items: start; padding: 12px 16px 14px; max-height: calc(100vh - 20px); top: 10px; } .neu h2, .neu > .gelb { grid-column: 1 / -1; } .neu h2 { margin-bottom: 6px !important; } .neu .hinweis { margin: 3px 0 8px !important; }
+  }
+  @media (max-height: 520px) and (min-width: 621px) and (max-width: 800px) { #pult { font-size: 14px; } .leiste { gap: 4px; } .leiste button { padding: 0 .36em !important; } .meldungen { top: 92px; } .karte { left: 258px; } }
+  @media (hover: none) { #pult button kbd { display: none; } }
+  @media (prefers-reduced-motion: reduce) { #boot, #boot i, .ansage, #pult .kiste, .balken i { transition: none; } }
+</style>
+</head>
+<body>
+<canvas id="c" tabindex="-1"></canvas><canvas id="o"></canvas>
+<div id="pult"></div>
+<div id="boot" role="status"><h1>HOPS</h1><div><i></i></div><p>Container werden gestapelt</p></div>
+<script>
+  // Meldet auch dann etwas Brauchbares, wenn schon das Laden der Skripte scheitert
+  window.bootFail = function (e) {
+    var p = document.querySelector('#boot p'); if (!p || document.querySelector('#boot.weg')) return;
+    p.textContent = document.createElement('canvas').getContext('webgl2') ? 'Die Seite konnte nicht laden. Lade sie neu. (' + (e && e.message || e) + ')' : 'Dein Browser zeigt gerade kein 3D. Schalte in den Browser-Einstellungen die Hardwarebeschleunigung ein und lade neu.';
+  };
+  addEventListener('error', function (e) { if (e.error || e.target.tagName === 'SCRIPT') bootFail(e.error || 'Skript fehlt'); }, true);
+  addEventListener('unhandledrejection', function (e) { bootFail(e.reason); });
+</script>
+<script type="module">
+  import { createDemo } from './demo.js';
+  import { createPult } from './pult.js';
+  const $ = (s) => document.querySelector(s), q = new URLSearchParams(location.search);
+  const D = await createDemo({ canvas: $('#c'), over: $('#o'), query: location.search, onLoad: (k, text) => { $('#boot i').style.width = Math.round(k * 100) + '%'; if (text) $('#boot p').textContent = text; } });
+  const pult = q.get('pult') === '0' ? null : createPult(D, $('#pult'));
+  D.frame = (dt) => { D.advance(dt); pult?.update(dt); };
+  if (!q.has('hand')) {
+    let last = performance.now();
+    const frame = (t) => { requestAnimationFrame(frame); const dt = Math.min(0.1, Math.max(0, (t - last) / 1000)); last = t; D.frame(dt); };
+    requestAnimationFrame(frame);
+  }
+  $('#boot').classList.add('weg');
+  window.DEMO = D;
+</script>
+</body>
+</html>

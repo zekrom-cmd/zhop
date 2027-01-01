@@ -1,0 +1,317 @@
+# Echte Aufnahmen im Spiel
+
+Alle Geräusche sind CC0 (gemeinfrei), eine Nennung ist nicht nötig, steht hier aber trotzdem: Danke. Geschnitten und gepackt mit `tools/tape.mjs` nach den Listen in `tools/tape/`.
+
+Zwei Besonderheiten: Was mit `stimme/` anfängt, spricht SVOX Pico (Apache-2.0), genau wie der Hafen-Ansager. Was mit `esc50/` anfängt, sind Aufnahmen von freesound.org, geholt über den Datensatz ESC-50. Der steht als Sammlung unter CC BY-NC, seine Datei LICENSE nennt aber die Lizenz jeder einzelnen Aufnahme, und benutzt sind nur solche mit CC0.
+
+- `casino-audio/card-shove-2` (spiel): Kenney (kenney.nl), Paket casino-audio
+- `casino-audio/card-slide-1` (spiel): Kenney (kenney.nl), Paket casino-audio
+- `casino-audio/cards-pack-take-out-1` (mech, moves): Kenney (kenney.nl), Paket casino-audio
+- `casino-audio/chip-lay-1` (himmel, hits): Kenney (kenney.nl), Paket casino-audio
+- `casino-audio/chip-lay-3` (himmel): Kenney (kenney.nl), Paket casino-audio
+- `casino-audio/chips-collide-1` (hits): Kenney (kenney.nl), Paket casino-audio
+- `casino-audio/chips-stack-1` (spiel): Kenney (kenney.nl), Paket casino-audio
+- `casino-audio/chips-stack-2` (hits): Kenney (kenney.nl), Paket casino-audio
+- `casino-audio/dice-grab-1` (himmel): Kenney (kenney.nl), Paket casino-audio
+- `esc50/3-136451-A` (stadt): freesound.org/s/136451 „Train passing by in the desert. Close recording. (California, USA)“ von felix.blume (CC0), Ausschnitt aus ESC-50
+- `esc50/3-159445-A` (stadt): freesound.org/s/159445 „Brussels Train Station (Gare de Schaerbeek). Train are passing by without stopping.“ von felix.blume (CC0), Ausschnitt aus ESC-50
+- `esc50/4-120160-A` (stadt): freesound.org/s/120160 „Cat Wants Food“ von Oneirophile (CC0), Ausschnitt aus ESC-50
+- `esc50/4-149940-A` (stadt): freesound.org/s/149940 „Cat wants something“ von Jeanine2012 (CC0), Ausschnitt aus ESC-50
+- `esc50/4-175845-A` (stadt): freesound.org/s/175845 „110703_17 car horn.WAV“ von toiletrolltube (CC0), Ausschnitt aus ESC-50
+- `esc50/4-175846-A` (stadt): freesound.org/s/175846 „120213_01 car horn (3).wav“ von toiletrolltube (CC0), Ausschnitt aus ESC-50
+- `esc50/4-198965-A` (stadt): freesound.org/s/198965 „mantelclock.wav“ von photog123 (CC0), Ausschnitt aus ESC-50
+- `esc50/5-197121-A` (stadt): freesound.org/s/197121 „Train moving slowly (recorded between two cars)“ von avakas (CC0), Ausschnitt aus ESC-50
+- `esc50/5-197121-B` (stadt): freesound.org/s/197121 „Train moving slowly (recorded between two cars)“ von avakas (CC0), Ausschnitt aus ESC-50
+- `esc50/5-214759-A` (stadt): freesound.org/s/214759 „Cat meowing x5“ von peridactyloptrix (CC0), Ausschnitt aus ESC-50
+- `esc50/5-51149-A` (stadt): freesound.org/s/51149 „Footsteps Wooden Stairs Squeaking 1.wav“ von RutgerMuller (CC0), Ausschnitt aus ESC-50
+- `freesound/bee-1` (hits): https://freesound.org/s/94920/ von higginsdj
+- `freesound/bee-2` (hafen): https://freesound.org/s/328398/ von bajko
+- `freesound/bee-3` (hafen): https://freesound.org/s/134813/ von zedkah
+- `freesound/casing-1` (mech): https://freesound.org/s/337234/ von Anthousai
+- `freesound/casing-2` (mech): https://freesound.org/s/337235/ von Anthousai
+- `freesound/casing-3` (mech): https://freesound.org/s/406091/ von Yin_Yang_Jake007
+- `freesound/chicken-2` (natur): https://freesound.org/s/233092/ von JarredGibb
+- `freesound/chicken-3` (ambient): https://freesound.org/s/233097/ von JarredGibb
+- `freesound/drip-1` (natur): https://freesound.org/s/371830/ von Iamgiorgio
+- `freesound/drip-2` (natur): https://freesound.org/s/259499/ von Spring_Tide
+- `freesound/drip-3` (natur): https://freesound.org/s/433887/ von jodybruchon
+- `freesound/drip-4` (natur): https://freesound.org/s/269343/ von wshintani
+- `freesound/duck-1` (ambient): https://freesound.org/s/418509/ von DrMaysta
+- `freesound/firework-1` (guns, himmel): https://freesound.org/s/349797/ von kingsrow
+- `freesound/firework-2` (guns, himmel): https://freesound.org/s/349804/ von kingsrow
+- `freesound/firework-3` (guns, himmel): https://freesound.org/s/198337/ von schafferdavid
+- `freesound/firework-4` (guns, himmel): https://freesound.org/s/325663/ von sloppyjoe24
+- `freesound/fridge-1` (ambient): https://freesound.org/s/413566/ von p0lter
+- `freesound/fridge-2` (stadt): https://freesound.org/s/433998/ von Snake16547
+- `freesound/frying_sizzle-1` (spiel): https://freesound.org/s/137258/, im Datensatz FSD50K als CC0 geführt
+- `freesound/frying_sizzle-2` (stadt): https://freesound.org/s/132472/, im Datensatz FSD50K als CC0 geführt
+- `freesound/frying_sizzle-3` (stadt): https://freesound.org/s/239639/, im Datensatz FSD50K als CC0 geführt
+- `freesound/gasp-3` (kneipe): https://freesound.org/s/425782/ von thatkellytrna
+- `freesound/gate-1` (ambient): https://freesound.org/s/54269/ von jaava73
+- `freesound/gate-4` (ambient): https://freesound.org/s/394673/ von ihitokage
+- `freesound/gavel-1` (spiel): https://freesound.org/s/173941/ von JohnsonBrandEditing
+- `freesound/generator-2` (ambient): https://freesound.org/s/367175/ von DiscoveryME
+- `freesound/matchstick-1` (guns): https://freesound.org/s/423811/ von scalywhale
+- `freesound/matchstick-2` (spiel): https://freesound.org/s/423810/ von scalywhale
+- `freesound/matchstick-4` (himmel, spiel): https://freesound.org/s/423809/ von scalywhale
+- `freesound/owl-1` (natur): https://freesound.org/s/415153/ von howebzar
+- `freesound/owl-3` (natur): https://freesound.org/s/72718/ von nigelcoop
+- `freesound/pig-1` (hafen): https://freesound.org/s/233181/ von JarredGibb
+- `freesound/porcelain-1` (himmel, spiel): https://freesound.org/s/322404/, im Datensatz FSD50K als CC0 geführt
+- `freesound/porcelain-3` (spiel): https://freesound.org/s/51161/, im Datensatz FSD50K als CC0 geführt
+- `freesound/porcelain-4` (spiel): https://freesound.org/s/377044/, im Datensatz FSD50K als CC0 geführt
+- `freesound/snore-1` (hafen): https://freesound.org/s/180148/ von justinstroud
+- `freesound/snore-2` (hafen): https://freesound.org/s/121801/ von BOSS MUSIC
+- `freesound/snore-3` (hafen): https://freesound.org/s/376316/ von hmsschoolwork2
+- `freesound/tambourine-1` (hits, spiel): https://freesound.org/s/375721/ von Samulis
+- `freesound/tire_skid-4` (moves): https://freesound.org/s/178889/ von martian
+- `freesound/traffic-2` (stadt): https://freesound.org/s/325246/ von Jeffreys2
+- `freesound/traffic-3` (ambient): https://freesound.org/s/378258/ von 13GPanska_Kubinova_Karolina
+- `freesound/trumpet-2` (spiel): https://freesound.org/s/413204/ von joepayne
+- `impact-sounds/footstep_grass_001` (moves): Kenney (kenney.nl), Paket impact-sounds
+- `impact-sounds/footstep_grass_002` (moves): Kenney (kenney.nl), Paket impact-sounds
+- `impact-sounds/footstep_snow_000` (moves): Kenney (kenney.nl), Paket impact-sounds
+- `impact-sounds/footstep_snow_001` (moves): Kenney (kenney.nl), Paket impact-sounds
+- `impact-sounds/footstep_snow_003` (moves): Kenney (kenney.nl), Paket impact-sounds
+- `impact-sounds/footstep_snow_004` (moves): Kenney (kenney.nl), Paket impact-sounds
+- `impact-sounds/impactBell_heavy_001` (hits): Kenney (kenney.nl), Paket impact-sounds
+- `impact-sounds/impactMetal_heavy_000` (mech): Kenney (kenney.nl), Paket impact-sounds
+- `impact-sounds/impactMetal_heavy_003` (mech): Kenney (kenney.nl), Paket impact-sounds
+- `impact-sounds/impactMetal_light_000` (hits): Kenney (kenney.nl), Paket impact-sounds
+- `impact-sounds/impactMetal_light_001` (moves): Kenney (kenney.nl), Paket impact-sounds
+- `impact-sounds/impactMetal_light_003` (hits, spiel): Kenney (kenney.nl), Paket impact-sounds
+- `impact-sounds/impactMining_002` (hits): Kenney (kenney.nl), Paket impact-sounds
+- `impact-sounds/impactMining_003` (hits, mech): Kenney (kenney.nl), Paket impact-sounds
+- `impact-sounds/impactMining_004` (ambient, mech): Kenney (kenney.nl), Paket impact-sounds
+- `impact-sounds/impactPlank_medium_000` (mech, moves): Kenney (kenney.nl), Paket impact-sounds
+- `impact-sounds/impactPlank_medium_001` (moves): Kenney (kenney.nl), Paket impact-sounds
+- `impact-sounds/impactPlank_medium_002` (mech, moves): Kenney (kenney.nl), Paket impact-sounds
+- `impact-sounds/impactPlank_medium_003` (moves): Kenney (kenney.nl), Paket impact-sounds
+- `impact-sounds/impactPlank_medium_004` (moves): Kenney (kenney.nl), Paket impact-sounds
+- `impact-sounds/impactPlate_heavy_000` (mech, moves): Kenney (kenney.nl), Paket impact-sounds
+- `impact-sounds/impactPlate_heavy_002` (moves): Kenney (kenney.nl), Paket impact-sounds
+- `impact-sounds/impactPlate_heavy_004` (moves): Kenney (kenney.nl), Paket impact-sounds
+- `impact-sounds/impactPlate_light_000` (hits, moves): Kenney (kenney.nl), Paket impact-sounds
+- `impact-sounds/impactPlate_light_001` (moves): Kenney (kenney.nl), Paket impact-sounds
+- `impact-sounds/impactPlate_light_002` (hits, moves): Kenney (kenney.nl), Paket impact-sounds
+- `impact-sounds/impactPlate_light_003` (hits, moves, spiel): Kenney (kenney.nl), Paket impact-sounds
+- `impact-sounds/impactPlate_light_004` (hits, moves): Kenney (kenney.nl), Paket impact-sounds
+- `impact-sounds/impactPlate_medium_000` (moves): Kenney (kenney.nl), Paket impact-sounds
+- `impact-sounds/impactPlate_medium_001` (hits, mech, moves): Kenney (kenney.nl), Paket impact-sounds
+- `impact-sounds/impactPunch_heavy_000` (mech): Kenney (kenney.nl), Paket impact-sounds
+- `impact-sounds/impactPunch_heavy_001` (hits): Kenney (kenney.nl), Paket impact-sounds
+- `impact-sounds/impactPunch_medium_000` (hits): Kenney (kenney.nl), Paket impact-sounds
+- `impact-sounds/impactPunch_medium_002` (mech, moves): Kenney (kenney.nl), Paket impact-sounds
+- `impact-sounds/impactPunch_medium_003` (hits): Kenney (kenney.nl), Paket impact-sounds
+- `impact-sounds/impactPunch_medium_004` (mech): Kenney (kenney.nl), Paket impact-sounds
+- `impact-sounds/impactTin_medium_000` (mech): Kenney (kenney.nl), Paket impact-sounds
+- `impact-sounds/impactTin_medium_003` (mech): Kenney (kenney.nl), Paket impact-sounds
+- `impact-sounds/impactWood_light_000` (hits, mech, moves): Kenney (kenney.nl), Paket impact-sounds
+- `mediacut/001-whoosh-fast` (hits, moves): Ben Burnes, Micro Pack - Organic Wooshes (CC0), aus dem npm-Paket media-cut-workbench-sounds-sfx, Datei 001-whoosh-fast
+- `mediacut/002-whoosh-fast` (moves): Ben Burnes, Micro Pack - Organic Wooshes (CC0), aus dem npm-Paket media-cut-workbench-sounds-sfx, Datei 002-whoosh-fast
+- `mediacut/004-whoosh-fast` (mech, moves): Wyzowl, SFX Kit (CC0), aus dem npm-Paket media-cut-workbench-sounds-sfx, Datei 004-whoosh-fast
+- `mediacut/011-reverse-whoosh` (moves): Wyzowl, SFX Kit (CC0), aus dem npm-Paket media-cut-workbench-sounds-sfx, Datei 011-reverse-whoosh
+- `mediacut/040-ding` (hits): The Motion Monkey, Retro Arcade Sounds (CC0), aus dem npm-Paket media-cut-workbench-sounds-sfx, Datei 040-ding
+- `mediacut/162-water-pour` (hits): Wyzowl, SFX Kit (CC0), aus dem npm-Paket media-cut-workbench-sounds-sfx, Datei 162-water-pour
+- `mediacut/164-paper-tear` (moves): Ben Burnes, Micro Pack - Paper Cutter (CC0), aus dem npm-Paket media-cut-workbench-sounds-sfx, Datei 164-paper-tear
+- `mediacut/169-zipper` (moves): Wyzowl, SFX Kit (CC0), aus dem npm-Paket media-cut-workbench-sounds-sfx, Datei 169-zipper
+- `mediacut/170-cup-clink` (spiel): Ben Burnes, BB_Retail Therapy Sample Pack (CC0), aus dem npm-Paket media-cut-workbench-sounds-sfx, Datei 170-cup-clink
+- `mediacut/183-party-popper` (hits, spiel): Wyzowl, SFX Kit (CC0), aus dem npm-Paket media-cut-workbench-sounds-sfx, Datei 183-party-popper
+- `mediacut/184-party-popper` (spiel): Wyzowl, SFX Kit (CC0), aus dem npm-Paket media-cut-workbench-sounds-sfx, Datei 184-party-popper
+- `mediacut/185-fireworks` (guns, himmel): Wyzowl, SFX Kit (CC0), aus dem npm-Paket media-cut-workbench-sounds-sfx, Datei 185-fireworks
+- `music-jingles/jingles_STEEL13` (spiel): Kenney (kenney.nl), Paket music-jingles
+- `music-jingles/jingles_STEEL16` (hits): Kenney (kenney.nl), Paket music-jingles
+- `opengameart/airplane-1` (moves): OpenGameArt: war-on-water-sndfx/sndfx/Airplanes/airplane.ogg
+- `opengameart/arrow-2` (mech): OpenGameArt: medieval-sound-effects-weapon-textures/medieval_sfx_textures_1_of_2/Scythian Recurve Arrow Passby.wav
+- `opengameart/bell-2` (spiel): OpenGameArt: 100-cc0-sfx/100-CC0-SFX_0/bell_02.ogg
+- `opengameart/bicycle_bell-1` (spiel): OpenGameArt: bicycle-sounds/bicycle_sounds/rotating_bicycle_bell-1.wav
+- `opengameart/bicycle_horn-1` (spiel): OpenGameArt: bicycle-sounds/bicycle_sounds/bicycle_horn-1.wav
+- `opengameart/bird-3` (ambient): OpenGameArt: forest-bird-sounds/forest_birds/Forest Birds/Forest Birds 5.wav
+- `opengameart/bird-5` (ambient): OpenGameArt: bird-chirping-sounds/birdchirping071414.wav
+- `opengameart/bubbles-1` (ambient): OpenGameArt: 40-cc0-water-splash-slime-sfx/water-splash-slime-sfx/loop_bubbles_1.ogg
+- `opengameart/bubbles-2` (hafen, moves): OpenGameArt: 40-cc0-water-splash-slime-sfx/water-splash-slime-sfx/bubble_01.ogg
+- `opengameart/bubbles-3` (hafen, moves): OpenGameArt: 40-cc0-water-splash-slime-sfx/water-splash-slime-sfx/bubble_02.ogg
+- `opengameart/bubbles-5` (hafen, spiel): OpenGameArt: bubble-sound-effects/bubbles-single2.wav
+- `opengameart/camera-2` (spiel): OpenGameArt: 202-more-sound-effects/MoreSounds/Camera/Camera_01.wav
+- `opengameart/camera-3` (spiel): OpenGameArt: 202-more-sound-effects/MoreSounds/Camera/Camera_02.wav
+- `opengameart/campfire-2` (natur): OpenGameArt: fire-crackling/fire-1_0.ogg
+- `opengameart/cat-1` (hafen): OpenGameArt: baby-animals-sounds-pack/baby-animals_0/Meow.ogg
+- `opengameart/chain-3` (ambient, moves): OpenGameArt: 80-cc0-rpg-sfx/80-CC0-RPG-SFX_0/chain_03.ogg
+- `opengameart/chain-4` (moves): OpenGameArt: 80-cc0-rpg-sfx/80-CC0-RPG-SFX_0/chain_02.ogg
+- `opengameart/clang-1` (mech, moves, spiel): OpenGameArt: metal-clang-sounds/clangs/clang - Marker #2.wav
+- `opengameart/clang-2` (mech, moves): OpenGameArt: metal-clang-sounds/clangs/clang - Marker #3.wav
+- `opengameart/clang-3` (ambient, mech, moves): OpenGameArt: metal-clang-sounds/clangs/clang - Marker #5.wav
+- `opengameart/clang-4` (hits): OpenGameArt: various-sound-effects/sounds_8/clang_metal.wav
+- `opengameart/clap-1` (spiel): OpenGameArt: 58-random-sound-effects/Sound Effects/Hand_Clap_01.wav
+- `opengameart/clap-2` (hits, spiel): OpenGameArt: 58-random-sound-effects/Sound Effects/Hand_Clap_02.wav
+- `opengameart/clap-3` (himmel): OpenGameArt: 58-random-sound-effects/Sound Effects/Hand_Clap_03.wav
+- `opengameart/clock_tick-1` (spiel): OpenGameArt: ticking-clock-0/ticking_clock/clock-1.wav
+- `opengameart/crickets-1` (natur, stadt): OpenGameArt: swamp-environment-audio/swamp_sounds/cricket_1.ogg
+- `opengameart/crickets-2` (natur): OpenGameArt: cricket-sounds/cricketsounds090613.wav
+- `opengameart/crow-1` (natur): OpenGameArt: crow-caw/crow_caw.wav
+- `opengameart/crowd-1` (natur, stadt): OpenGameArt: crowd-shoutingspeaking-ambience/crowd_shouting_0.ogg
+- `opengameart/dig-1` (hits, moves): OpenGameArt: shovel-sound/shovel_0.ogg
+- `opengameart/dishes-2` (spiel): OpenGameArt: 100-cc0-sfx/100-CC0-SFX_0/dishes_04.ogg
+- `opengameart/dog-3` (hafen): OpenGameArt: 80-cc0-creature-sfx/80-CC0-creature-SFX_0/barking_01.ogg
+- `opengameart/drill-3` (moves): OpenGameArt: 68-workshop-sounds/workshop/workshop/workshop - drill3.wav
+- `opengameart/drink-1` (hafen): OpenGameArt: sound-effects-pack/Owlish Media Sound Effects/Human/drink-sip-and-swallow.wav
+- `opengameart/ground_slam-1` (hits): OpenGameArt: 100-cc0-sfx/100-CC0-SFX_0/slam_03.ogg
+- `opengameart/ground_slam-2` (hits): OpenGameArt: 100-cc0-sfx/100-CC0-SFX_0/slam_07.ogg
+- `opengameart/ground_slam-3` (moves, spiel): OpenGameArt: 100-cc0-sfx/100-CC0-SFX_0/slam_04.ogg
+- `opengameart/ground_slam-4` (moves): OpenGameArt: 100-cc0-sfx/100-CC0-SFX_0/slam_02.ogg
+- `opengameart/ground_slam-5` (hits): OpenGameArt: 100-cc0-sfx/100-CC0-SFX_0/slam_01.ogg
+- `opengameart/hammer-1` (moves, spiel): OpenGameArt: 100-cc0-metal-and-wood-sfx/100-CC0-wood-metal-SFX/wood_hammer_01.ogg
+- `opengameart/hammer-4` (mech, moves): OpenGameArt: 100-cc0-metal-and-wood-sfx/100-CC0-wood-metal-SFX/hammer_04.ogg
+- `opengameart/hammer-5` (himmel, mech, moves): OpenGameArt: 100-cc0-metal-and-wood-sfx/100-CC0-wood-metal-SFX/hammer_01.ogg
+- `opengameart/helicopter-1` (hafen): OpenGameArt: helicopter-sfx/heli_0.ogg
+- `opengameart/hiss-1` (guns, moves, spiel): OpenGameArt: steam-release-sounds/steam_hisses/steam hisses - Marker #1.wav
+- `opengameart/ice-1` (natur): OpenGameArt: 150-combat-sound-effects/150gameeffectsounds/04_magic_spells/Ice Spell Impact 3_s06.wav
+- `opengameart/ice-2` (natur): OpenGameArt: 150-combat-sound-effects/150gameeffectsounds/04_magic_spells/Ice Spell Impact 1_s06.wav
+- `opengameart/leaves-4` (ambient): OpenGameArt: 20-rustles-dry-leaves/qubodup-rustle/rustle/rustle07.flac
+- `opengameart/lever-1` (himmel, hits, mech, moves): OpenGameArt: sfx-circuit-breaker/Circuit Breaker/switch on.wav
+- `opengameart/lever-2` (spiel): OpenGameArt: sfx-circuit-breaker/Circuit Breaker/switch off.wav
+- `opengameart/ocean_wave-1` (ambient): OpenGameArt: beach-ocean-waves/wave_01_cc0-18363__jasinski__alkaibeach.flac
+- `opengameart/ocean_wave-3` (ambient, moves): OpenGameArt: beach-ocean-waves/wave_02_cc0-18363__jasinski__alkaibeach.flac
+- `opengameart/ocean_wave-4` (ambient): OpenGameArt: beach-ocean-waves/wave_04_cc0-18363__jasinski__alkaibeach.flac
+- `opengameart/page_turn-1` (kneipe): OpenGameArt: 10-book-page-flips/book_flips_-_starninjas/book_flip.6.ogg
+- `opengameart/page_turn-3` (spiel): OpenGameArt: 10-book-page-flips/book_flips_-_starninjas/book_flip.8.ogg
+- `opengameart/page_turn-5` (kneipe): OpenGameArt: 10-book-page-flips/book_flips_-_starninjas/book_flip.7.ogg
+- `opengameart/paper-2` (spiel): OpenGameArt: various-paper-sound-effects/sounds_6/WAV/Paper Ripped - 1.wav
+- `opengameart/pencil-1` (himmel): OpenGameArt: pencil-sounds/pencil/ogg/pencil_write.ogg
+- `opengameart/pop-1` (spiel): OpenGameArt: 3-pop-sounds/3pops/3pops/pop3.ogg
+- `opengameart/pour-1` (moves): OpenGameArt: fantasy-sound-effects-tinysized-sfx/tinysized/sfx-cc0/water-pour-01.wav
+- `opengameart/reload-3` (moves): OpenGameArt: gun-reload-sound-effects/clipload2.wav
+- `opengameart/reload-4` (mech): OpenGameArt: gun-reload-sounds/shotguncock_0.wav
+- `opengameart/seagull-1` (ambient): OpenGameArt: solo-seagull-sound-effects/Seagull Ambient 1.wav
+- `opengameart/seagull-2` (ambient): OpenGameArt: solo-seagull-sound-effects/Seagull Ambient 5.wav
+- `opengameart/seagull-3` (ambient): OpenGameArt: solo-seagull-sound-effects/Seagull Ambient 2.wav
+- `opengameart/seagull-4` (ambient): OpenGameArt: solo-seagull-sound-effects/Seagull Ambient 7.wav
+- `opengameart/seagull-5` (ambient): OpenGameArt: solo-seagull-sound-effects/Seagull Ambient 3.wav
+- `opengameart/slap-1` (moves, spiel): OpenGameArt: sound-effects-pack/Owlish Media Sound Effects/Impacts/slap2.wav
+- `opengameart/splash-1` (hits, moves): OpenGameArt: 6-short-water-splashes/ezwa-water_splash/ezwa-water_splash/water_splash-04.flac
+- `opengameart/splash-2` (hits, moves): OpenGameArt: 100-cc0-sfx/100-CC0-SFX_0/splash_01.ogg
+- `opengameart/splash-3` (ambient, moves): OpenGameArt: tiny-naval-battle-sounds-set/qubodup-NavalBattleSoundSet-cc0_0/qubodup-NavalBattleSoundSet-cc0/Splash.wav
+- `opengameart/splash-4` (ambient, spiel): OpenGameArt: skippy-fish-water-sound-collection/waterReentry.wav
+- `opengameart/splash-5` (hits, moves, spiel): OpenGameArt: 100-cc0-sfx/100-CC0-SFX_0/splash_02.ogg
+- `opengameart/spray-2` (mech): OpenGameArt: fantasy-sound-effects-tinysized-sfx/tinysized/sfx-cc0/compressed-air-spray-02.wav
+- `opengameart/spring-1` (ambient): OpenGameArt: 100-cc0-sfx/100-CC0-SFX_0/spring_01.ogg
+- `opengameart/spring-4` (moves): OpenGameArt: 100-cc0-sfx/100-CC0-SFX_0/spring_06.ogg
+- `opengameart/spring-5` (moves): OpenGameArt: 18-random-video-game-sound-effects/sound_effects/sound_effects/boing.wav
+- `opengameart/squish-3` (ambient, moves, spiel): OpenGameArt: squish-sounds-effects/squish_06.mp3
+- `opengameart/squish-4` (hits, moves, spiel): OpenGameArt: squish-sounds-effects/squish_01_0.mp3
+- `opengameart/squish-5` (ambient, hits, moves, spiel): OpenGameArt: squish-sounds-effects/squish_03.mp3
+- `opengameart/steam_whistle-2` (ambient, hits): OpenGameArt: steam-whistle/steam_whistle.wav
+- `opengameart/thunder-1` (himmel, natur): OpenGameArt: 100-cc0-sfx-2/sfx_100_v2/sfx100v2_thunder_01.ogg
+- `opengameart/toilet_flush-1` (kneipe): OpenGameArt: various-sound-effects/sounds_8/toilet_flush.wav
+- `opengameart/twig_snap-1` (hits): OpenGameArt: fantasy-sound-effects-tinysized-sfx/tinysized/sfx-cc0/wood-twigs-break-01.wav
+- `opengameart/typewriter-4` (spiel): OpenGameArt: typewriter-sounds/typewriter4.wav
+- `opengameart/unlock-4` (moves): OpenGameArt: door-lock-sounds/DoorLockSounds/DoorLockSounds/DoorLock.wav
+- `opengameart/water_flow-2` (ambient): OpenGameArt: 100-cc0-sfx-2/sfx_100_v2/sfx100v2_loop_water_02.ogg
+- `opengameart/whip-1` (hits, moves): OpenGameArt: sound-effects-from-monster-rpg-2/Monster RPG 2 Sound Effects - OGG/Monster RPG 2 Sound Effects - OGG/Whip.ogg
+- `opengameart/whoosh-1` (guns, moves): OpenGameArt: 100-cc0-sfx-2/sfx_100_v2/sfx100v2_air_01.ogg
+- `opengameart/wind-1` (natur): OpenGameArt: wind/wind/wind/Wind2.ogg
+- `opengameart/wind-4` (moves): OpenGameArt: wind1/wind2.wav
+- `opengameart/wing_flap-2` (ambient): OpenGameArt: various-sound-effects-0/snd_flap.wav
+- `opengameart/wood_chop-1` (hits): OpenGameArt: tree-chop-fall-thud/chop-tree-fall.ogg
+- `opengameart/wood_chop-2` (mech): OpenGameArt: 100-cc0-metal-and-wood-sfx/100-CC0-wood-metal-SFX/wood_hit_01.ogg
+- `opengameart/wood_chop-4` (hits, mech): OpenGameArt: 100-cc0-metal-and-wood-sfx/100-CC0-wood-metal-SFX/wood_hit_04.ogg
+- `opengameart/wrench-1` (himmel, mech): OpenGameArt: 68-workshop-sounds/workshop/workshop/workshop - ratchet1.wav
+- `rpg-audio/bookClose` (spiel): Kenney (kenney.nl), Paket rpg-audio
+- `rpg-audio/bookPlace1` (mech, moves, spiel): Kenney (kenney.nl), Paket rpg-audio
+- `rpg-audio/bookPlace2` (moves, spiel): Kenney (kenney.nl), Paket rpg-audio
+- `rpg-audio/bookPlace3` (moves, spiel): Kenney (kenney.nl), Paket rpg-audio
+- `rpg-audio/chop` (hits, moves): Kenney (kenney.nl), Paket rpg-audio
+- `rpg-audio/cloth1` (himmel, mech, moves, natur): Kenney (kenney.nl), Paket rpg-audio
+- `rpg-audio/cloth2` (moves, natur): Kenney (kenney.nl), Paket rpg-audio
+- `rpg-audio/cloth3` (moves, natur): Kenney (kenney.nl), Paket rpg-audio
+- `rpg-audio/cloth4` (himmel, mech, moves, natur): Kenney (kenney.nl), Paket rpg-audio
+- `rpg-audio/creak1` (himmel, mech, natur): Kenney (kenney.nl), Paket rpg-audio
+- `rpg-audio/creak2` (ambient): Kenney (kenney.nl), Paket rpg-audio
+- `rpg-audio/doorClose_1` (spiel): Kenney (kenney.nl), Paket rpg-audio
+- `rpg-audio/doorClose_2` (hits): Kenney (kenney.nl), Paket rpg-audio
+- `rpg-audio/doorClose_4` (spiel): Kenney (kenney.nl), Paket rpg-audio
+- `rpg-audio/doorOpen_1` (natur): Kenney (kenney.nl), Paket rpg-audio
+- `rpg-audio/drawKnife1` (moves): Kenney (kenney.nl), Paket rpg-audio
+- `rpg-audio/drawKnife2` (moves): Kenney (kenney.nl), Paket rpg-audio
+- `rpg-audio/dropLeather` (himmel, hits, moves): Kenney (kenney.nl), Paket rpg-audio
+- `rpg-audio/footstep00` (moves): Kenney (kenney.nl), Paket rpg-audio
+- `rpg-audio/footstep01` (moves): Kenney (kenney.nl), Paket rpg-audio
+- `rpg-audio/footstep02` (moves): Kenney (kenney.nl), Paket rpg-audio
+- `rpg-audio/footstep03` (moves): Kenney (kenney.nl), Paket rpg-audio
+- `rpg-audio/footstep04` (moves): Kenney (kenney.nl), Paket rpg-audio
+- `rpg-audio/footstep05` (moves): Kenney (kenney.nl), Paket rpg-audio
+- `rpg-audio/footstep06` (moves): Kenney (kenney.nl), Paket rpg-audio
+- `rpg-audio/footstep07` (moves): Kenney (kenney.nl), Paket rpg-audio
+- `rpg-audio/footstep08` (moves): Kenney (kenney.nl), Paket rpg-audio
+- `rpg-audio/footstep09` (moves): Kenney (kenney.nl), Paket rpg-audio
+- `rpg-audio/handleCoins2` (spiel): Kenney (kenney.nl), Paket rpg-audio
+- `rpg-audio/handleSmallLeather` (mech, moves): Kenney (kenney.nl), Paket rpg-audio
+- `rpg-audio/handleSmallLeather2` (himmel, mech, moves): Kenney (kenney.nl), Paket rpg-audio
+- `rpg-audio/metalClick` (moves): Kenney (kenney.nl), Paket rpg-audio
+- `rpg-audio/metalLatch` (hits, moves, spiel): Kenney (kenney.nl), Paket rpg-audio
+- `rpg-audio/metalPot3` (mech): Kenney (kenney.nl), Paket rpg-audio
+- `stimme/durchsage-1` (stadt): SVOX Pico, Deutsch (Apache-2.0), gebaut von tools/tape/stadt.mjs
+- `stimme/durchsage-2` (stadt): SVOX Pico, Deutsch (Apache-2.0), gebaut von tools/tape/stadt.mjs
+- `stimme/durchsage-3` (stadt): SVOX Pico, Deutsch (Apache-2.0), gebaut von tools/tape/stadt.mjs
+- `stimme/durchsage-4` (stadt): SVOX Pico, Deutsch (Apache-2.0), gebaut von tools/tape/stadt.mjs
+- `ui-audio/switch10` (hits): Kenney (kenney.nl), Paket ui-audio
+- `ui-audio/switch14` (hits): Kenney (kenney.nl), Paket ui-audio
+- `ui-audio/switch28` (hits): Kenney (kenney.nl), Paket ui-audio
+- `waffen/1911/A_9` (guns): The Free Firearm Sound Library, Still North Media (github.com/buddingmonkey/FreeFirearmsSFXLibrary), Spur A_9
+- `waffen/1917/B_16P` (guns): The Free Firearm Sound Library, Still North Media (github.com/buddingmonkey/FreeFirearmsSFXLibrary), Spur B_16P
+- `waffen/1917/B_18` (guns): The Free Firearm Sound Library, Still North Media (github.com/buddingmonkey/FreeFirearmsSFXLibrary), Spur B_18
+- `waffen/1917/B_24P` (guns): The Free Firearm Sound Library, Still North Media (github.com/buddingmonkey/FreeFirearmsSFXLibrary), Spur B_24P
+- `waffen/1917/B_6` (mech): The Free Firearm Sound Library, Still North Media (github.com/buddingmonkey/FreeFirearmsSFXLibrary), Spur B_6
+- `waffen/AK-47/C_1` (guns): The Free Firearm Sound Library, Still North Media (github.com/buddingmonkey/FreeFirearmsSFXLibrary), Spur C_1
+- `waffen/AK-47/C_17` (guns): The Free Firearm Sound Library, Still North Media (github.com/buddingmonkey/FreeFirearmsSFXLibrary), Spur C_17
+- `waffen/AK-47/C_23` (guns): The Free Firearm Sound Library, Still North Media (github.com/buddingmonkey/FreeFirearmsSFXLibrary), Spur C_23
+- `waffen/AK-47/C_28P` (guns): The Free Firearm Sound Library, Still North Media (github.com/buddingmonkey/FreeFirearmsSFXLibrary), Spur C_28P
+- `waffen/AR-15/D_10` (mech): The Free Firearm Sound Library, Still North Media (github.com/buddingmonkey/FreeFirearmsSFXLibrary), Spur D_10
+- `waffen/AR-15/D_12` (guns, mech): The Free Firearm Sound Library, Still North Media (github.com/buddingmonkey/FreeFirearmsSFXLibrary), Spur D_12
+- `waffen/AR-15/D_16` (mech): The Free Firearm Sound Library, Still North Media (github.com/buddingmonkey/FreeFirearmsSFXLibrary), Spur D_16
+- `waffen/AR-15/D_2` (mech): The Free Firearm Sound Library, Still North Media (github.com/buddingmonkey/FreeFirearmsSFXLibrary), Spur D_2
+- `waffen/AR-15/D_20` (himmel): The Free Firearm Sound Library, Still North Media (github.com/buddingmonkey/FreeFirearmsSFXLibrary), Spur D_20
+- `waffen/AR-15/D_25` (guns): The Free Firearm Sound Library, Still North Media (github.com/buddingmonkey/FreeFirearmsSFXLibrary), Spur D_25
+- `waffen/AR-15/D_3` (mech): The Free Firearm Sound Library, Still North Media (github.com/buddingmonkey/FreeFirearmsSFXLibrary), Spur D_3
+- `waffen/AR-15/D_32P` (guns): The Free Firearm Sound Library, Still North Media (github.com/buddingmonkey/FreeFirearmsSFXLibrary), Spur D_32P
+- `waffen/AR-15/D_4` (mech): The Free Firearm Sound Library, Still North Media (github.com/buddingmonkey/FreeFirearmsSFXLibrary), Spur D_4
+- `waffen/AR-15/D_5` (mech): The Free Firearm Sound Library, Still North Media (github.com/buddingmonkey/FreeFirearmsSFXLibrary), Spur D_5
+- `waffen/AR-15/D_6` (mech): The Free Firearm Sound Library, Still North Media (github.com/buddingmonkey/FreeFirearmsSFXLibrary), Spur D_6
+- `waffen/CharlesDaly/H_21P` (guns): The Free Firearm Sound Library, Still North Media (github.com/buddingmonkey/FreeFirearmsSFXLibrary), Spur H_21P
+- `waffen/Model12/K_0` (mech): The Free Firearm Sound Library, Still North Media (github.com/buddingmonkey/FreeFirearmsSFXLibrary), Spur K_0
+- `waffen/Model12/K_21` (guns): The Free Firearm Sound Library, Still North Media (github.com/buddingmonkey/FreeFirearmsSFXLibrary), Spur K_21
+- `waffen/Model12/K_22P` (guns): The Free Firearm Sound Library, Still North Media (github.com/buddingmonkey/FreeFirearmsSFXLibrary), Spur K_22P
+- `waffen/Model12/K_5` (mech): The Free Firearm Sound Library, Still North Media (github.com/buddingmonkey/FreeFirearmsSFXLibrary), Spur K_5
+- `waffen/Mosin/M_21P` (guns): The Free Firearm Sound Library, Still North Media (github.com/buddingmonkey/FreeFirearmsSFXLibrary), Spur M_21P
+- `waffen/Mosin/M_22` (guns): The Free Firearm Sound Library, Still North Media (github.com/buddingmonkey/FreeFirearmsSFXLibrary), Spur M_22
+- `waffen/Mosin/M_26P` (guns): The Free Firearm Sound Library, Still North Media (github.com/buddingmonkey/FreeFirearmsSFXLibrary), Spur M_26P
+- `waffen/Mossberg/N_10` (mech): The Free Firearm Sound Library, Still North Media (github.com/buddingmonkey/FreeFirearmsSFXLibrary), Spur N_10
+- `waffen/Mossberg/N_26P` (guns): The Free Firearm Sound Library, Still North Media (github.com/buddingmonkey/FreeFirearmsSFXLibrary), Spur N_26P
+- `waffen/Mossberg/N_29` (guns): The Free Firearm Sound Library, Still North Media (github.com/buddingmonkey/FreeFirearmsSFXLibrary), Spur N_29
+- `waffen/Mossberg/N_30P` (guns): The Free Firearm Sound Library, Still North Media (github.com/buddingmonkey/FreeFirearmsSFXLibrary), Spur N_30P
+- `waffen/Nova/O_0` (mech): The Free Firearm Sound Library, Still North Media (github.com/buddingmonkey/FreeFirearmsSFXLibrary), Spur O_0
+- `waffen/Nova/O_13` (mech): The Free Firearm Sound Library, Still North Media (github.com/buddingmonkey/FreeFirearmsSFXLibrary), Spur O_13
+- `waffen/Nova/O_17P` (guns): The Free Firearm Sound Library, Still North Media (github.com/buddingmonkey/FreeFirearmsSFXLibrary), Spur O_17P
+- `waffen/Nova/O_20` (guns): The Free Firearm Sound Library, Still North Media (github.com/buddingmonkey/FreeFirearmsSFXLibrary), Spur O_20
+- `waffen/Nova/O_21P` (guns): The Free Firearm Sound Library, Still North Media (github.com/buddingmonkey/FreeFirearmsSFXLibrary), Spur O_21P
+- `waffen/Nova/O_3` (mech): The Free Firearm Sound Library, Still North Media (github.com/buddingmonkey/FreeFirearmsSFXLibrary), Spur O_3
+- `waffen/Nova/O_5` (mech): The Free Firearm Sound Library, Still North Media (github.com/buddingmonkey/FreeFirearmsSFXLibrary), Spur O_5
+- `waffen/Nova/O_6` (himmel): The Free Firearm Sound Library, Still North Media (github.com/buddingmonkey/FreeFirearmsSFXLibrary), Spur O_6
+- `waffen/SKS/U_14P` (guns): The Free Firearm Sound Library, Still North Media (github.com/buddingmonkey/FreeFirearmsSFXLibrary), Spur U_14P
+- `waffen/Savage/T_1` (mech): The Free Firearm Sound Library, Still North Media (github.com/buddingmonkey/FreeFirearmsSFXLibrary), Spur T_1
+- `waffen/Savage/T_12` (himmel): The Free Firearm Sound Library, Still North Media (github.com/buddingmonkey/FreeFirearmsSFXLibrary), Spur T_12
+- `waffen/Savage/T_4` (mech): The Free Firearm Sound Library, Still North Media (github.com/buddingmonkey/FreeFirearmsSFXLibrary), Spur T_4
+- `waffen/Savage/T_6` (mech): The Free Firearm Sound Library, Still North Media (github.com/buddingmonkey/FreeFirearmsSFXLibrary), Spur T_6
+- `waffen/SwedishK/G_0` (mech): The Free Firearm Sound Library, Still North Media (github.com/buddingmonkey/FreeFirearmsSFXLibrary), Spur G_0
+- `waffen/SwedishK/G_1` (mech): The Free Firearm Sound Library, Still North Media (github.com/buddingmonkey/FreeFirearmsSFXLibrary), Spur G_1
+- `waffen/Tikka/W_11` (mech): The Free Firearm Sound Library, Still North Media (github.com/buddingmonkey/FreeFirearmsSFXLibrary), Spur W_11
+- `waffen/Tikka/W_13` (mech): The Free Firearm Sound Library, Still North Media (github.com/buddingmonkey/FreeFirearmsSFXLibrary), Spur W_13
+- `waffen/Tikka/W_16` (mech): The Free Firearm Sound Library, Still North Media (github.com/buddingmonkey/FreeFirearmsSFXLibrary), Spur W_16
+- `waffen/Tikka/W_2` (mech): The Free Firearm Sound Library, Still North Media (github.com/buddingmonkey/FreeFirearmsSFXLibrary), Spur W_2
+- `waffen/Tikka/W_24P` (guns): The Free Firearm Sound Library, Still North Media (github.com/buddingmonkey/FreeFirearmsSFXLibrary), Spur W_24P
+- `waffen/Tikka/W_28` (guns): The Free Firearm Sound Library, Still North Media (github.com/buddingmonkey/FreeFirearmsSFXLibrary), Spur W_28
+- `waffen/Tikka/W_29P` (guns): The Free Firearm Sound Library, Still North Media (github.com/buddingmonkey/FreeFirearmsSFXLibrary), Spur W_29P
+- `waffen/Tikka/W_3` (mech): The Free Firearm Sound Library, Still North Media (github.com/buddingmonkey/FreeFirearmsSFXLibrary), Spur W_3
+- `waffen/Tikka/W_6` (mech): The Free Firearm Sound Library, Still North Media (github.com/buddingmonkey/FreeFirearmsSFXLibrary), Spur W_6
+- `waffen/Tikka/W_7` (mech): The Free Firearm Sound Library, Still North Media (github.com/buddingmonkey/FreeFirearmsSFXLibrary), Spur W_7
+- `waffen/Tikka/W_8` (mech): The Free Firearm Sound Library, Still North Media (github.com/buddingmonkey/FreeFirearmsSFXLibrary), Spur W_8

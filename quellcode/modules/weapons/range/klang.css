@@ -1,0 +1,149 @@
+/* Klangprobe: der Hafen als Spielzeug, von oben nach unten. Himmel mit Kran, daran hängt der Titel. Darunter der Kai mit den Containerstapeln, jeder Container ist ein Klang.
+   Farben und Schrift wie Schießstand (range.css) und Karte (js/mapkit.js). */
+:root {
+  --rot: #e04a2f; --gelb: #f4a81d; --teal: #1f968f; --weiss: #fbfaf4; --stahl: #2c343b; --nacht: #1a1f24; --weste: #d3ee1d; --beton: #ddd3c1; --kran: #1767ae;
+  --streifen: repeating-linear-gradient(-45deg, var(--gelb) 0 13px, var(--nacht) 13px 26px);
+  --rand: clamp(16px, 3.4vw, 48px); --unten: env(safe-area-inset-bottom, 0px);
+}
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html { background: #3a92d8; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+body { margin: 0; padding-bottom: calc(96px + var(--unten)); background: var(--beton); color: var(--nacht); font: 700 18px/1.15 "Saira Condensed", "Arial Narrow", system-ui, sans-serif; overflow-x: hidden; }
+h1, h2, p, ul { margin: 0; padding: 0; font-size: inherit; font-weight: inherit; }
+ul { list-style: none; }
+button, textarea { font: inherit; color: inherit; }
+button { border: 0; padding: 0; background: none; cursor: pointer; touch-action: manipulation; user-select: none; -webkit-user-select: none; }
+svg { display: block; fill: currentColor; }
+[hidden] { display: none !important; }
+.weg { position: absolute; }
+:focus-visible { outline: 3px solid var(--nacht); outline-offset: 2px; box-shadow: 0 0 0 5px var(--weiss); }
+
+/* -------------------------------------------------------------- Himmel und Kran */
+#kopf { position: relative; padding: 0 var(--rand) 20px; background: linear-gradient(#3a92d8, #6bbdea 62%, #b9e6f6); overflow: hidden; }
+#kopf::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 20px; background: linear-gradient(#3f8fd2 0 3px, var(--kran) 3px 15px, #0d4377 15px); } /* Träger */
+/* Titel: ein Container am Haken, von unten gesehen. --winkel kommt aus klang.js, er schaukelt mit, wenn es knallt */
+#schild { position: relative; width: max-content; margin: 0 auto; padding-top: 66px; font-size: min(14.4vw, 112px); transform: rotate(var(--winkel, 0deg)); transform-origin: 50% 0; }
+.seil { position: absolute; left: 3%; right: 3%; top: 14px; height: 42px; background:
+  linear-gradient(to bottom right, #0000 calc(50% - 1.5px), var(--nacht) calc(50% - 1.5px) calc(50% + 1.5px), #0000 calc(50% + 1.5px)) 0 0 / 40% 100% no-repeat,
+  linear-gradient(to top right, #0000 calc(50% - 1.5px), var(--nacht) calc(50% - 1.5px) calc(50% + 1.5px), #0000 calc(50% + 1.5px)) 100% 0 / 40% 100% no-repeat; }
+.traverse { position: absolute; left: 1%; right: 1%; top: 54px; height: 13px; background: var(--streifen); box-shadow: inset 0 -3px #0005; }
+.kiste {
+  position: relative; display: block; width: max-content; padding: .1em .34em .06em .3em; color: #f7ecd8; font: 400 1em/1.06 "Saira Stencil One", Impact, sans-serif;
+  background:
+    linear-gradient(var(--nacht), var(--nacht)) 0 0 / .11em .09em, linear-gradient(var(--nacht), var(--nacht)) 100% 0 / .11em .09em,
+    linear-gradient(var(--nacht), var(--nacht)) 0 100% / .11em .09em, linear-gradient(var(--nacht), var(--nacht)) 100% 100% / .11em .09em,
+    linear-gradient(#0000 0 .045em, #fff4 .045em .06em, #0000 .06em calc(100% - .09em), #0004 calc(100% - .09em)),
+    repeating-linear-gradient(90deg, #0000 0 .13em, #0001 .13em .15em, #00000038 .15em .2em, #ffffff38 .2em .222em, #0000 .222em .26em);
+  background-repeat: no-repeat; background-color: var(--rot);
+}
+.kiste::before { content: ""; position: absolute; left: 0; right: 0; top: 100%; height: .15em; transform: skewX(45deg); transform-origin: 0 0; background: #8c2612; }
+.kiste::after { content: ""; position: absolute; left: 100%; top: 0; bottom: 0; width: .15em; transform: skewY(45deg); transform-origin: 0 0; background: #b13620; }
+
+#pult { position: relative; margin-top: 30px; }
+#gefecht {
+  --h: 7px; position: relative; display: flex; align-items: center; justify-content: center; gap: .42em; width: 100%; padding: .62em .7em .58em; overflow: hidden; isolation: isolate; border-radius: 7px; color: var(--nacht);
+  font-size: clamp(25px, 7.3vw, 36px); font-weight: 800; line-height: 1; background: #ecd3a1; box-shadow: inset 0 2px #fff6, 0 var(--h) #a5650a, 0 calc(var(--h) + 5px) 12px #0b2a4455; transition: transform .08s, box-shadow .08s;
+}
+#gefecht svg { width: .8em; height: .8em; flex: none; }
+#gefecht:active { transform: translateY(var(--h)); box-shadow: inset 0 2px #fff6, 0 0 #a5650a, 0 2px 5px #0b2a4455; }
+/* Füllung: so viel ist schon gerechnet. Beim Abspielen läuft darüber die Zeit */
+#fuell { position: absolute; inset: 0; z-index: -1; background: linear-gradient(#ffdc8c 0 2px, var(--gelb) 2px); transform: scaleX(var(--k, 0)); transform-origin: 0 50%; transition: transform .2s linear; }
+#fuell::after { content: ""; position: absolute; inset: 0; background: #ffe08a; transform: scaleX(0); transform-origin: 0 50%; }
+#gefecht.an #fuell::after { animation: laufen var(--sec) linear forwards; }
+#stand { margin-top: 17px; min-height: 1.2em; text-align: center; color: #0f3551; }
+@keyframes laufen { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+
+/* ------------------------------------------------------------------------- Wo? */
+#wo { position: sticky; top: 0; z-index: 3; display: flex; align-items: center; justify-content: center; gap: 5px; padding: 16px 10px 7px; background: var(--streifen) 0 0 / auto 9px repeat-x, var(--stahl); color: var(--weiss); box-shadow: 0 4px 10px #0003; }
+#wofrage { margin-right: 4px; font: 400 21px/1 "Saira Stencil One", Impact, sans-serif; }
+#wo label { position: relative; }
+#wo input { position: absolute; opacity: 0; }
+#wo span { display: flex; align-items: center; height: 44px; padding: 0 10px; border-radius: 4px; background: #fff1; cursor: pointer; }
+#wo input:checked + span { background: var(--gelb); color: var(--nacht); }
+#wo input:focus-visible + span { outline: 3px solid var(--weiss); outline-offset: 2px; }
+@media (max-width: 400px) { #wo span { padding: 0 8px; } }
+@media (max-width: 379px) { #wo { gap: 4px; padding-inline: 6px; } #wo span { padding: 0 7px; font-size: 17px; } }
+
+/* -------------------------------------------------------------- Kai mit Stapeln */
+#hof { padding: 26px calc(var(--rand) + 8px) 0 var(--rand); background: linear-gradient(90deg, #0000 calc(50% - 1px), #b9ae9b88 0 calc(50% + 1px), #0000 0) 0 0 / 460px 100%, linear-gradient(#0000 calc(100% - 2px), #b9ae9b88 0) 0 0 / 100% 390px; }
+.stapel { break-inside: avoid; margin-bottom: 34px; }
+.stapel h2 { display: flex; align-items: flex-end; flex-wrap: wrap; gap: 0 12px; min-height: 40px; padding-bottom: 15px; font: 400 31px/1 "Saira Stencil One", Impact, sans-serif; }
+.stapel h2 svg { width: 92px; margin-left: auto; margin-bottom: -3px; }
+.stapel h2 small { font: 500 16px/1.1 "Saira Condensed", sans-serif; padding-bottom: 3px; }
+.stapel ul { display: grid; gap: 3px; filter: drop-shadow(13px 9px 0 #5e4d3a3d); } /* harter Schatten der Nachmittagssonne */
+
+/* Ein Container: Rippen, dunkle Eckbeschläge, rechts die Stirnseite, auf dem obersten das Dach */
+.tafel {
+  --k: var(--teal); --i: var(--weiss);
+  position: relative; display: grid; grid-template-columns: minmax(0, 1fr) 47px 47px; min-height: 58px; color: var(--i); background-color: var(--k); background-repeat: no-repeat, no-repeat, no-repeat, no-repeat, no-repeat, repeat;
+  background-image: linear-gradient(var(--nacht), var(--nacht)), linear-gradient(var(--nacht), var(--nacht)), linear-gradient(var(--nacht), var(--nacht)), linear-gradient(var(--nacht), var(--nacht)),
+    linear-gradient(#fff5 0 2px, #0000 2px calc(100% - 4px), #0004 calc(100% - 4px)), repeating-linear-gradient(90deg, #0000 0 13px, #0000001f 13px 17px, #ffffff24 17px 18px, #0000 18px 22px);
+  background-size: 8px 7px, 8px 7px, 8px 7px, 8px 7px, 100% 100%, auto; background-position: 0 0, 100% 0, 0 100%, 100% 100%, 0 0, 0 0;
+}
+.tafel::after, .tafel:first-child::before, #schiessstand::before { content: ""; position: absolute; pointer-events: none; }
+.tafel::after { left: 100%; top: 0; bottom: 0; width: 9px; transform: skewY(-45deg); transform-origin: 0 0; background: color-mix(in srgb, var(--k), #000 34%); }
+.tafel:first-child::before, #schiessstand::before { left: 0; right: 0; bottom: 100%; height: 9px; transform: skewX(-45deg); transform-origin: 0 100%; background: color-mix(in srgb, var(--k), #fff 26%); }
+.spiel { position: relative; isolation: isolate; display: flex; align-items: center; gap: 12px; padding: 5px 6px 5px 15px; text-align: left; min-width: 0; }
+.spiel > svg { width: 21px; height: 21px; flex: none; }
+.name { position: relative; display: grid; gap: 2px; min-width: 0; }
+.name b { font-size: 21px; line-height: 1.02; }
+.name small { font-size: 15px; font-weight: 500; line-height: 1.05; }
+.balken { position: absolute; inset: 0; z-index: -1; background: #fff; opacity: .34; transform: scaleX(0); transform-origin: 0 50%; }
+.an .balken { animation: laufen var(--sec) linear forwards; }
+.tafel:active { filter: brightness(1.1); } .spiel:active > * { transform: translateY(1px); }
+.bald .spiel > svg { fill: none; stroke: currentColor; stroke-width: 2; opacity: .75; } /* noch nicht gerechnet, antippen geht trotzdem */
+.wartet .spiel > svg, #gefecht.wartet svg { animation: warten .5s ease-in-out infinite alternate; }
+@keyframes warten { to { opacity: .15; } }
+.urteil { display: grid; place-items: center; border-left: 2px solid #0000002e; background: #00000014; }
+.urteil svg { width: 23px; height: 23px; opacity: .72; }
+.nervt svg { transform: scaleY(-1); }
+.urteil[aria-pressed=true] svg { opacity: 1; }
+.geil[aria-pressed=true] { background: var(--weste); color: var(--nacht); } .nervt[aria-pressed=true] { background: var(--nacht); color: #ff7a5c; }
+.lampe { width: 17px; height: 17px; flex: none; margin: 0 2px; border-radius: 50%; border: 3px solid currentColor; opacity: .8; }
+.an .lampe { background: var(--weste); border-color: var(--weste); opacity: 1; box-shadow: 0 0 0 4px #d3ee1d55, 0 0 16px 4px #d3ee1d99; }
+.orte .balken { display: none; }
+
+.ar .tafel { --k: #f4a81d; --i: #1a1f24; } .shotgun .tafel { --k: #c8401f; } .sniper .tafel { --k: #eef0ea; --i: #1d4f86; } .rocket .tafel { --k: #7b3b5f; } .melee .tafel { --k: #a33a22; }
+.treffer .tafel { --k: #187d77; } .movement .tafel { --k: #2467a8; } .krach .tafel { --k: #cc4126; } .spielarten .tafel { --k: #3d7a4c; } .orte .tafel { --k: #4a565f; } /* jede Karte hat ihre eigene Farbe, siehe ORTE */
+
+/* Weg zum Schießstand: nur wo Maus und Tastatur sind, am Handy geht dort eh nichts */
+#schiessstand { display: none; }
+@media (hover: hover) and (pointer: fine) {
+  #schiessstand { display: grid; grid-template-columns: auto; align-content: center; gap: 1px; width: max-content; margin: 24px auto 0; padding: 7px 24px 6px 20px; text-decoration: none; }
+  #schiessstand b { font: 400 25px/1 "Saira Stencil One", Impact, sans-serif; } #schiessstand small { font-size: 16px; font-weight: 500; }
+  #schiessstand:hover { filter: brightness(1.1); } #schiessstand:active { transform: translateY(2px); }
+}
+
+/* ----------------------------------------------------------- Frage und Leiste */
+#frage { padding: 0 var(--rand) 8px; }
+#frage label { display: block; padding-bottom: 10px; font: 400 31px/1 "Saira Stencil One", Impact, sans-serif; }
+textarea { display: block; width: 100%; padding: 12px 14px; border: 3px solid var(--nacht); border-radius: 0; background: var(--weiss); color: var(--nacht); font-weight: 500; font-size: 18px; line-height: 1.3; resize: vertical; }
+textarea::placeholder { color: #5d676e; opacity: 1; }
+#ersatz { position: fixed; left: 0; right: 0; bottom: calc(84px + var(--unten)); z-index: 4; padding: 16px var(--rand); background: var(--weiss); box-shadow: 0 -6px 24px #0005; }
+#ersatz textarea { margin: 10px 0; }
+#zu { min-height: 44px; padding: 0 18px; background: var(--stahl); color: var(--weiss); border-radius: 4px; }
+#leiste { position: fixed; left: 0; right: 0; bottom: 0; z-index: 5; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 21px var(--rand) calc(13px + var(--unten)); background: var(--streifen) 0 0 / auto 9px repeat-x, var(--stahl); color: var(--weiss); }
+#bilanz { font-size: 20px; }
+#kopieren { min-height: 46px; padding: 0 16px; border-radius: 5px; background: var(--gelb); color: var(--nacht); font-weight: 800; font-size: 19px; box-shadow: inset 0 2px #ffdc8c, 0 4px #a5650a; white-space: nowrap; }
+#kopieren:active { transform: translateY(4px); box-shadow: inset 0 2px #ffdc8c; }
+#post { font-size: 17px; color: #c3ccd2; text-align: right; }
+#leiste:not(.post) #post, .post #kopieren { display: none; }
+.leer #kopieren { background: #5b676f; color: #e6ebee; box-shadow: inset 0 2px #ffffff22, 0 4px #3a444b; }
+
+/* ---------------------------------------------------------------- Breite Schirme */
+@media (min-width: 680px) {
+  #hof { columns: 2; column-gap: 40px; } #frage { padding-top: 28px; }
+  #schild { font-size: 84px; }
+  #pult { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 28px 24px; } #gefecht { grid-column: 1 / -1; } #stand { margin: 0; text-align: left; } #schiessstand { margin: 0 8px 0 0; }
+}
+@media (min-width: 960px) {
+  #hof { columns: 3; }
+  #kopf { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0 clamp(36px, 5vw, 90px); align-items: end; padding-bottom: 30px; }
+  #schild { font-size: clamp(74px, 7.6vw, 118px); align-self: start; } #pult { max-width: 600px; }
+  #wo { justify-content: flex-start; padding-inline: var(--rand); }
+}
+@media (min-width: 1240px) { #hof { columns: 4; } }
+@media (hover: hover) {
+  .spiel:hover { background: #ffffff1f; } .urteil:hover { background: #ffffff33; } .geil[aria-pressed=true]:hover { background: var(--weste); } .nervt[aria-pressed=true]:hover { background: var(--nacht); }
+  #gefecht:hover { filter: brightness(1.05); } #wo span:hover { background: #fff3; } #wo input:checked + span:hover { background: var(--gelb); }
+}
+@media (prefers-reduced-motion: reduce) { .wartet .spiel > svg, #gefecht.wartet svg { animation: none; opacity: .4; } }

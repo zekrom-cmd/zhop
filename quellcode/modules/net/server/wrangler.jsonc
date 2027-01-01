@@ -1,0 +1,23 @@
+// Cloudflare-Konfiguration. Hochladen (erst, wenn es ein eigenes Konto gibt): in diesem Ordner `npx wrangler login`, dann `npx wrangler deploy`.
+// Dabei kommt auch das Licht aller Karten mit (modules/maps/*.bake.js), obwohl der Server es nie lädt. Kostenlos gehen höchstens 3 MB gepackt, Ende 2026 sind es 2,6.
+// Reicht das nicht mehr: selbst bündeln wie bundle() in test/server/worker.test.mjs, dann ist es rund 1 MB, und mit `--no-bundle` hochladen.
+{
+  "name": "hops",
+  "main": "worker.js",
+  "compatibility_date": "2026-12-01",
+  "send_metrics": false,
+
+  // Alles, was der Browser braucht: der fertige Ordner dist/ im Hauptordner (index.html, js, modules).
+  // Nicht den Hauptordner selbst angeben, sonst landen auch .git, Werkzeuge und Tests im Netz.
+  "assets": { "directory": "../../../dist", "binding": "ASSETS" },
+
+  // Ein Objekt pro Raumcode, dazu eines für die Liste der offenen Räume
+  "durable_objects": {
+    "bindings": [
+      { "name": "ROOMS", "class_name": "Room" },
+      { "name": "LOBBY", "class_name": "Lobby" }
+    ]
+  },
+  // Im kostenlosen Tarif gehen nur Objekte mit SQLite
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Room", "Lobby"] }]
+}

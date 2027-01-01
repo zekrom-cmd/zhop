@@ -1,0 +1,304 @@
+// Echte Chrome-Fenster spielen online ohne Server: Dateien von einem Server, der sonst nichts kann, Leitungen direkt von Browser zu Browser.
+// Nur zum Kennenlernen brauchen sie einen Broker, der läuft hier auf demselben Rechner. Echte Broker und STUN fragt der Test nie.
+//   node modules/net/test/browser/direkt.mjs [--bilder ordner] [--nur wort] [--paket ordner]     mit --paket spielt es nicht die Dateien von hier, sondern was tools/pages.sh gebaut hat
+// Eine Zeile pro Prüfung, Rückgabewert = Zahl der Fehler. Dauert rund sechs Minuten und braucht Chrome und Playwright.
+import { createRequire } from 'node:module';
+import { spawn } from 'node:child_process';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { createServer } from 'node:net';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { serve } from '../../../../tools/serve.mjs';
+import { broker } from '../lab/broker.mjs';
+import { peerserver } from '../lab/peerserver.mjs';
+import { before, driver, lay } from './seite.mjs';
+
+const require = createRequire(import.meta.url), { chromium } = require(existsSync('/opt/node-tools/node_modules/playwright') ? '/opt/node-tools/node_modules/playwright' : 'playwright');
+const CHROME = '/usr/bin/google-chrome', ROOT = fileURLToPath(new URL('../../../../', import.meta.url));
+const arg = (name) => (process.argv.includes(name) ? process.argv[process.argv.indexOf(name) + 1] : null), PICS = arg('--bilder'), ONLY = arg('--nur'), PACK = arg('--paket');
+const WEST = Math.PI / 2, EAST = -WEST;
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+async function until(fn, ms = 8000, every = 40) { for (const t = Date.now(); ;) { const v = await fn(); if (v) return v; if (Date.now() - t > ms) return null; await sleep(every); } }
+const far = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+
+let bad = 0;
+const ok = (good, text, more = '') => { if (!good) bad++; console.log(`  ${good ? 'ok    ' : 'FEHLER'} ${text}${more === '' ? '' : `: ${typeof more === 'string' ? more : JSON.stringify(more)}`}`); return !!good; };
+async function part(name, fn) {
+  if (ONLY && !name.toLowerCase().includes(ONLY.toLowerCase())) return;
+  console.log(name);
+  try { await fn(); } catch (e) { ok(false, 'abgebrochen', String(e.stack ?? e).split('\n').slice(0, 3).join(' ')); }
+  await Promise.all(windows.splice(0).map((w) => w.close()));
+}
+
+/* ------------------------------------------------------- Spiel und Broker */
+// Die Kopie liegt in einem Unterordner, wie auf GitHub Pages
+const TOP = mkdtempSync(join(tmpdir(), 'hops-direkt-')), DIR = join(TOP, 'zhop');
+const CODE = lay(PACK ?? ROOT, DIR);
+const site = await serve(0, TOP), SITE = `http://localhost:${site.address().port}/`, HOME = SITE + 'zhop/';
+let main = await broker();
+const direct = { brokers: [main.url], ice: [] };
+
+/* -------------------------------------------------------------- Fenster */
+const FLAGS = ['--no-sandbox', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required', '--disable-features=WebRtcHideLocalIpsWithMdns'];
+const browser = await chromium.launch({ executablePath: CHROME, headless: true, args: [...FLAGS, '--mute-audio', '--disable-background-timer-throttling', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows'] });
+const windows = [], log = [];
+const setup = (name, conf, more, deaf = false) => [JSON.stringify({ name, quality: 'niedrig', bots: 0, ...more }), conf, deaf];
+
+async function open(name, { at = HOME, hash = '', conf = direct, deaf, ...settings } = {}) {
+  const ctx = await browser.newContext({ viewport: { width: 640, height: 360 } }), page = await ctx.newPage(), asked = new Set(), files = new Set();
+  await ctx.addInitScript(before, setup(name, conf, settings, deaf));
+  // Dass /rooms fehlt, ein Broker weg ist, eine Leitung nicht zustande kommt und jemand die alte Version hat, gehört hier dazu
+  const note = (kind, text) => { if (!/ReadPixels|GPU stall|favicon|\/rooms|WebSocket connection to|WebSocket is closed before|Start fehlgeschlagen: Error: (Die Vermittlung|Eure Router|Abgebrochen|Das Spiel hat ein Update|Der Gastgeber hat noch die alte)/.test(text)) log.push(`${name}, ${kind}: ${text.slice(0, 300)}`); };
+  page.on('pageerror', (e) => note('Ausnahme', String(e.stack ?? e)));
+  page.on('console', (m) => { if (m.type() === 'error' || m.type() === 'warning') note(m.type(), `${m.text()} ${m.location()?.url ?? ''}`); });
+  page.on('request', (r) => (r.url().startsWith(SITE) ? files : asked).add(r.url()));
+  page.on('websocket', (s) => asked.add(s.url()));
+  const W = {
+    name, page, asked, files, ev: (fn, a) => page.evaluate(fn, a), info: () => page.evaluate(() => T.info()),
+    box: (text) => page.locator('.hu-box').filter({ visible: true, hasText: text }).first(), text: (t) => page.getByText(t, { exact: true }).filter({ visible: true }).first(),
+    shot: async (file) => { if (PICS) await page.screenshot({ path: `${PICS}/${file}.png` }); },
+    async started() { await page.waitForFunction(() => globalThis.HOPS, null, { timeout: 60000 }); await page.evaluate(driver); },
+    async reload() { await page.reload(); await W.started(); },
+    inside: (ms = 20000) => until(async () => { const i = await W.info(); return i.mode === 'game' && i.online && i; }, ms),
+    // Eigener Raum über den Knopf im Menü, Beitreten über den, zu dem der Einladungslink führt
+    async create() { await W.box('Mit Freunden').click(); return (await W.inside())?.hash.slice(1) ?? ''; },
+    async enter() { await W.box('Raum ').click(); return W.inside(); },
+    async enterBy(room) { await W.ev((room) => { T.clicked = performance.now(); T.there = 0; HOPS.play({ mode: 'online', room }); }, room); return W.inside(); },
+    // Der Raum im Worker, falls er bei uns läuft
+    room: () => page.workers().find((w) => /server\/tab\.js/.test(w.url())),
+    sees: async (who) => (await W.info()).all.find((f) => f.name === who),
+    close: () => ctx.close(),
+  };
+  windows.push(W);
+  await page.goto(`${at}?hand${hash}`); await W.started();
+  return W;
+}
+// Alle sehen genau einander und niemanden doppelt
+async function together(list, ms = 15000) {
+  const want = list.map((w) => w.name).sort().join();
+  return until(async () => { for (const w of list) { const i = await w.info(); if (i.mode !== 'game' || i.all.filter((f) => !f.bot).map((f) => f.name).sort().join() !== want) return false; } return true; }, ms);
+}
+const hosts = (list) => list.filter((w) => w.room());
+// Hinstellen und warten, bis der Schutz nach dem Start vorbei ist und alle es sehen
+async function place(host, ...list) {
+  for (const [w] of list) await until(async () => (await w.info()).me.alive);
+  await Promise.all(list.map(([w, ...at]) => w.ev((a) => T.put(...a), at)));
+  await until(() => host.room().evaluate((list) => list.every(([name, x, z]) => { const { match } = room, f = [...match.who.values()].find((W) => W.f.name === name)?.f; return f && match.G.time > f.protect && Math.hypot(f.s.x - x, f.s.z - z) < 0.5; }), list.map(([w, x, , z]) => [w.name, x, z])));
+  await sleep(400);
+}
+// A trifft B n mal, jeder Treffer kostet 21. -> so viel Leben sehen die anderen danach bei B
+async function shoot(A, B, n, all) {
+  await A.ev(([id, n]) => T.fire(id, n), [(await A.sees(B.name)).id, n]);
+  let hp; await until(async () => { hp = await Promise.all(all.map(async (w) => (w === B ? (await B.info()).me : await w.sees(B.name)).hp)); return hp.every((x) => x === 100 - 21 * n); }, 2500);
+  return hp;
+}
+if (PICS) mkdirSync(PICS, { recursive: true });
+
+// Playwright hält jede Seite künstlich sichtbar. Für einen Tab, der wirklich verdeckt ist, braucht es ein eigenes Chrome und CDP von Hand.
+// Ist ein Tab eine Minute verdeckt, 30 s still und ohne offene Leitung, lässt Chrome Timer nur noch einmal pro Minute laufen. Mit --mute-audio zählt Musik nicht als Ton, also ohne.
+async function chrome() {
+  const dir = mkdtempSync(join(tmpdir(), 'hops-chrome-')), file = join(dir, 'DevToolsActivePort'), wait = new Map(), workers = [];
+  const proc = spawn(CHROME, ['--headless=new', ...FLAGS, '--remote-debugging-port=0', `--user-data-dir=${dir}`, '--no-first-run', '--disable-component-update', '--disable-background-networking', '--disable-sync', 'about:blank'], { stdio: 'ignore' });
+  await until(() => existsSync(file) && readFileSync(file, 'utf8').includes('\n'), 20000);
+  const [port, path] = readFileSync(file, 'utf8').split('\n'), ws = new WebSocket(`ws://127.0.0.1:${port}${path}`); let n = 0;
+  await new Promise((r) => { ws.onopen = r; });
+  ws.onmessage = (e) => { const m = JSON.parse(e.data); wait.get(m.id)?.(m); wait.delete(m.id); if (m.method === 'Target.attachedToTarget' && /server\/tab\.js/.test(m.params.targetInfo.url)) workers.push(m.params.sessionId); };
+  const send = (method, params = {}, sessionId) => new Promise((yes, no) => { wait.set(++n, (m) => (m.error ? no(new Error(`${method}: ${m.error.message}`)) : yes(m.result))); ws.send(JSON.stringify({ id: n, method, params, sessionId })); });
+  const run = async (id, fn, a) => { const r = await send('Runtime.evaluate', { expression: `(${fn})(${JSON.stringify(a)})`, awaitPromise: true, returnByValue: true }, id); if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description ?? r.exceptionDetails.text); return r.result.value; };
+  return {
+    async tab(url, init) {
+      const { targetId } = await send('Target.createTarget', { url: 'about:blank' }), { sessionId: id } = await send('Target.attachToTarget', { targetId, flatten: true });
+      await send('Target.setAutoAttach', { autoAttach: true, waitForDebuggerOnStart: false, flatten: true }, id); await send('Page.enable', {}, id);
+      await send('Page.addScriptToEvaluateOnNewDocument', { source: `(${before})(${JSON.stringify(init)})` }, id);
+      await send('Page.navigate', { url }, id);
+      return { ev: (fn, a) => run(id, fn, a), room: (fn, a) => run(workers.at(-1), fn, a), front: () => send('Target.activateTarget', { targetId }) };
+    },
+    // Ordentlich beenden, sonst schreibt es noch in den Ordner, während wir ihn löschen
+    async close() { const gone = new Promise((r) => { proc.once('exit', r); }); send('Browser.close').catch(() => {}); await gone; rmSync(dir, { recursive: true, force: true, maxRetries: 9 }); },
+  };
+}
+// Zählt im Worker mit, wie oft der Raum wirklich rechnet
+const count = () => { const { match } = room, { tick } = match; globalThis.ticks = 0; match.tick = (t) => { ticks++; return tick.call(match, t); }; };
+const rate = async (ask, ms = 5000) => { const now = () => ask(() => [ticks, performance.now()]), a = await now(); await sleep(ms); const b = await now(); return (b[0] - a[0]) / (b[1] - a[1]) * 1000; };
+
+/* ---------------------------------------------------------------- Prüfungen */
+// Das Paket, so wie es auf der Seite liegt, ohne alles, was die anderen Teile hier einsetzen. Niemand klickt, also darf auch nichts nach außen gehen
+if (PACK) await part('Paket', async () => {
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 } }), page = await ctx.newPage(), asked = [], lost = []; windows.push(ctx);
+  page.on('request', (r) => { if (!r.url().startsWith(SITE)) asked.push(r.url()); }); page.on('websocket', (s) => asked.push(s.url()));
+  page.on('response', (r) => { if (r.status() >= 400) lost.push(r.url().slice(SITE.length - 1)); }); page.on('pageerror', (e) => log.push('Paket, Ausnahme: ' + String(e.stack ?? e).slice(0, 300)));
+  await page.addInitScript(() => { const R = globalThis.RTCPeerConnection; globalThis.LINES = 0; globalThis.RTCPeerConnection = class extends R { constructor(...a) { super(...a); LINES++; } }; });
+  await page.goto(`${HOME}#ABCDE`); await page.waitForFunction(() => globalThis.HOPS && !document.querySelector('#boot'), null, { timeout: 60000 });
+  ok(await page.evaluate(() => globalThis.HOPS_DIRECT === true), 'Die Zeile in index.html schaltet Online ein');
+  ok(await until(() => page.locator('.hu-box').filter({ visible: true, hasText: 'Raum ABCDE' }).count(), 8000), 'Wer einen Einladungslink öffnet, sieht den Raum im Menü'); await sleep(4000);
+  ok(!asked.length && !await page.evaluate(() => LINES), 'Vor dem Klick geht nichts nach außen', asked);
+  ok(lost.every((p) => p === '/rooms' || p === '/favicon.ico'), 'Keine Datei fehlt', lost);
+});
+
+await part('Zu zweit', async () => {
+  const A = await open('Anna'), code = await A.create();
+  ok(/^[A-Z0-9]{5}$/.test(code), 'Anna macht einen Raum auf, der Code steht in der Adresse', `${code}, vom Klick bis zum Spiel ${(await A.info()).took} ms`);
+  const B = await open('Bodo', { hash: `#${code}` });
+  ok(await B.enter(), 'Bodo kommt über den Link dazu', `vom Klick bis zum Spiel ${(await B.info()).took} ms`);
+  ok(await together([A, B]), 'Beide sehen sich');
+  await place(A, [A, -10, 0.02, 0, EAST], [B, 0, 0.02, 0, WEST]);
+  const [a, b] = [await B.sees('Anna'), await A.sees('Bodo')], [ma, mb] = [(await A.info()).me, (await B.info()).me];
+  ok(far(a.at, ma.at) < 0.05 && far(b.at, mb.at) < 0.05, 'und zwar am richtigen Ort', `${(far(a.at, ma.at) * 100).toFixed(1)} und ${(far(b.at, mb.at) * 100).toFixed(1)} cm daneben, Ping bei Bodo ${mb.ping} ms`);
+  await Promise.all([A.shot('1-anna-sieht-bodo'), B.shot('1-bodo-sieht-anna')]);
+  const h1 = await shoot(B, A, 2, [A, B]), h2 = await shoot(A, B, 1, [A, B]);
+  ok(h1.join() === '58,58' && h2.join() === '79,79', 'Treffer zählen in beide Richtungen, überall gleich viel Leben', { anna: h1, bodo: h2 });
+  await B.ev((id) => T.fire(id, 5), a.id);
+  ok(await until(async () => { const [i, k] = [await A.info(), await B.info()]; return i.me.s[2] === 1 && k.me.s[1] === 1 && k.all.find((f) => f.name === 'Anna').s[2] === 1; }, 4000), 'Kill des Gastes gegen den Gastgeber: Punkte bei beiden', { bodo: (await B.info()).me.s, anna: (await A.info()).me.s });
+  ok(await until(async () => (await A.info()).me.alive, 6000), 'Anna steht wieder auf');
+  ok(main.lines.size === 1 && [...A.asked, ...B.asked].every((u) => u === main.url), 'Nur der Gastgeber ist noch beim Broker, und niemand fragt sonst irgendwen', [...new Set([...A.asked, ...B.asked])]);
+  await A.page.keyboard.press('Escape'); await sleep(200); await A.box('Runde verlassen').click(); const t = Date.now();
+  ok(await until(() => !A.room() && B.room(), 9000), 'Anna verlässt die Runde: Ihr Worker ist weg, Bodo macht wieder auf'); await together([B]);
+  ok((await B.info()).hash === `#${code}` && !(await B.info()).error, 'unter demselben Code', `nach ${Date.now() - t} ms, ${(await B.info()).net}`);
+  ok(await A.enterBy(code) && await together([A, B]) && hosts([A, B])[0] === B, 'Anna kommt als Gast zurück', `vom Klick bis zum Spiel ${(await A.info()).took} ms`);
+});
+
+await part('Zu dritt', async () => {
+  const A = await open('Anna'), code = await A.create(), [B, C] = await Promise.all(['Bodo', 'Cleo'].map((n) => open(n, { hash: `#${code}` })));
+  await Promise.all([B.enter(), C.enter()]);
+  ok(await together([A, B, C]), 'Drei Fenster, alle sehen alle');
+  await place(A, [B, -10, 0.02, 0, EAST], [C, 0, 0.02, 0, WEST], [A, -5, 0.02, 8, 0]);
+  const hp = await shoot(B, C, 2, [A, B, C]); ok(hp.join() === '58,58,58', 'Gast trifft Gast', hp);
+
+  let t = Date.now(); const again = B.reload();
+  ok(await until(async () => !await A.sees('Bodo'), 3000, 20), 'Gast lädt neu: Bei den anderen ist er gleich weg', `nach ${Date.now() - t} ms`); await again;
+  ok(await B.enter() && await together([A, B, C]) && hosts([A, B, C])[0] === A, 'und kommt über den Link wieder, einmal und nicht doppelt', `vom Klick bis zum Spiel ${(await B.info()).took} ms`);
+
+  t = Date.now(); const back = A.reload();
+  ok(await until(async () => (await B.info()).net.endsWith('lost') && (await C.info()).net.endsWith('lost'), 3000, 20), 'Gastgeber lädt neu: Die Gäste wissen es sofort', `nach ${Date.now() - t} ms`);
+  ok(await together([B, C]) && hosts([B, C]).length === 1, 'Einer übernimmt, beide sind wieder drin', `nach ${Date.now() - t} ms, ${hosts([B, C])[0]?.name} hat den Raum`); await back;
+  ok(await A.enter() && await together([A, B, C]) && hosts([A, B, C]).length === 1, 'Anna kommt als Gast dazu', `vom Klick bis zum Spiel ${(await A.info()).took} ms`);
+
+  const [H] = hosts([A, B, C]), rest = [A, B, C].filter((w) => w !== H);
+  t = Date.now(); await H.page.close();
+  ok(await until(async () => hosts(rest).length === 1, 9000) && await together(rest), `${H.name} schließt den Tab: Ein anderer übernimmt`, `nach ${Date.now() - t} ms, ${hosts(rest)[0]?.name} hat den Raum`);
+  ok(rest.length === 2 && (await Promise.all(rest.map((w) => w.info()))).every((i) => i.hash === `#${code}` && !i.error), 'Der Code bleibt, kein Fehler im Bild');
+});
+
+await part('Gleichzeitig', async () => {
+  for (const [code, names] of [['ZWEI2', ['Anna', 'Bodo']], ['DREI3', ['Anna', 'Bodo', 'Cleo']]]) {
+    const list = await Promise.all(names.map((n) => open(n, { hash: `#${code}` }))), t = Date.now();
+    const there = await Promise.all(list.map((w) => w.enter()));
+    ok(there.every(Boolean) && await together(list) && hosts(list).length === 1, `${names.length} öffnen denselben Link, niemand ist da: Am Ende sind alle in einem Raum`, `nach ${Date.now() - t} ms, vom Klick bis zum Spiel ${(await Promise.all(list.map(async (w) => (await w.info()).took))).join(', ')} ms`);
+    await Promise.all(windows.splice(0).map((w) => w.close()));
+  }
+});
+
+await part('Update', async () => {
+  // Jemand hat die Seite noch von vorhin offen, inzwischen liegt dort eine neue Fassung. Der alte Ordner bleibt beim Hochladen liegen, siehe tools/pages.sh
+  const dir = join(TOP, 'update'), at = SITE + 'update/', [OLD, NEW] = ['v-2612010000-aaaaaaaa', 'v-2612020000-bbbbbbbb'], page = readFileSync(join(DIR, 'index.html'), 'utf8');
+  for (const v of [OLD, NEW]) for (const f of ['js', 'modules']) cpSync(join(DIR, CODE, f), join(dir, v, f), { recursive: true });
+  const upload = (v) => writeFileSync(join(dir, 'index.html'), page.replace(/(href|src)="(?:v-[^/"]+\/)?(js|modules)\//g, `$1="${v}/$2/`));
+  const refused = async (w) => { await w.box('Raum ').click(); return until(async () => (await w.info()).error, 12000); }, only = (w, v) => [...w.files].every((f) => !/\/v-/.test(f) || f.includes(`/${v}/`));
+  upload(OLD); const A = await open('Anna', { at }), code = await A.create(), before = only(A, OLD); A.files.clear();
+  upload(NEW); const B = await open('Bodo', { at, hash: `#${code}` }), e = await refused(B);
+  ok(before && only(B, NEW) && /Der Gastgeber hat noch die alte Version offen und muss die Seite neu laden\.$/.test(e ?? ''), 'Anna hat noch die alte Version offen, Bodo schon die neue: Er liest, woran es liegt', e); await B.shot('4-gastgeber-alt');
+  const told = await until(() => A.page.getByText('Bodo kommt nicht rein, weil du noch die alte Version offen hast').filter({ visible: true }).count(), 4000); await A.shot('4-anna-soll-neu-laden');
+  ok(told && (await A.info()).mode === 'game' && (await A.info()).all.length === 1, 'Anna bekommt es mitten im Spiel gesagt und spielt ungestört weiter');
+  await A.reload(); ok(await A.enter() && only(A, NEW), 'Anna lädt neu und macht denselben Raum wieder auf', (await A.info()).hash);
+  ok(await B.enter() && await together([A, B]) && hosts([A, B])[0] === A, 'Bodo drückt noch einmal und ist drin');
+  upload(OLD); const C = await open('Cleo', { at, hash: `#${code}` }), no = await refused(C); await C.shot('4-gast-alt');
+  ok(only(C, OLD) && /Das Spiel hat ein Update bekommen, lade die Seite neu\.$/.test(no ?? ''), 'Andersherum, Cleo hat die alte: Cleo soll neu laden', no);
+  upload(NEW); await C.reload(); ok(await C.enter() && await together([A, B, C]), 'Neu geladen, und Cleo ist über denselben Link drin');
+});
+
+await part('Broker', async () => {
+  const A = await open('Anna'), code = await A.create(), B = await open('Bodo', { hash: `#${code}` }), { port } = main; await B.enter(); await together([A, B]);
+  await main.close(); await B.ev(() => T.run(true));
+  const p = (await A.sees('Bodo')).at; await sleep(3000);
+  ok(far(p, (await A.sees('Bodo')).at) > 2 && [await A.info(), await B.info()].every((i) => !/lost|gone/.test(i.net)), 'Broker fällt aus: Das Spiel läuft weiter');
+  const C = await open('Cleo', { hash: `#${code}` }); await C.box('Raum ').click();
+  const e = await until(async () => (await C.info()).error, 12000); ok(/Vermittlung antwortet nicht/.test(e ?? ''), 'Wer jetzt dazu will, liest, woran es liegt', e); await C.shot('2-broker-weg');
+  main = await broker({ port }); const t = Date.now();
+  ok(await until(() => main.lines.size === 1, 20000), 'Broker wieder da: Der Gastgeber meldet sich von selbst zurück', `nach ${Date.now() - t} ms`);
+  ok(await C.enter() && await together([A, B, C]) && hosts([A, B, C])[0] === A, 'und Cleo kommt dazu');
+  await Promise.all(windows.splice(0).map((w) => w.close()));
+
+  const mute = createServer(() => {}); await new Promise((r) => mute.listen(0, '127.0.0.1', r)); // nimmt an und sagt nie etwas
+  const dead = ['ws://127.0.0.1:1/mqtt', `ws://127.0.0.1:${mute.address().port}/mqtt`], list = [[dead[0], main.url, dead[1]], [dead[1], dead[0], main.url]].map((brokers) => ({ brokers, ice: [] }));
+  const D = await open('Anna', { conf: list[0] }), own = await D.create(), E = await open('Bodo', { conf: list[1], hash: `#${own}` });
+  ok(await E.enter() && await together([D, E]), 'Nur einer von drei Brokern geht: Das reicht', `vom Klick bis zum Spiel ${(await D.info()).took} und ${(await E.info()).took} ms`);
+  await Promise.all(windows.splice(0).map((w) => w.close()));
+
+  const P = await peerserver(), conf = { brokers: [P.url, ...dead], ice: [] }, F = await open('Anna', { conf }), room = await F.create(), G = await open('Bodo', { conf, hash: `#${room}` });
+  ok(await G.enter() && await together([F, G]) && hosts([F, G])[0] === F, 'Kein MQTT, nur PeerJS: Bodo kommt über den Link zu Anna', `vom Klick bis zum Spiel ${(await F.info()).took} und ${(await G.info()).took} ms`);
+  await F.page.keyboard.press('Escape'); await sleep(200); await F.box('Runde verlassen').click(); const t1 = Date.now();
+  ok(await until(() => !F.room() && G.room(), 9000) && await together([G]) && (await G.info()).hash === `#${room}`, 'Anna geht, Bodo übernimmt unter demselben Code', `nach ${Date.now() - t1} ms`);
+  ok(await F.enterBy(room) && await together([F, G]) && hosts([F, G])[0] === G, 'und Anna kommt als Gast zurück', `vom Klick bis zum Spiel ${(await F.info()).took} ms`);
+  await sleep(500); const n = P.log.length; await sleep(5000); const more = P.log.slice(n).filter((m) => m.type !== 'HEARTBEAT' && m.src !== m.dst);
+  ok(P.ids.size === 1 && !more.length && !P.wrong.length, 'Sind alle verbunden, geht dort nur noch das Lebenszeichen des Gastgebers durch', `bis dahin ${n} Nachrichten`); await P.close(); mute.close();
+});
+
+await part('Was schiefgehen kann', async () => {
+  const A = await open('Anna'), code = await A.create(), B = await open('Bodo', { hash: `#${code}`, deaf: true }), t = Date.now(); await B.box('Raum ').click();
+  const e = await until(async () => (await B.info()).error, 25000); ok(/Router lassen keine direkte Verbindung zu/.test(e ?? ''), 'Keine Leitung: Der Gast liest, dass es an den Routern liegt', `${e} (nach ${Date.now() - t} ms)`); await B.shot('3-router');
+  ok((await A.info()).mode === 'game' && (await A.room().evaluate(() => room.match.humans)) === 1, 'Anna spielt ungestört weiter');
+  const O = await open('Otto', { conf: null }); await sleep(500);
+  ok(!O.asked.size && ![...O.files].some((f) => /direct\.js|meet\.js|tab\.js/.test(f)) && (await O.info()).net === '', 'Ausgeschaltet: nichts geladen, niemand gefragt, kein Online', [...O.files].filter((f) => /net\//.test(f)).length + ' Dateien aus modules/net');
+});
+
+await part('Abbrechen', async () => {
+  const out = (w) => until(async () => { const i = await w.info(); return i.mode === 'menu' && !i.online && i.net.endsWith('ready') && !w.room() && !i.error; }, 5000);
+  const esc = async (w, knob, ms) => { await w.box(knob).click(); await sleep(ms); const { mode } = await w.info(), t = Date.now(); await w.page.keyboard.press('Escape'); const good = mode === 'menu' && await out(w); return [good, `${mode}, nach ${Date.now() - t} ms`]; };
+  const A = await open('Anna');
+  for (const ms of [0, 120, 300]) { const [good, more] = await esc(A, 'Mit Freunden', ms); ok(good, `Esc ${ms} ms nach „Mit Freunden“: wieder im Menü, kein Raum bleibt offen`, more); }
+  const code = await A.create(); ok(code, 'Danach geht der Raum ganz normal auf', `vom Klick bis zum Spiel ${(await A.info()).took} ms`);
+  const B = await open('Bodo', { hash: `#${code}` }), alone = () => until(() => A.room().evaluate(() => room.match.humans === 1), 5000);
+  for (const ms of [0, 150, 400]) { const [good, more] = await esc(B, 'Raum ', ms); ok(good && await alone(), `Esc ${ms} ms nach „Raum beitreten“: wieder im Menü, bei Anna ist niemand`, more); }
+  ok(await B.enter() && await together([A, B]), 'Danach kommt Bodo über denselben Link dazu', `vom Klick bis zum Spiel ${(await B.info()).took} ms`);
+  const mute = createServer(() => {}); await new Promise((r) => mute.listen(0, '127.0.0.1', r)); // ein Broker, der nie antwortet
+  const C = await open('Cleo', { hash: `#${code}`, conf: { brokers: [`ws://127.0.0.1:${mute.address().port}/mqtt`], ice: [] } }), [good, more] = await esc(C, 'Raum ', 1000); await sleep(9000);
+  ok(good && await out(C), 'Der Broker schweigt, also abgebrochen: Auch später kommt keine Meldung mehr', more); mute.close();
+});
+
+await part('Gastgeber im Hintergrund', async () => {
+  const X = await chrome(); windows.push(X); // damit part() es auch nach einem Fehler schließt
+  const A = await X.tab(`${HOME}?hand`, setup('Anna', direct, { bots: 3 })); await until(() => A.ev(() => !!globalThis.HOPS), 60000); await A.ev(driver);
+  await A.ev(() => { HOPS.play({ mode: 'online', room: 'NEU' }); }); await until(() => A.ev(() => HOPS.mode === 'game' && !!HOPS.G.online), 20000);
+  const code = await A.ev(() => location.hash.slice(1)), other = await X.tab('about:blank', setup('', null)), pace = async (ms) => { const n = await A.ev(() => T.n); await sleep(ms); return ((await A.ev(() => T.n)) - n) / ms * 1000; };
+  await A.front(); await A.room(count); const front = await rate(A.room), seen = await A.ev(() => document.visibilityState), song = await until(() => A.ev(() => HOPS.sound.context.state === 'running' && HOPS.music.title), 40e3, 500);
+  await other.front(); const t = Date.now(), loud = await pace(5000), sound = await A.ev(() => HOPS.sound.context.state); await sleep(35e3 - (Date.now() - t)); const later = await pace(5000);
+  ok(song && sound === 'suspended' && loud > 30 && later < 3, 'Annas Tab ist verdeckt. Eben lief noch Musik, deshalb bremst Chrome ihre Seite erst nach 30 s', `„${song}“, erst ${loud.toFixed(1)}, dann ${later.toFixed(1)} Bilder pro Sekunde`);
+  let slow; await until(async () => (slow = await pace(5000)) < 0.1, 60e3);
+  ok(seen === 'visible' && await A.ev(() => document.visibilityState) === 'hidden' && slow < 0.1, 'Nach einer Minute steht sie still', `${slow.toFixed(1)} Bilder pro Sekunde`);
+  const alone = await rate(A.room); ok(alone > 55 && alone < 65, 'Der Raum läuft weiter mit 60 Takten pro Sekunde', `vorher ${front.toFixed(1)}, jetzt ${alone.toFixed(1)}`);
+  const B = await open('Bodo', { hash: `#${code}` }); ok(await B.enter(), 'Auch jetzt kommt Bodo noch dazu', `vom Klick bis zum Spiel ${(await B.info()).took} ms`); await B.ev(() => T.run(true)); await sleep(1000);
+  const spots = async () => (await B.info()).all.filter((f) => f.bot).map((f) => f.at), [p, a] = [await spots(), await B.ev(() => T.traffic())], busy = await rate(A.room), [q, b] = [await spots(), await B.ev(() => T.traffic())], fps = (b.states - a.states) / (b.t - a.t) * 1000;
+  ok(busy > 55 && busy < 65 && fps > 25 && p.some((x, i) => q[i] && far(x, q[i]) > 1), 'und spielt flüssig gegen die Bots', `${busy.toFixed(1)} Takte und ${fps.toFixed(1)} Bilder pro Sekunde vom Gastgeber`);
+  await A.front(); ok(await until(async () => (await B.sees('Anna'))?.alive && A.ev(() => HOPS.me.alive), 9000), 'Anna kommt zurück und steht wieder auf dem Feld');
+});
+
+// CPU-Zeit (ms) je Worker in unseren Chrome-Prozessen, nur unter Linux
+function workers() {
+  const up = new Map(), all = new Map(), stat = (p) => readFileSync(`/proc/${p}/stat`, 'utf8').split(') ')[1].split(' '), ours = (p) => { while (p > 1 && p !== process.pid) p = up.get(p); return p === process.pid; };
+  for (const p of readdirSync('/proc')) if (+p) try { up.set(+p, +stat(p)[1]); } catch { /* gerade beendet */ }
+  for (const p of up.keys()) if (ours(p)) for (const t of readdirSync(`/proc/${p}/task`)) try { if (readFileSync(`/proc/${p}/task/${t}/comm`, 'utf8').startsWith('DedicatedWorker')) { const s = stat(`${p}/task/${t}`); all.set(t, (+s[11] + +s[12]) * 10); } } catch { /* gerade beendet */ }
+  return all;
+}
+// Welcher davon ist der Raum von W? Der, der rechnet, sobald wir ihn darum bitten. Klänge baut das Spiel auch in einem Worker, der bleibt danach und schläft.
+const thread = (W) => until(async () => {
+  const a = workers(); await W.room().evaluate(() => { for (const t = performance.now(); performance.now() - t < 500;); });
+  const [x, y] = [...workers()].map(([id, ms]) => [ms - (a.get(id) ?? 0), id]).sort((p, q) => q[0] - p[0]);
+  return x[0] > 5 * (y?.[0] ?? 0) && x[1];
+}, 40e3, 500);
+await part('Messen', async () => {
+  const A = await open('Anna', { bots: 7 }), code = await A.create(), B = await open('Bodo', { hash: `#${code}` }); await B.enter(); await together([A, B]);
+  for (const w of [A, B]) await w.ev(() => T.run(true));
+  const linux = existsSync('/proc/self/task'), id = linux && await thread(A); await A.room().evaluate(count); await sleep(2000);
+  const { all } = await A.info(), take = () => B.ev(() => T.traffic()), [a, c0] = [await take(), linux && workers()], pace = await rate((fn) => A.room().evaluate(fn), 10e3), [b, c1] = [await take(), linux && workers()];
+  const s = (b.t - a.t) / 1000, kb = (k) => +((b[k] - a[k]) / s / 1000).toFixed(1), use = { runter: kb('in'), hoch: kb('out'), 'runter mit allem': kb('wireIn'), 'hoch mit allem': kb('wireOut'), zustände: Math.round((b.states - a.states) / s) };
+  ok(all.length === 8 && all.filter((f) => f.bot).length === 6, 'Acht Kämpfer, davon sechs Bots');
+  ok(use.runter > 3 && use['runter mit allem'] < 30 && use['hoch mit allem'] < 12, 'So viel braucht ein Gast (kB/s)', use);
+  if (linux) { const cpu = (c1.get(id) - c0.get(id)) / 10; ok(cpu > 1 && cpu < 500, 'So viel rechnet der Raum im Worker', `${cpu.toFixed(0)} ms pro Sekunde bei ${pace.toFixed(1)} Takten, also ${(cpu / pace).toFixed(2)} ms je Takt`); }
+});
+
+console.log('Konsole');
+ok(!log.length, 'Kein Fehler, keine Ausnahme', [...new Set(log)].slice(0, 5).join('\n         '));
+console.log(bad ? `${bad} Fehler` : 'alles ok');
+await browser.close(); await main.close(); site.close(); rmSync(TOP, { recursive: true, force: true });
+process.exit(Math.min(bad, 99));

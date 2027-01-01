@@ -1,0 +1,186 @@
+/* Schießstand. Farben und Schrift kommen aus der Karte (js/mapkit.js): lackierte Container, Signalgelb, Schablonenschrift. */
+:root {
+  --rot: #e04a2f; --gelb: #f4a81d; --teal: #1f968f; --weiss: #fbfaf4; --stahl: #2c343b; --nacht: #1a1f24;
+  --streifen: repeating-linear-gradient(-45deg, var(--gelb) 0 13px, var(--nacht) 13px 26px);
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; overflow: hidden; overscroll-behavior: none; background: #2f7fc0; }
+body { font: 700 18px/1.15 "Saira Condensed", "Arial Narrow", system-ui, sans-serif; color: var(--weiss); user-select: none; -webkit-user-select: none; }
+h1, h2, h3, p, ul, ol, fieldset { margin: 0; padding: 0; border: 0; }
+ul, ol { list-style: none; }
+a { color: inherit; text-decoration: none; } svg { fill: currentColor; }
+button, input { font: inherit; color: inherit; }
+[hidden] { display: none !important; }
+#bild { position: fixed; inset: 0; width: 100%; height: 100%; display: block; outline: none; touch-action: none; }
+#bild { transition: opacity .35s; } body.laden #bild { opacity: 0; }
+body.spiel { cursor: none; }
+
+/* ------------------------------------------------------------------ Bauteile */
+/* Container: Vorderseite mit Rippen, dazu Dach und Stirnseite als schräge Flächen. Alles hängt an der Schriftgröße. */
+.kiste {
+  --k: var(--teal); --t: .17em;
+  position: relative; display: block; width: max-content; padding: .06em .36em .03em .3em; color: var(--weiss);
+  font: 400 1em/1.06 "Saira Stencil One", Impact, sans-serif; letter-spacing: .01em;
+  background:
+    linear-gradient(var(--nacht), var(--nacht)) 0 0 / .11em .09em, linear-gradient(var(--nacht), var(--nacht)) 100% 0 / .11em .09em,
+    linear-gradient(var(--nacht), var(--nacht)) 0 100% / .11em .09em, linear-gradient(var(--nacht), var(--nacht)) 100% 100% / .11em .09em,
+    linear-gradient(#0000 0 .045em, #fff4 .045em .06em, #0000 .06em calc(100% - .09em), #0004 calc(100% - .09em)),
+    repeating-linear-gradient(90deg, #0000 0 .13em, #0001 .13em .15em, #00000038 .15em .2em, #ffffff38 .2em .222em, #0000 .222em .26em);
+  background-repeat: no-repeat; background-color: var(--k);
+}
+.kiste.weiss { --k: #eef0ea; color: #1d4f86; }
+.kiste::before, .kiste::after { content: ""; position: absolute; }
+.kiste::before { left: 0; right: 0; bottom: 100%; height: var(--t); transform: skewX(-45deg); transform-origin: 0 100%; background: color-mix(in srgb, var(--k), #fff 26%); box-shadow: inset 0 .02em #fff5; }
+.kiste::after { top: 0; bottom: 0; left: 100%; width: var(--t); transform: skewY(-45deg); transform-origin: 0 0; background: color-mix(in srgb, var(--k), #000 34%); }
+
+/* Knopf wie auf dem Kranpult: dick, gelb, lässt sich drücken */
+button { cursor: pointer; }
+.knopf {
+  --h: .24em;
+  position: relative; border: 0; padding: .3em .9em .28em; color: var(--nacht); background: var(--gelb); border-radius: .16em;
+  font: 800 1em/1 "Saira Condensed", "Arial Narrow", sans-serif; letter-spacing: .005em;
+  box-shadow: inset 0 .05em #ffdc8c, 0 var(--h) #a5650a, 0 calc(var(--h) + .1em) .3em #0007;
+  transition: transform .09s, box-shadow .09s, background-color .12s;
+}
+.knopf:hover { background: #ffbb38; transform: translateY(-.05em); }
+.knopf:active { transform: translateY(var(--h)); box-shadow: inset 0 .05em #ffdc8c, 0 0 #a5650a, 0 .06em .15em #0007; }
+:focus-visible { outline: 3px solid var(--weiss); outline-offset: 4px; }
+
+/* Nebenweg: grau und leise, aber groß genug zum Treffen */
+.weg { display: flex; align-items: center; gap: .5em; min-height: 44px; padding: .1em .9em 0; border-radius: 4px; background: #2c343be6; }
+.weg svg { width: .82em; height: .82em; margin-top: -.1em; color: var(--gelb); }
+.weg:hover { background: var(--nacht); }
+
+kbd {
+  display: inline-block; min-width: 1.6em; padding: .16em .42em .1em; border-radius: 4px; text-align: center; font: inherit; line-height: 1.12;
+  color: var(--nacht); background: var(--weiss); box-shadow: 0 3px #98a4ac;
+}
+
+/* ----------------------------------------------------------------- Startbild */
+#start { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: flex-start; padding: 0 0 0 clamp(18px, 5vw, 96px); overflow: hidden; }
+#hin { position: absolute; right: clamp(18px, 5vw, 96px); top: 4vh; font-size: clamp(18px, 1.4vw, 28px); }
+#start h1 { margin-top: auto; padding-top: 24px; font-size: min(9.2vw, 22vh, 210px); line-height: 1; filter: drop-shadow(0 .06em .09em #0a141c66); }
+#start h1 .kiste + .kiste { margin-left: .42em; }
+#los { --k: 0; margin: min(4.6vh, 40px) 0 auto; font-size: clamp(34px, min(5vw, 8.4vh), 86px); }
+#los span { position: relative; }
+/* Solange geladen wird, füllt sich der Knopf */
+body.laden #los { color: #10181f99; background: linear-gradient(90deg, var(--gelb) calc(var(--k) * 100%), #c9cfd2 calc(var(--k) * 100%)); box-shadow: inset 0 .05em #fff6, 0 var(--h) #7c858b, 0 calc(var(--h) + .1em) .3em #0007; }
+#fehler { max-width: 34em; margin: -12px 0 28px; padding: 10px 16px; background: var(--rot); }
+
+#tasten {
+  align-self: stretch; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px 1.1em; margin-left: calc(-1 * clamp(18px, 5vw, 96px));
+  padding: 28px clamp(18px, 5vw, 96px) 20px; background: var(--streifen) 0 0 / auto 10px repeat-x, var(--stahl); font-size: clamp(14px, 1.27vw, 26px);
+}
+.tasten li { display: flex; align-items: center; gap: .42em; white-space: nowrap; }
+.kreis { display: flex; gap: 3px; }
+.maus { height: 1.65em; width: auto; }
+.maus > path, .maus > rect { fill: var(--gelb); }
+#handy { display: none; align-self: stretch; justify-items: center; gap: 18px; padding: 28px 18px calc(30px + env(safe-area-inset-bottom, 0px)); margin-left: calc(-1 * clamp(18px, 5vw, 96px)); background: var(--streifen) 0 0 / auto 10px repeat-x, var(--stahl); text-align: center; text-wrap: balance; font-size: 20px; }
+#handy .knopf { font-size: 32px; }
+@media (hover: none) and (pointer: coarse) { #tasten, #los, #hin { display: none; } #handy { display: grid; } #start h1 { margin-bottom: auto; } }
+
+/* Auf: Container fallen aufeinander. Zu: der Kran zieht sie weg. */
+@media (prefers-reduced-motion: no-preference) {
+  #start h1 .kiste { animation: stapeln .42s cubic-bezier(.5, 0, .9, .6) backwards; }
+  #start h1 .kiste:first-child { animation-delay: .24s; }
+  #start.weg h1 .kiste { animation: heben .4s cubic-bezier(.6, 0, .9, .4) forwards; }
+  #start.weg h1 .kiste:last-child { animation-delay: .05s; }
+  #start.weg #los { transition: transform .16s, opacity .16s; transform: translateY(var(--h)) scale(.96); opacity: 0; }
+  #start.weg #tasten { transition: transform .26s cubic-bezier(.6, 0, .9, .4); transform: translateY(110%); }
+  #start.weg #hin { transition: opacity .16s; opacity: 0; }
+}
+#start.weg { pointer-events: none; }
+@keyframes stapeln { 0% { transform: translateY(-110vh); } 78% { transform: none; } 88% { transform: translateY(-.035em); } }
+@keyframes heben { to { transform: translateY(-110vh); } }
+
+/* -------------------------------------------------------------------- Anzeige */
+/* Alles hängt an einer Schriftgröße, die mit dem Fenster wächst */
+#hud { --r: 1.9em; position: fixed; inset: 0; overflow: hidden; pointer-events: none; display: none; font-size: clamp(12px, min(1.3vw, 2.3vh), 32px); }
+/* Harte Kontur wie bei einem Aufkleber: bleibt vor jeder Waffe und jedem Container lesbar */
+#hud, #hud b, #hud small, #hud span, #hud em, #hud h2 { -webkit-text-stroke: max(2.6px, .16em) var(--nacht); paint-order: stroke fill; stroke-linejoin: round; letter-spacing: .02em; }
+#hud kbd, #hud li:not(#hinweise li) { -webkit-text-stroke: 0; }
+body.spiel #hud { display: block; }
+#hud.tot :is(#waffe, #tempo, #tipp, #leben) { display: none; }
+#rand { position: fixed; inset: 0; pointer-events: none; opacity: 0; background: radial-gradient(ellipse 72% 72% at calc(50% - var(--x, 0) * 20%) calc(50% - var(--y, 0) * 20%), #e0200000 52%, #d8200ae6 118%); }
+#kreuz, #marke { position: absolute; left: 50%; top: 50%; width: 0; height: 0; }
+#kreuz i { position: absolute; background: var(--weiss); box-shadow: 0 0 0 1px #10181fb0; }
+#kreuz i:nth-child(-n+2) { left: -1px; width: 2px; height: 9px; }
+#kreuz i:nth-child(n+3) { top: -1px; width: 9px; height: 2px; }
+#kreuz i:nth-child(1) { bottom: 0; } #kreuz i:nth-child(2) { top: 0; } #kreuz i:nth-child(3) { right: 0; } #kreuz i:nth-child(4) { left: 0; }
+#kreuz b { position: absolute; left: -1px; top: -1px; width: 2px; height: 2px; background: var(--weiss); box-shadow: 0 0 0 1px #10181fb0; }
+#marke { opacity: 0; color: var(--weiss); }
+#marke i { position: absolute; left: -1.5px; top: 9px; width: 3px; height: 12px; background: currentColor; box-shadow: 0 0 0 1px #10181f90; transform-origin: 1.5px -9px; }
+#marke i:nth-child(1) { transform: rotate(45deg); } #marke i:nth-child(2) { transform: rotate(135deg); } #marke i:nth-child(3) { transform: rotate(225deg); } #marke i:nth-child(4) { transform: rotate(315deg); }
+#marke.kopf { color: #ffd21f; } #marke.kill { color: #ff3b22; }
+#zahlen span { position: absolute; left: 0; top: 0; font: 800 1.65em/1 "Saira Condensed", sans-serif; font-variant-numeric: tabular-nums; opacity: 0; will-change: transform; }
+#zahlen .kopf { color: #ffd21f; font-size: 2.1em; } #zahlen .kill { color: #ff5a3c; font-size: 2.1em; }
+#meldungen { position: absolute; left: 0; right: 0; top: 64%; }
+#meldungen p { position: absolute; left: 50%; top: 0; white-space: nowrap; text-align: center; font-size: 1.5em; opacity: 0; }
+#meldungen em { font-style: normal; color: #ffd21f; font-size: .8em; display: block; margin-top: .15em; }
+#tipp { position: absolute; left: 50%; bottom: 5.6em; transform: translateX(-50%); width: max-content; max-width: 92vw; font-size: 1.12em; text-align: center; opacity: 0; }
+
+#waffe { position: absolute; right: var(--r); bottom: 1.6em; width: 13em; text-align: right; }
+#waffe h2 { font: 800 1.55em/1 "Saira Condensed", sans-serif; }
+#waffe .zahl { font: 400 3.7em/.95 "Saira Stencil One", Impact, sans-serif; transform-origin: 100% 70%; font-variant-numeric: tabular-nums; }
+#waffe .zahl b { font-weight: 400; }
+#waffe .zahl small { font: 700 .38em/1 "Saira Condensed", sans-serif; margin-left: .3em; }
+#waffe.knapp .zahl b { color: #ff6a4d; }
+/* Ein Strich je Patrone. Beim Nachladen füllt sich derselbe Balken. */
+.magazin, #leben span { display: block; height: .9em; padding: .16em; background: var(--nacht); }
+.magazin { margin: .3em 0 .5em; }
+.magazin i, #leben i { display: block; height: 100%; background: linear-gradient(var(--weiss), var(--weiss)) no-repeat 0 0 / calc(var(--voll, 1) * 100%) 100%; }
+.magazin i { margin-right: -2px; -webkit-mask: var(--luecken); mask: var(--luecken); --luecken: repeating-linear-gradient(90deg, #000 0 calc(100% / var(--n) - 2px), #0000 0 calc(100% / var(--n))); }
+#waffe.laedt .magazin i { background-image: linear-gradient(var(--gelb), var(--gelb)); }
+#waffe ol { display: flex; justify-content: flex-end; gap: .3em; }
+#waffe li { width: 1.6em; padding: .18em 0 .12em; text-align: center; background: var(--nacht); }
+#waffe li.da { background: var(--gelb); color: var(--nacht); box-shadow: inset 0 0 0 .13em var(--nacht); }
+#waffe li.leer { color: #ff8a70; }
+
+#tempo { position: absolute; left: 50%; bottom: 1.6em; transform: translateX(-50%); font-size: 1.05em; white-space: nowrap; }
+#tempo b { display: inline-block; font: 400 2.2em/1 "Saira Stencil One", Impact, sans-serif; font-variant-numeric: tabular-nums; transform-origin: 100% 85%; }
+#leben { position: absolute; left: var(--r); bottom: 1.6em; opacity: 0; }
+#leben b { font: 400 2.4em/1 "Saira Stencil One", Impact, sans-serif; }
+#leben span { width: 11em; margin-top: .3em; }
+#hinweise { position: absolute; right: var(--r); top: 1.3em; display: flex; gap: 1.3em; }
+#feind.an span { color: #ff8a70; } #feind.an kbd { background: var(--rot); color: var(--weiss); box-shadow: 0 3px #8c2612; }
+#toast { position: absolute; left: 50%; top: 1.3em; transform: translateX(-50%); font-size: 1.05em; opacity: 0; white-space: nowrap; }
+
+/* ---------------------------------------------------------------------- Pause */
+#pause { position: fixed; inset: 0; display: grid; grid-template-columns: minmax(280px, 21em) minmax(0, 1fr); gap: clamp(28px, 5vw, 96px); padding: clamp(20px, 5vh, 60px) clamp(18px, 5vw, 96px); overflow: auto; outline: none; background: #1f2a33eb; font-size: clamp(17px, 1.02vw + 4px, 25px); }
+#pause h2 { font: 400 3.5em/1 "Saira Stencil One", Impact, sans-serif; padding-top: .17em; }
+#weiter { font-size: 1.95em; margin: 1em 0 1.15em; }
+#regler { display: grid; gap: 1.05em; }
+#regler > label { display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; }
+#regler input[type=range] { grid-column: 1 / -1; }
+output { font-variant-numeric: tabular-nums; }
+input[type=range] { -webkit-appearance: none; appearance: none; width: 100%; height: 30px; margin: 0; background: none; cursor: pointer; --p: 50%; }
+input[type=range]::-webkit-slider-runnable-track { height: 10px; border-radius: 2px; background: linear-gradient(90deg, var(--gelb) var(--p), #0006 var(--p)); }
+input[type=range]::-moz-range-track { height: 10px; border-radius: 2px; background: linear-gradient(90deg, var(--gelb) var(--p), #0006 var(--p)); }
+input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 20px; height: 30px; margin-top: -10px; border-radius: 4px; background: var(--weiss); box-shadow: 0 3px #98a4ac; }
+input[type=range]::-moz-range-thumb { width: 20px; height: 30px; border: 0; border-radius: 4px; background: var(--weiss); box-shadow: 0 3px #98a4ac; }
+#quality { display: flex; flex-wrap: wrap; gap: 6px; }
+#quality legend { padding: 0; margin-bottom: .45em; }
+#quality input { position: absolute; opacity: 0; }
+#quality span { display: block; padding: 8px 13px 7px; background: #0005; border-radius: 3px; cursor: pointer; }
+#quality span:hover { background: #0008; }
+#quality input:checked + span { background: var(--gelb); color: var(--nacht); }
+#quality input:focus-visible + span { outline: 3px solid var(--weiss); outline-offset: 2px; }
+#bilanz { margin-top: 1.3em; font-weight: 500; line-height: 1.35; color: #d5dde0; }
+
+/* Zur Klangprobe: derselbe rote Container, der dort am Kran hängt */
+#probe { --k: var(--rot); display: grid; grid-template-columns: auto auto; align-items: center; gap: .09em .2em; max-width: 100%; margin: .17em 0 0; padding: .16em .4em .2em .3em; font-size: clamp(38px, 5vw, 92px); transition: transform .12s; }
+#probe svg { width: .56em; height: .56em; margin-top: -.06em; color: var(--gelb); }
+#probe small { grid-column: 1 / -1; font: 700 max(17px, .27em)/1.15 "Saira Condensed", "Arial Narrow", sans-serif; }
+#probe:hover { transform: translateY(-.04em); --k: #ee5638; } #probe:active { transform: translateY(.03em); }
+#rechts h3 { margin: 1.3em 0 .7em; font: 400 1.7em/1 "Saira Stencil One", Impact, sans-serif; }
+#rechts .tasten { display: grid; grid-template-columns: repeat(auto-fill, minmax(13.5em, 1fr)); gap: .9em 1.2em; max-width: 30em; }
+
+@media (max-width: 1100px) { #tasten { justify-content: flex-start; gap: 12px 1.5em; } }
+@media (max-width: 860px) {
+  #start h1 { font-size: min(22vw, 21vh); }
+  #start h1 .kiste + .kiste { margin-left: .2em; }
+  #los { font-size: min(11vw, 8.4vh); }
+  #tasten { font-size: 16px; }
+  #pause { grid-template-columns: minmax(0, 1fr); align-content: start; }
+  #hud { --r: 1.2em; font-size: clamp(12px, 2vmin, 17px); } #tipp { white-space: normal; }
+}

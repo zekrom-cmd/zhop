@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Klangprobe: Hops Arena</title>
+<meta name="claude:search" content="Klangprobe für den Browser-Shooter Hops Arena: alle Geräusche des Spiels als kleine Szenen zum Antippen, am Handy und am Rechner. Fünf Waffen, Treffer, Movement, Feuerwerk, Hafen-Ansager, Spielarten, Klänge vom Kai und der Hintergrund jeder Karte, dazu zehn Sekunden Gefecht. Man bewertet jeden Klang mit geil oder nervt und kopiert das Ergebnis als Text.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#3a92d8">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira+Condensed:wght@500;700;800&family=Saira+Stencil+One&display=swap">
+<link rel="stylesheet" href="klang.css">
+<link rel="modulepreload" href="klang.js">
+<link rel="modulepreload" href="szenen.js">
+<link rel="modulepreload" href="../sound/index.js">
+<link rel="modulepreload" href="../logic.js">
+</head>
+<body>
+<svg width="0" height="0" aria-hidden="true" class="weg">
+  <symbol id="daumen" viewBox="0 0 24 24"><path d="M1.500 10.500h4.500v11H1.500zM7.500 10.800 12 2.200c1.900 0 3.300 1.600 3 3.500L14.400 9H20c1.500 0 2.600 1.400 2.300 2.900l-1.500 7.300a2.900 2.900 0 0 1-2.800 2.300H9.500a2 2 0 0 1-2-2z"/></symbol>
+  <symbol id="dreieck" viewBox="0 0 24 24"><path d="M5.500 3.200v17.600c0 .9 1 1.500 1.800 1L21.300 13a1.200 1.200 0 0 0 0-2L7.300 2.200c-.8-.5-1.800.1-1.800 1z"/></symbol>
+</svg>
+
+<header id="kopf">
+  <div id="schild"><i class="seil"></i><i class="traverse"></i><h1><span class="kiste">Klangprobe</span></h1></div>
+  <div id="pult">
+    <button id="gefecht" type="button"><i id="fuell"></i><svg aria-hidden="true"><use href="#dreieck"/></svg><span>Zehn Sekunden Gefecht</span></button>
+    <p id="stand" role="status">Gleich geht’s los</p>
+    <a id="schiessstand" class="tafel" href="index.html"><b>Zum Schießstand</b><small>alle fünf Waffen selbst ballern</small></a>
+  </div>
+</header>
+
+<div id="wo" role="radiogroup" aria-labelledby="wofrage" hidden><b id="wofrage">Wo?</b></div>
+
+<main id="hof"><noscript>Hier brauchst du JavaScript.</noscript></main>
+
+<section id="frage">
+  <label for="fehlt">Was fehlt?</label>
+  <textarea id="fehlt" rows="3" maxlength="600" placeholder="Zu leise, zu lang, klingt komisch? Schreib es hier rein."></textarea>
+</section>
+
+<section id="ersatz" hidden aria-labelledby="ersatztext">
+  <p id="ersatztext">Kopieren hat nicht geklappt. Markier den Text und kopier ihn selbst.</p>
+  <textarea id="text" rows="6" readonly aria-label="Dein Urteil als Text"></textarea>
+  <button id="zu" type="button">Zumachen</button>
+</section>
+
+<footer id="leiste">
+  <p id="bilanz"></p>
+  <p id="post" role="status"></p>
+  <button id="kopieren" type="button">Für Claude kopieren</button>
+</footer>
+<script type="module" src="klang.js"></script>
+</body>
+</html>
