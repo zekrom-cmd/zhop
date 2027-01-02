@@ -192,8 +192,8 @@ export function tick(f, inp, dt, ctx) {
     if (W.shell && !w.ammo[i] && time < w.tapT) w.tapT = time + 2; // der Klick wartet auf die erste Patrone
     else if (!inp.fire) w.tapT = -9;
     phase(f, W.shell ? 'open' : 'mag', W.reload, ctx);
-  } else if (press && full && !want && !inp.ads && f.ads < 0.05 && time >= w.ready && time >= w.next[i] && time - w.lookT >= LOOK.t) {
-    w.lookT = time;                // nichts zu laden: Waffe anschauen
+  } else if ((inp.inspect || (press && full && !inp.loadOnly)) && !want && !inp.ads && f.ads < 0.05 && time >= w.ready && time >= w.next[i] && time - w.lookT >= LOOK.t) {
+    w.lookT = time;                // eigene Taste, oder Nachladen und nichts zu laden: Waffe anschauen
     emit('inspect', { id: f.id, slot: i });
   }
 

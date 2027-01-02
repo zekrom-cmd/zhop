@@ -35,7 +35,7 @@ refill(f);                                             // beim Respawn (nicht ne
 - Alle fünf Waffen hat jeder immer dabei. Abklingzeiten laufen im Hintergrund weiter, also lohnen sich Kombos (Rakete, dann Sniper).
 - **Klicks gehen nicht verloren.** Ein Klick bis 0,2 s zu früh wird gemerkt, beim Ziehen und beim Schrotladen gilt er, bis der Schuss raus ist.
   Klick und Zifferntaste im selben Bild: Erst schießt die alte Waffe. `inp.fire` gehalten reicht für alles außer dem Sniper, der braucht `fireTap`.
-- R bei vollem Magazin zeigt die Waffe vor (Ereignis `inspect`).
+- `inspect` in der Eingabe zeigt die Waffe vor (Ereignis `inspect`), R bei vollem Magazin auch, solange `loadOnly` fehlt.
 - Kugeln und Raketen enden auf dem Wasser (`world.water`). Die großzügigen Zonen von Rakete und Nahkampf ragen nicht durch dünne Wände, und nichts trifft hinter dem Rücken.
   Das macht `cast()` in `logic.js` mit `hitFighter` und `headOf` aus `js/hit.js`, `trace` wird hier nicht mehr benutzt.
 - Geschossen wird genau in die Bildmitte, wenn die Kamera `yaw + w.ky` und `pitch + w.kp` benutzt (kommt als `view.viewKick`).

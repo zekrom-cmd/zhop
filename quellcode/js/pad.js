@@ -10,7 +10,7 @@ export const PAD = { on: false, there: false, kind: 'xbox' /* oder 'ps' */, held
 export const PAD_KEYS = {
   jump: ['Pad4', 'Pad0'], slide: ['Pad11', 'Pad1'], hook: ['Pad5'], fire: ['Pad7'], ads: ['Pad6'], reload: ['Pad2'],
   next: ['Pad3', 'Pad15'], prev: ['Pad14'], last: ['Pad13'], sticker: ['Pad12'], scores: ['Pad8'], pause: ['Pad9'],
-  slot1: [], slot2: [], slot3: [], slot4: [], slot5: [],
+  slot1: [], slot2: [], slot3: [], slot4: [], slot5: [], inspect: [],
 };
 const keysOf = (act) => (PAD.keys ?? PAD_KEYS)[act];
 const isPause = (code) => !!keysOf('pause')?.includes(code) || (!keysOf('pause')?.length && code === 'Pad9');

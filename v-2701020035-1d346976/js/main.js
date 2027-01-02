@@ -522,7 +522,7 @@ function advance(dt) {
   if (show) { show.view(dt, mode === 'end' && intoFree()); }
   else if (playing) {
     const W = logic.WEAPONS?.[me.slot], a = me.ads ?? 0, zoom = weaponView.zoom ?? lerp(1, W?.zoom ?? 1, a * a * (3 - 2 * a));
-    input.zoom = lerp(1, zoom, 0.9) * lerp(1, settings.adsSens ?? 1, a);
+    input.zoom = lerp(1, zoom, 0.9) * lerp(1, (W?.scope ? (PAD.on ? settings.padScope : settings.scopeSens) : settings.adsSens) ?? 1, a); // im Zielfernrohr gilt ein eigener Faktor, je einer für Maus und Controller
     view.update(dt, me, input.yaw, input.pitch, { fov: settings.fov ?? 105, zoom, kick: weaponView.viewKick, shake: settings.shake ?? 1 });
     topSpeed = Math.max(topSpeed, speedOf(me.s));
   } else if (me && mode !== 'menu') deathCamera(dt);

@@ -6,7 +6,7 @@ export const KEYS = {
   forward: ['KeyW', 'ArrowUp'], back: ['KeyS', 'ArrowDown'], left: ['KeyA', 'ArrowLeft'], right: ['KeyD', 'ArrowRight'],
   jump: ['Space'], slide: ['ShiftLeft', 'KeyC'], hook: ['KeyE', 'Mouse3'], fire: ['Mouse0'], ads: ['Mouse2'], reload: ['KeyR'],
   slot1: ['Digit1'], slot2: ['Digit2'], slot3: ['Digit3'], slot4: ['Digit4'], slot5: ['Digit5'],
-  last: ['KeyQ'], next: ['WheelDown'], prev: ['WheelUp'], scores: ['Tab'], sticker: ['KeyT'],
+  last: ['KeyQ'], next: ['WheelDown'], prev: ['WheelUp'], scores: ['Tab'], sticker: ['KeyT'], inspect: [],
 };
 
 export function createInput(target, { settings = {}, onLock, onKey, onSticky, onAway } = {}) {
@@ -16,13 +16,13 @@ export function createInput(target, { settings = {}, onLock, onKey, onSticky, on
   const I = { yaw: 0, pitch: 0, locked: early, soft: false, denied: false, everLocked: early, trying: false, zoom: 1, moved: 0, shifts: 0, down,
     free: false, stick: null, // Controller: free = spielt ohne Mausfang, stick = linker Stick aus js/pad.js
     get active() { return active; }, set active(on) { if (on && !active) for (const c of keys) down.add(c); active = on; } };
-  let map = new Map(), seen = null, mute = false; // mute = gehaltene Feuertaste zählt erst wieder, wenn sie neu gedrückt wird
+  let map = new Map(), own = { keys: false, pad: false }, seen = null, mute = false; // mute = gehaltene Feuertaste zählt erst wieder, wenn sie neu gedrückt wird
 
   // Belegung kann sich im Menü jederzeit ändern
   const bind = () => {
     const keys = { ...KEYS, ...settings.keys }, pad = { ...PAD_KEYS, ...settings.padKeys }, sig = JSON.stringify([keys, pad]);
     if (sig === seen) return;
-    seen = sig; map = new Map();
+    seen = sig; map = new Map(); own = { keys: [keys.inspect].flat().some(Boolean), pad: pad.inspect.length > 0 };
     for (const [act, list] of Object.entries(keys)) for (const code of [list].flat()) if (code) map.set(code, [...(map.get(code) ?? []), act]);
     for (const [act, list] of Object.entries(pad)) for (const code of list) map.set(code, [act]);
   };
@@ -202,6 +202,7 @@ export function createInput(target, { settings = {}, onLock, onKey, onSticky, on
       yaw: at.yaw, pitch: at.pitch, exact: at !== I,
       jump: held('jump'), jumpTap: tap('jump') > 0, slide: held('slide'), hook: held('hook'), hookTap,
       fire: (held('fire') && !mute) || fireTap, fireTap, ads: held('ads'), reload: held('reload') || tap('reload') > 0, sticker: tap('sticker') > 0, slot: want,
+      inspect: tap('inspect') > 0, loadOnly: PAD.on ? own.pad : own.keys, // wer fürs Inspizieren etwas Eigenes belegt hat, lädt mit Nachladen nur noch nach
     };
   };
   return I;

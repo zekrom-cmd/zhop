@@ -32,7 +32,7 @@ export function createNav(cx, place) {
       e.focus({ preventScroll: true, focusVisible: true });
       const { body } = place();
       if (body?.contains(e) && !e.closest(BAR)) {
-        const r = e.getBoundingClientRect(), b = body.getBoundingClientRect(), bar = body.querySelector(BAR)?.offsetHeight ?? 0, top = b.top + Math.max(76 * cx.u, bar + 24 * cx.u), low = b.bottom - 50 * cx.u; // unten läuft die Seite in einen Verlauf aus
+        const r = e.getBoundingClientRect(), b = body.getBoundingClientRect(), bar = (body.querySelector(BAR)?.offsetHeight ?? 0) + (body.querySelector('.hu-meldung.klebt')?.offsetHeight ?? 0), top = b.top + Math.max(76 * cx.u, bar + 24 * cx.u), low = b.bottom - 50 * cx.u; // unten läuft die Seite in einen Verlauf aus
         if (rect(e).y < rect(list(body).find((x) => !x.closest(BAR))).y + 3) body.scrollTop = 0; // oberste Reihe: Was darüber steht, gehört dazu
         else if (r.top < top) body.scrollTop -= top - r.top;
         else if (r.bottom > low) body.scrollTop += Math.min(r.bottom - low, r.top - top);

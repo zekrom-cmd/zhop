@@ -123,5 +123,7 @@ for (const [name, order] of [['meldet es davor', 5], ['meldet es danach', 300]])
   ok('Langer Wisch auf dem Trackpad: eine Waffe je 100', R.slots(Array(30).fill(10)) === 3); rest();
   ok('Umgekehrt drehen schaltet sofort zurück', R.slots([100, -100, 100]) === 3); }
 
+{ const R = room({ settings: {} }); R.key('KeyR'); const a = R.I.take(); R.up('KeyR'); ok('Ohne eigene Taste inspiziert Nachladen mit', a.reload && !a.inspect && !a.loadOnly); }
+
 console.log(bad ? `\n${bad} Fehler` : '\nalles grün');
 process.exit(bad ? 1 : 0);

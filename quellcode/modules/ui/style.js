@@ -239,6 +239,8 @@ const BOARD = `
 .hu-taste button.wartet{background:var(--gelb);box-shadow:none}
 .hu-meldung{min-height:1.3em;font-weight:700;color:#b3270f}
 .hu-meldung.gut{color:#0a6b62}
+.hu-meldung > button{margin-left:calc(var(--u)*12);padding:calc(var(--u)*3) calc(var(--u)*12)}
+.hu-meldung.klebt{position:sticky;z-index:1;margin-inline:calc(var(--pad)*-1);padding:calc(var(--u)*8) var(--pad);background:var(--weiss);box-shadow:0 calc(var(--u)*3) 0 var(--beton)}
 /* Schießstand */
 .hu-probe{position:relative;height:calc(var(--u)*188);margin-bottom:calc(var(--u)*14);overflow:hidden;background:linear-gradient(90deg,#c3bfb4 0 34%,var(--blau) 0 60%,#2c343b 0 80%,#9fd4e0 0);cursor:none;touch-action:none}
 .hu-probe > canvas{position:absolute;left:50%;top:50%;pointer-events:none}

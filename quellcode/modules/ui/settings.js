@@ -14,7 +14,7 @@ export const DEFAULTS = {
     forward: ['KeyW', 'ArrowUp'], back: ['KeyS', 'ArrowDown'], left: ['KeyA', 'ArrowLeft'], right: ['KeyD', 'ArrowRight'],
     jump: ['Space'], slide: ['ShiftLeft', 'KeyC'], hook: ['KeyE', 'Mouse3'], fire: ['Mouse0'], ads: ['Mouse2'], reload: ['KeyR'],
     slot1: ['Digit1'], slot2: ['Digit2'], slot3: ['Digit3'], slot4: ['Digit4'], slot5: ['Digit5'],
-    last: ['KeyQ'], next: ['WheelDown'], prev: ['WheelUp'], scores: ['Tab'], sticker: ['KeyT'],
+    last: ['KeyQ'], next: ['WheelDown'], prev: ['WheelUp'], scores: ['Tab'], sticker: ['KeyT'], inspect: [],
   },
   padKeys: structuredClone(PAD_KEYS) /* Knöpfe am Controller, 'Pad0' ... wie in js/pad.js */,
 };

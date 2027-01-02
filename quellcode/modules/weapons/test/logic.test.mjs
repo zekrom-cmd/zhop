@@ -177,6 +177,10 @@ test('Waffe anschauen: R mit vollem Magazin, höchstens alle LOOK.t Sekunden', (
   const all = look(0, (t, i) => ({ reload: i % 32 === 5 }), LOOK.t * 2 + 0.5); // viermal pro Sekunde getippt
   assert.equal(all.length, 3);
   for (let i = 1; i < all.length; i++) assert.ok(all[i].t - all[i - 1].t >= LOOK.t - 0.01);
+  const own = (t, i) => ({ inspect: i === 20, loadOnly: true });
+  assert.equal(look(0, own).length, 1, 'eigene Taste'); assert.equal(look(0, (t, i) => ({ ...own(t, i), ads: true })).length, 0);
+  assert.equal(look(0, (t, i) => ({ reload: i === 20, loadOnly: true })).length, 0, 'dann lädt R nur noch nach');
+  assert.equal(look(0, (t, i) => ({ fire: i === 2, inspect: i === 40, loadOnly: true })).length, 1, 'auch mit angebrochenem Magazin');
   const R = (t, i) => ({ reload: i === 20 });
   assert.equal(look(0, R).length, 1);
   assert.equal(look(0, R, 1, { alive: false }).length, 0, 'tot');

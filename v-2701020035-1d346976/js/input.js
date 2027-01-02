@@ -6,7 +6,7 @@ export const KEYS = {
   forward: ['KeyW', 'ArrowUp'], back: ['KeyS', 'ArrowDown'], left: ['KeyA', 'ArrowLeft'], right: ['KeyD', 'ArrowRight'],
   jump: ['Space'], slide: ['ShiftLeft', 'KeyC'], hook: ['KeyE', 'Mouse3'], fire: ['Mouse0'], ads: ['Mouse2'], reload: ['KeyR'],
   slot1: ['Digit1'], slot2: ['Digit2'], slot3: ['Digit3'], slot4: ['Digit4'], slot5: ['Digit5'],
-  last: ['KeyQ'], next: ['WheelDown'], prev: ['WheelUp'], scores: ['Tab'], sticker: ['KeyT'],
+  last: ['KeyQ'], next: ['WheelDown'], prev: ['WheelUp'], scores: ['Tab'], sticker: ['KeyT'], inspect: [],
 };
 
 export function createInput(target, { settings = {}, onLock, onKey, onSticky, onAway } = {}) {
@@ -16,13 +16,13 @@ export function createInput(target, { settings = {}, onLock, onKey, onSticky, on
   const I = { yaw: 0, pitch: 0, locked: early, soft: false, denied: false, everLocked: early, trying: false, zoom: 1, moved: 0, shifts: 0, down,
     free: false, stick: null, // Controller: free = spielt ohne Mausfang, stick = linker Stick aus js/pad.js
     get active() { return active; }, set active(on) { if (on && !active) for (const c of keys) down.add(c); active = on; } };
-  let map = new Map(), seen = null, mute = false; // mute = gehaltene Feuertaste zählt erst wieder, wenn sie neu gedrückt wird
+  let map = new Map(), own = { keys: false, pad: false }, seen = null, mute = false; // mute = gehaltene Feuertaste zählt erst wieder, wenn sie neu gedrückt wird
 
   // Belegung kann sich im Menü jederzeit ändern
   const bind = () => {
     const keys = { ...KEYS, ...settings.keys }, pad = { ...PAD_KEYS, ...settings.padKeys }, sig = JSON.stringify([keys, pad]);
     if (sig === seen) return;
-    seen = sig; map = new Map();
+    seen = sig; map = new Map(); own = { keys: [keys.inspect].flat().some(Boolean), pad: pad.inspect.length > 0 };
     for (const [act, list] of Object.entries(keys)) for (const code of [list].flat()) if (code) map.set(code, [...(map.get(code) ?? []), act]);
     for (const [act, list] of Object.entries(pad)) for (const code of list) map.set(code, [act]);
   };
@@ -52,6 +52,7 @@ export function createInput(target, { settings = {}, onLock, onKey, onSticky, on
       if (!e.repeat) { press(e.code); I.shifts = e.key === 'Shift' ? I.shifts + 1 : 0; } else down.add(e.code);
     }
     if (!e.repeat) onKey?.(e);
+    if (I.active && I.free && !I.locked && !I.soft && !I.trying && !e.repeat && map.has(e.code)) I.lock(); // auch wer zu den Tasten wechselt, bekommt die Maus gefangen. Ein Tastendruck erlaubt das wie ein Klick
   });
   addEventListener('keyup', (e) => {
     down.delete(e.code); keys.delete(e.code);
@@ -99,14 +100,16 @@ export function createInput(target, { settings = {}, onLock, onKey, onSticky, on
   // Riesensprünge, die Chrome unter Windows meldet: Die Teile verraten es, und nur ein riesiges Teil fliegt raus.
   const over = (e, n) => Math.abs(e.movementX) > n || Math.abs(e.movementY) > n, leap = (e) => over(e, 2500);
   const BUTTONS = [['Mouse0', 1], ['Mouse2', 2], ['Mouse1', 4], ['Mouse3', 8], ['Mouse4', 16]];
+  const SUM = globalThis.navigator?.vendor === 'Apple Computer, Inc.'; // Safari zählt nicht zusammen: movementX ist dort nur das letzte Teil. Bei 125 Meldungen je Sekunde fehlte so die Hälfte, bei 1000 fast alles, und je niedriger die Bildrate, desto mehr
   let parts = []; // Teile der letzten großen Bewegung. pointermove kommt immer direkt vor seinem mousemove
-  addEventListener('pointermove', (e) => { parts = I.active && over(e, 400) ? e.getCoalescedEvents?.() ?? [] : []; });
+  addEventListener('pointermove', (e) => { parts = I.active && (SUM || over(e, 400)) ? e.getCoalescedEvents?.() ?? [] : []; });
   addEventListener('mousemove', (e) => {
-    if (!I.active || !(I.locked || I.soft)) return;
+    if (!I.active || !(I.locked || I.soft || (I.free && !PAD.on))) return; // free: Runde mit dem Controller begonnen, jetzt schaut sich die Maus um, noch bevor sie gefangen ist
     // Daneben losgelassen, davon erfährt der Rahmen nichts. Nur ohne Fang: Mit Rohdaten der Maus steht unter Windows in buttons nicht, was gehalten wird.
     if (!I.locked) for (const [c, bit] of BUTTONS) if (!(e.buttons & bit)) down.delete(c);
     let x = e.movementX || 0, y = e.movementY || 0;
-    if (leap(e) || parts.some(leap)) { x = y = 0; for (const p of parts) if (!leap(p)) { x += p.movementX; y += p.movementY; } }
+    if (leap(e) || parts.some(leap) || (SUM && parts.length)) { x = y = 0; for (const p of parts) if (!leap(p)) { x += p.movementX; y += p.movementY; } }
+    parts = [];
     const k = 0.022 * Math.PI / 180 * (settings.sens ?? 1.6) * I.zoom;
     I.yaw -= x * k;
     I.pitch = clamp(I.pitch - y * k * (settings.invert ? -1 : 1), -1.553, 1.553);
@@ -199,6 +202,7 @@ export function createInput(target, { settings = {}, onLock, onKey, onSticky, on
       yaw: at.yaw, pitch: at.pitch, exact: at !== I,
       jump: held('jump'), jumpTap: tap('jump') > 0, slide: held('slide'), hook: held('hook'), hookTap,
       fire: (held('fire') && !mute) || fireTap, fireTap, ads: held('ads'), reload: held('reload') || tap('reload') > 0, sticker: tap('sticker') > 0, slot: want,
+      inspect: tap('inspect') > 0, loadOnly: PAD.on ? own.pad : own.keys, // wer fürs Inspizieren etwas Eigenes belegt hat, lädt mit Nachladen nur noch nach
     };
   };
   return I;

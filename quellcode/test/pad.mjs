@@ -29,8 +29,10 @@ ok('RB blättert zum Reiter Controller', await ev(() => document.querySelector('
 await ev(() => { GP.id = 'DualSense Edge Wireless Controller (STANDARD GAMEPAD Vendor: 054c Product: 0df2)'; GP.buttons.push({ pressed: false, value: 0 }); });
 const pick = async (what, slot, i) => { await ev(([w, s]) => [...document.querySelectorAll('.hu-taste')].find((r) => r.firstChild.textContent === w).querySelectorAll('button')[s].focus(), [what, slot]); await tap(0); await tap(i); return ev(([w]) => ({ cells: [...[...document.querySelectorAll('.hu-taste')].find((r) => r.firstChild.textContent === w).querySelectorAll('button')].map((b) => b.textContent).join('|'), say: document.querySelector('.hu-meldung').textContent, tab: document.querySelector('[role=tab][aria-selected=true]')?.textContent }), [what]); };
 let r = await pick('Nächste Waffe', 0, 5); ok('R1 wird Nächste Waffe, die Haken-Taste tauscht', /^R1\|/.test(r.cells) && /Greifhaken.*△/.test(r.say) && r.tab === 'Controller', JSON.stringify(r));
-r = await pick('Vorherige Waffe', 0, 4); ok('L1 wird Vorherige Waffe', r.cells === 'L1|', JSON.stringify(r)); await shot('belegen');
+r = await pick('Vorherige Waffe', 0, 4); ok('L1 wird Vorherige Waffe', r.cells === 'L1|' && /Springen.*nur noch auf ✕/.test(r.say), JSON.stringify(r)); await shot('belegen');
 r = await pick('Nachladen', 0, 0); ok('✕ lädt nach', /^✕/.test(r.cells), JSON.stringify(r)); r = await pick('Zielen', 1, 1); ok('○ zielt', r.cells === 'L2|○', JSON.stringify(r));
+r = await pick('Greifhaken', 0, 3); ok('△ noch mal gedrückt: Das Feld ist leer', r.cells === '|' && /△ ist jetzt frei/.test(r.say), JSON.stringify(r)); await pick('Greifhaken', 0, 3);
+r = await pick('Waffe inspizieren', 0, 11); ok('Inspizieren liegt auf R3', r.cells === 'R3|', JSON.stringify(r));
 r = await pick('Pause', 1, 17); ok('Auch die Pause lässt sich legen, hier zusätzlich aufs Touchpad', r.cells === 'Options|Touchpad' && r.tab === 'Controller', JSON.stringify(r));
 await tap(1); ok('Im Menü bleibt ○ trotzdem Zurück', await ev(() => !document.querySelector('.hu-taste')?.getClientRects().length));
 await ev(() => [...document.querySelectorAll('.hu-box')].find((b) => /Spielen/.test(b.textContent)).focus()); await tap(0);
@@ -40,6 +42,7 @@ const a = await ev(() => ({ mode: HOPS.mode, free: HOPS.input.free, lock: !!docu
 await page.waitForTimeout(700); const t2 = await ev(() => HOPS.G.time);
 ok('Läuft ohne Mausfang und ohne Hinweis', a.mode === 'game' && a.free && !a.lock && a.hint === 'none' && t2 > a.t, JSON.stringify(a)); await shot('spiel');
 { const slot = () => ev(() => HOPS.me.slot), s0 = await slot(); await tap(5); await page.waitForTimeout(200); const s1 = await slot(); await tap(4); await page.waitForTimeout(200); const s2 = await slot(); ok('Im Spiel wechseln R1 und L1 die Waffe', s1 !== s0 && s2 === s0, [s0, s1, s2].join());
+  await page.waitForTimeout(1200); await ev(() => { globalThis.LOOKS = 0; HOPS.bus.on('inspect', (d) => { if (d.id === 'me') LOOKS++; }); }); await tap(11); await page.waitForTimeout(150); ok('R3 zeigt im Spiel die Waffe vor', await ev(() => LOOKS) === 1);
   await set(1, 1); await frames(); ok('○ zielt im Spiel', await ev(() => HOPS.input.held('ads'))); await set(1, 0); await frames(); }
 await tap(9); ok('Menüknopf: Pause', await mode() === 'pause'); await shot('pause'); await tap(17); ok('Noch mal: weiter', await till(() => HOPS.mode === 'game', 4000));
 await ev(() => { document.elementFromPoint(640, 360); }); await page.mouse.move(600, 300); await page.mouse.move(700, 400); await page.mouse.down(); await page.mouse.up();
