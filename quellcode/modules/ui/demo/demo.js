@@ -11,6 +11,7 @@
 //   &modes=6  nur die ersten sechs Spielarten, modes=9  mit Platzhaltern aufgefüllt, modes=0  keine
 //   &neu=kranplatz,freibad  nur diese Karten und Frei für alle schon gestartet, der Rest trägt „Neu“
 //   &home=https://…  Adresse zum Verschicken (nur auf Geräten ohne Maus)          &ansager=0  Hauptcode ohne Ansager
+//   &admin=1  mit Recht aufs Admin-Panel (gegen Bots oder mit case=online), Stand in demo.admin. demo.taub = true: Das Match führt nichts aus. Taste P öffnet die Tafel
 //   &lied=Nachtschicht am Kran  Titel der Musik fürs Pausenmenü (HOPS.music.title, lässt sich im Lauf ändern)
 // Tasten: F2 Autopilot an und aus, F8 anhalten und weiter, F9 eine Zehntelsekunde weiter. Für Skripte: window.demo
 // Online verbindet er 2 s lang. demo.refuse = 'Der Raum ist voll.' lässt es scheitern, demo.guest() holt einen Mitspieler, demo.clipboard(false) sperrt die Zwischenablage.
@@ -27,6 +28,8 @@ import { createDeeds } from '../../../js/deeds.js';
 import { today } from '../../../js/tour.js';
 import { LADDER, MODES } from '../../../js/modes.js';
 import { createInput } from '../../../js/input.js';
+import { DIFFICULTIES } from '../../bots/index.js';
+import { cleanRules, shiftTime } from '../../../js/admin.js';
 import { WEAPONS, newWeapons, refill, tick, hudInfo } from '../../weapons/logic.js';
 import { createBots, rngOf } from './bots.js';
 
@@ -34,7 +37,7 @@ const $ = (id) => document.getElementById(id), DEG = Math.PI / 180, now = perfor
 const q = new URLSearchParams(location.search);
 const num = (k, d) => (q.has(k) ? Number(q.get(k)) : d), on = (k) => q.has(k) && q.get(k) !== '0';
 const note = (text) => { $('note').textContent = text; };
-const demo = window.demo = { ready: false, drawn: 0, calls: [], times: null, events: [] }; // times = [] misst ui.update und die Empfänger am Bus
+const demo = window.demo = { admin: null, ready: false, drawn: 0, calls: [], times: null, events: [] }; // times = [] misst ui.update und die Empfänger am Bus
 
 /* ------------------------------------------------------------------- Zeit */
 Math.random = rngOf(11); // auch der Zufall in fremden Teilen soll jedes Mal gleich sein
@@ -241,6 +244,28 @@ function show(s) {
   ui.show(s);
 }
 
+// Admin-Panel: Wie im echten Spiel kommt jedes Bild ein neues Objekt, und es gilt, was hier ausgeführt ist
+const isBot = (f) => f.kind === 'bot' || f.bot;
+function rights() {
+  const A = demo.admin;
+  return A && { online: wired === 'online', rules: { ...A.rules }, bots: foes().filter(isBot).length, most: 15 - foes().filter((f) => !isBot(f)).length, level: A.level, god: [...A.god], mapId: settings.map, mode: A.mode ?? game.mode.id, timed: game.match.timed !== false };
+}
+function command(d) {
+  const A = demo.admin, f = game.byId.get(d.id);
+  if (!A || demo.taub) return;
+  if (d.do === 'set') A.rules = cleanRules(d.rules ? { ...A.rules, ...d.rules } : null);
+  if (d.do === 'time') shiftTime(game, d.add);
+  if (d.do === 'go') { settings.map = d.map; A.mode = d.rules; }
+  if (d.do === 'kick') drop(d.id);
+  if (d.do === 'god' && f) A.god = A.god.filter((id) => id !== d.id).concat(d.on ? [d.id] : []);
+  if (d.level) A.level = d.level;
+  if (d.n >= 0) {
+    for (const b of foes().filter(isBot).slice(d.n)) drop(b.id);
+    for (let n = foes().filter(isBot).length; n < d.n; n++) { const b = game.add({ id: 'n' + clock.n++, name: NAMES[n % NAMES.length], kind: 'bot', skin: 2 }); bots.add(b.id, 0.4); if (wired === 'online') remote(b, true); local(() => game.spawn(b)); }
+  }
+}
+function drop(id) { game.remove(id); }
+
 // Ein Bild ohne Zeichnen: Uhr, Welt, Kamera, Oberfläche
 function play(dt) {
   moveTimers(dt * 1000);
@@ -257,7 +282,7 @@ function play(dt) {
   const w = hudInfo(me, game.time);
   deeds.update(dt, state === 'game' && !still ? me : null);
   const t = now();
-  ui.update(dt, { me, fighters: game.fighters, match: game.match, speed: me.alive ? speedOf(me.s) : 0, topSpeed: me.top, camera, w, hud: w, time: game.time, respawn: left(), rules: game.mode.id, goal: game.mode.hud?.(me) ?? null, photo: demo.photo ?? null, clip: demo.clip ?? null, map: { id: settings.map, day: settings.map === 'tour' ? demo.day ?? today() : undefined }, again: demo.again ?? 0 /* 0 bis 1: so lange wird R schon gehalten */, input: { held: (a) => (a === 'scores' && tabDown) || input.held(a) } });
+  ui.update(dt, { admin: rights(), hpMax: demo.admin?.rules.hp, me, fighters: game.fighters, match: game.match, speed: me.alive ? speedOf(me.s) : 0, topSpeed: me.top, camera, w, hud: w, time: game.time, respawn: left(), rules: game.mode.id, goal: game.mode.hud?.(me) ?? null, photo: demo.photo ?? null, clip: demo.clip ?? null, map: { id: settings.map, day: settings.map === 'tour' ? demo.day ?? today() : undefined }, again: demo.again ?? 0 /* 0 bis 1: so lange wird R schon gehalten */, input: { held: (a) => (a === 'scores' && tabDown) || input.held(a) } });
   demo.times?.push(now() - t);
   $('scope').style.visibility = w.scope > 0.3 && me.alive && (state === 'game' || state === 'pause') ? 'visible' : 'hidden';
   info = w;
@@ -719,7 +744,7 @@ function resume() { frozen = false; releaseAnimations(); }
 function step(sec = 0.1) { freeze(); run(sec); return paint(); }
 function setAuto(v) { auto = v; input.yaw = me.yaw; input.pitch = me.pitch; input.active = state === 'game' && !auto; note(auto ? '' : 'Du spielst. Klick ins Bild fängt die Maus, F2 gibt an den Autopiloten ab.'); }
 
-const input = createInput($('view'), { onLock: (locked) => { if (!locked && state === 'game' && !auto) show('pause'); } });
+const input = createInput($('view'), { onKey: (e) => { if (e.code === 'KeyP' && !e.ctrlKey && !e.metaKey && !e.altKey && demo.admin && ['game', 'pause'].includes(state)) { if (state === 'game') show('pause'); ui.admin(); } }, onLock: (locked) => { if (!locked && state === 'game' && !auto) show('pause'); } });
 addEventListener('click', (e) => { if (state === 'game' && !auto && !input.locked && !e.target.closest?.('button, a, input, select, [role]')) input.lock(); });
 addEventListener('keydown', (e) => {
   if (e.code === 'F2') setAuto(!auto);
@@ -752,6 +777,8 @@ async function start() {
       begin({ bots: o.bots, name: o.name });
       stepIn(o); back();
     }),
+    levels: on('admin') ? DIFFICULTIES : undefined,
+    onAdmin: call('onAdmin', command),
     onSettings: call('onSettings', (_, key) => { if (key === 'name' && state !== 'menu') rename(me, settings.name); if (stage && QUALITY[settings.quality] && settings.quality !== stage.quality) stage.setQuality(settings.quality); input.sens = settings.sens; input.invert = settings.invert; }),
     onVote: call('onVote', (d) => { setTimeout(() => vote('me', d), 50); }), onResume: call('onResume', back), onRespawn: call('onRespawn', () => { wantSpawn = true; }), onPreview: call('onPreview'),
     onLeave: call('onLeave', () => {
@@ -771,6 +798,7 @@ async function start() {
     if (q.has('t') && (first !== 'game' || still)) yield num('t');
   };
   if (q.has('lied')) globalThis.HOPS = { music: { title: q.get('lied') } }; // Ersatz für die Musik des Spiels
+  if (on('admin')) demo.admin = { rules: cleanRules(null), level: 'normal', god: [], mode: null };
   Object.assign(demo, { ui, settings, state: () => state, show, begin, play: (names, first = CASES[names[0]].at) => { for (const sec of script(first, names, true)) run(sec); return paint(); } });
   addEventListener('resize', () => { // angehalten: Übergänge überspringen und neu zeichnen
     if (!frozen) return;
@@ -805,5 +833,5 @@ async function start() {
   });
   demo.ready = true;
 }
-Object.assign(demo, { game, deeds, bus, me, bots, rename, camera, world, map, input, cases: CASES, spots: SPOTS, freeze, resume, step, auto: setAuto, foes, hit, kill, net, key, guest, clipboard, poll, vote });
+Object.assign(demo, { game, deeds, bus, me, bots, rename, drop, camera, world, map, input, cases: CASES, spots: SPOTS, freeze, resume, step, auto: setAuto, foes, hit, kill, net, key, guest, clipboard, poll, vote });
 start().catch((e) => { demo.error = String(e?.stack ?? e); note(demo.error); throw e; });

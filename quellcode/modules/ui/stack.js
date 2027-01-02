@@ -1,15 +1,19 @@
-// Ein Container im Menü: Knopf mit Beschriftung und Wert. Die Tiefe (Oberseite, Türseite) malt style.js.
+// Die Menüliste: Zeilen mit Zeichen, Name und Wert, dazu die Tafel, die daneben aufgeht. Das Aussehen steht in style.js.
 import { h, button, text, fit } from './dom.js';
 
-export function box(cls, label, value, fn) {
-  const small = h('small', '', label), b = h('b', '', value), front = h('span', 'hu-front', small, b);
+export function box(cls, label, value, fn, icon) {
+  const small = h('small'), b = h('b', '', value), front = h('span', 'hu-front', small, b);
   const el = fn ? button('hu-box ' + cls, '', fn) : h('div', 'hu-box ' + cls);
-  el.append(front);
+  el.append(...[icon?.(), front].filter(Boolean));
   // Lange Werte werden kleiner statt abgeschnitten
   el.fit = () => fit(b);
+  let was = null;
   el.set = (v, title = label) => {
-    if (b._t === v && small._t === title) return;
-    text(b, v); text(small, title); small.hidden = !title;
+    if (b._t === v && was === title) return;
+    was = title; text(b, v); small.hidden = !title;
+    // „Karte, 3 neu“: Das Neue steht als Schildchen daneben. Der Text bleibt ganz, nur das Komma sieht man nicht.
+    const [, name, news] = /^(.*), (\d+ neu)$/.exec(title) ?? [];
+    small.replaceChildren(...(news ? [name, h('i', '', ', '), h('em', '', news)] : [title]));
     el.setAttribute('aria-label', title ? `${title}: ${v}` : v);
     if (b.isConnected) el.fit();
   };
@@ -17,29 +21,19 @@ export function box(cls, label, value, fn) {
   return el;
 }
 
-// Reihen von oben nach unten. Obere Container liegen über unteren, rechte über linken.
-export function stack(rows) {
-  const el = h('div', 'hu-stack');
-  rows.forEach((row, i) => row.forEach((b, k) => {
-    const fromBottom = rows.length - 1 - i;
-    b.style.zIndex = fromBottom * 2 + k;
-    b.style.setProperty('--r', fromBottom);
-    if (row.length === 1) b.classList.add('ganz');
-    el.append(b);
-  }));
-  el.fit = () => { for (const r of rows) for (const b of r) b.fit?.(); };
+// Gruppen von oben nach unten, mit einer Linie dazwischen. Vor der ersten, die mit einem Namen oder einem großen Knopf beginnt, steht keine.
+export function stack(groups) {
+  const el = h('div', 'hu-stack', groups.map((g) => h('div', g.some((b) => b.matches('.hoch, .hu-namebox')) ? 'hu-gruppe vorn' : 'hu-gruppe', g)));
+  el.fit = () => { for (const g of groups) for (const b of g) b.fit?.(); };
   el.enter = () => { el.classList.remove('neu'); void el.offsetWidth; el.classList.add('neu'); };
   return el;
 }
 
-// Tafel, die ein Kran ins Bild lässt
-export function board({ title, color = 'var(--dunkel)', ink = 'var(--weiss)', close = 'Fertig', onClose }) {
-  const h2 = h('h2', '', title), body = h('div', 'hu-body');
-  const el = h('section', 'hu-board', h('header', '', h2, button('hu-zu', close, onClose)), body);
+// Tafel neben der Liste
+export function board({ title, icon, close = 'Fertig', onClose }) {
+  const body = h('div', 'hu-body'), el = h('section', 'hu-board', h('header', '', icon?.(), h('h2', '', title), button('hu-zu', close, onClose)), body);
   el.setAttribute('role', 'dialog');
   el.setAttribute('aria-label', title);
-  el.style.setProperty('--c', color);
-  el.style.setProperty('--t', ink);
   el.body = body;
   return el;
 }

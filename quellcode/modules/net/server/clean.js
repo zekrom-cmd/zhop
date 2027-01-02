@@ -40,7 +40,7 @@ export const clean = {
   },
   hit(d) {
     return {
-      to: name(d.to), dmg: num(d.dmg, 400, 0), head: d.head === true, slot: slot(d.slot), ...point(d), dx: opt(d.dx, 2), dy: opt(d.dy, 2), dz: opt(d.dz, 2), dist: opt(d.dist, 1000, 0),
+      to: name(d.to), dmg: num(d.dmg, 800, 0), head: d.head === true, slot: slot(d.slot), ...point(d), dx: opt(d.dx, 2), dy: opt(d.dy, 2), dz: opt(d.dz, 2), dist: opt(d.dist, 1000, 0),
       tags: [...new Set(Array.isArray(d.tags) ? d.tags : [])].filter((t) => TAGS.includes(t)), // jeder höchstens einmal, denn jeder bringt Punkte
     };
   },

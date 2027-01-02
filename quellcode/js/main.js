@@ -28,6 +28,8 @@ import { createRadar } from './radar.js';
 import { createSticker } from './sticker.js';
 import { createFilm } from './clip.js';
 import { createCard } from './tour-card.js';
+import { chef } from './chef.js';
+import { createDesk } from './desk.js';
 import { createDuell, trackSum } from './duell.js';
 import * as basic from './basic.js';
 
@@ -61,7 +63,7 @@ const modules = Promise.all([
   part('../modules/characters/index.js'), part('../modules/ui/index.js'), part('../modules/maps/index.js'),
   part('../modules/music/index.js'),
   // Fragt gleich nach dem Server. Dann steht „Mit Freunden“ von Anfang an im Menü und rutscht nicht erst später hinein
-  part('../modules/net/index.js').then((m) => { net = m.createNet ? guard('createNet', () => m.createNet({ bus, settings })) : null; }),
+  part('../modules/net/index.js').then((m) => { net = m.createNet ? guard('createNet', () => m.createNet({ bus, settings, prove: chef.prove })) : null; }),
 ]);
 // Bühne schon jetzt: Während die Module laden, übersetzt der Grafiktreiber nebenher die Shader der Karte
 canvas.style.visibility = 'hidden'; // bis das erste Bild fertig ist, sonst holt der Browser zwischendurch die leere Leinwand ab und wartet dabei auf die Shader
@@ -170,6 +172,7 @@ const input = createInput(canvas, {
     if (['Space', 'Enter', 'Escape'].includes(e.code)) skipReplay();
     if (e.code === 'F2' && !input.uses('F2')) { e.preventDefault(); stats.on = !stats.on; }
     if (e.code === 'KeyF' && !e.ctrlKey && !e.metaKey && !e.altKey && !input.uses('KeyF')) fullscreen();
+    if (e.code === 'KeyP' && !e.ctrlKey && !e.metaKey && !e.altKey && !input.uses('KeyP')) power();
   },
 });
 if (grabbed) input.everLocked = true;
@@ -180,6 +183,13 @@ for (const type of ['pointerdown', 'keydown']) addEventListener(type, () => { if
 const duell = createDuell({ bus, settings, maps: MAPS, input, game: () => ({ busy, map, ghost }), pause, start: (rival) => { if (G?.online) leave(); play({ rival }); } });
 for (const type of ['dragover', 'drop']) removeEventListener(type, catchFile);
 if (fell) duell.drop(fell);
+
+let duelling = false;
+const desk = createDesk({
+  allowed: () => chef.on,
+  net: () => net, settings, play: (o) => play(o), resume: () => resume(),
+  game: () => ({ G, me, map, bots, rival: duelling, get skins() { return (chars.SKINS ?? charMod.SKINS ?? []).map((s) => s.id).filter((id) => id !== me?.skin); } }), // wird in jedem Bild gefragt, die Skins nur für neue Bots
+});
 
 /* ------------------------------------------------------------------ Runde */
 let trip = 0; // zählt hoch, wenn jemand den Raum verlässt. Was für diesen Raum noch lädt, hört dann einfach auf
@@ -239,6 +249,7 @@ function newRound({ withMe, rival = null }) { // rival = Gegner im Duell (js/due
     G.add({ skin: skins[(first + i) % skins.length] ?? i + 1, ...b, id: b.id ?? 'bot' + i, name: b.name ?? 'Bot ' + (i + 1), kind: 'bot' });
   }
   view.reset(); topSpeed = 0; acc = 0; stage.retry(); // die Karte ist oft dieselbe wie im Menü, wo beim Laden der Prozessor bremst
+  desk.begin(withMe && !rival); duelling = !!rival;
   ghost?.dispose();
   ghost = map.course && me ? createGhost({ bus, mapId: map.key ?? map.id, store: STORE, guide: map.guide, rival, sum: trackSum(map) }) : null;
   Object.defineProperty(G, 'courseBest', { get: () => ghost?.versus ?? null }); // immer der neueste Stand, auch nach einer Bestzeit in dieser Runde
@@ -307,6 +318,7 @@ async function play({ mode: kind, online = kind === 'online', room = '', rival =
     begin();
   } catch (e) { if (mine === trip) await failed(e, online); return; } finally { if (mine === trip) busy = ''; }
   if (!await locked && input.denied) noMouse();
+  if (chef.fresh) { chef.fresh = false; tips.say('Dein Admin-Panel ist an. Drück in der Runde P oder geh in der Pause auf „Admin“.', 7); }
   if (PAD.on && navigator.userActivation?.hasBeenActive === false) { mute = true; tips.say('Kein Ton? Klick einmal ins Spiel, danach geht alles mit dem Controller.', 7); }
 }
 function setMode(m, keep = false) { // keep: Die Oberfläche bleibt dahinter stehen, wie sie ist
@@ -353,6 +365,12 @@ function podium() {
 function skipReplay() { if (mode === 'replay' && showT > SKIP && !film.on) podium(); }
 addEventListener('mousedown', skipReplay);
 function pause() { if (mode === 'game') setMode('pause'); }
+// Admin-Panel: P macht die Pause und die Tafel darin auf, noch mal P geht zurück ins Spiel
+function power() {
+  if (busy || !desk.state) return;
+  pause();
+  if (mode === 'pause' && guard('ui.admin', () => ui.admin?.()) === 'zu') resume();
+}
 function resume() {
   if (mode !== 'pause') return;
   if (G.online && G.match.phase === 'end') return podium(); // die Runde ging inzwischen ohne uns zu Ende
@@ -404,6 +422,7 @@ async function fullscreen() {
 
 ui.onPlay = play; ui.onResume = resume; ui.onLeave = leave; ui.onRespawn = respawn; ui.onClip = shoot; ui.onVote = (v) => net?.vote(v);
 ui.onSettings = (s, key) => apply(key);
+ui.onAdmin = (cmd) => guard('admin', () => desk.run(cmd));
 function apply(key) {
   if (!key || key === 'quality') stage.setQuality({ low: 'niedrig', medium: 'mittel', high: 'hoch' }[settings.quality] ?? settings.quality ?? 'mittel');
   if (!key || key === 'volume') guard('sound', () => sound.setVolume(settings.volume ?? 0.7));
@@ -571,7 +590,7 @@ function advance(dt) {
 
   const cast = show?.fighters ?? G.fighters, step = still ? 0 : dt * (show?.pace ?? 1); // step = so viel Zeit vergeht in der Welt: keine in der Pause, wenig in der Zeitlupe
   crowd.length = 0;
-  for (const f of cast) { f.twist = G.twist; crowd.push(f); } // Sonderschicht: auch auf dem Treppchen und im Kill der Runde große Köpfe
+  for (const f of cast) { f.twist = G.law.twist; crowd.push(f); } // Sonderschicht: auch auf dem Treppchen und im Kill der Runde große Köpfe
   // Der Geist ist nur zu sehen: keine Schritte, kein Mündungsfeuer, keine Treffer
   if (ghost && !show && mode !== 'menu') {
     const c = me?.course;
@@ -603,7 +622,7 @@ function advance(dt) {
   });
   guard('music', () => music?.update(dt, { me, fighters: cast, left: G.match.left }));
   guard('ui.update', () => ui.update(dt, {
-    online: !!G.online, me, map, fighters: G.fighters, match: G.match, speed: me ? speedOf(me.s) : 0, topSpeed, camera, time: G.time, w: me?.w ?? null,
+    online: !!G.online, admin: mode === 'menu' ? null : desk.state, hpMax: G.rules.hp, me, map, fighters: G.fighters, match: G.match, speed: me ? speedOf(me.s) : 0, topSpeed, camera, time: G.time, w: me?.w ?? null,
     respawn: me && !me.alive ? Math.max(0, RULES.respawn - (G.time - me.deadT)) : 0, hud: me && logic.hudInfo && me.w ? logic.hudInfo(me, G.time) : null, input,
     again: me?.course?.t0 == null ? 0 : clamp(holdR / HOLD, 0, 1), rules: G.mode?.id ?? 'ffa', goal: me && !show && G.match.phase !== 'end' ? G.mode?.hud?.(me) ?? null : null, photo: radar.best, clip: film.state,
   }));

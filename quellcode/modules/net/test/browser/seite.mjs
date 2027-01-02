@@ -4,11 +4,13 @@ import { join } from 'node:path';
 
 // Legt eine Wegwerfkopie des Spiels nach to, ohne Umweg über ein CDN und ohne fremde Schriften. from: das Spiel selbst oder ein Paket aus tools/pages.sh.
 // -> der Ordner, in dem alle Skripte liegen. Im Paket heißt er nach der Fassung (v-…), sonst liegen js und modules ganz oben.
-export function lay(from, to) {
+export function lay(from, to, pub) { // pub: öffentlicher Schlüssel fürs Admin-Panel, den echten privaten kennt kein Test
   const page = readFileSync(join(from, 'index.html'), 'utf8'), code = /="(v-[^/"]+)\/js\//.exec(page)?.[1] ?? '', lib = join(to, code, 'js/lib.js');
   for (const f of code ? [code] : ['js', 'modules']) cpSync(join(from, f), join(to, f), { recursive: true });
   writeFileSync(lib, readFileSync(lib, 'utf8').replace(/const FROM = \[.*\];/, "const FROM = ['./vendor/three.module.min.js'];"));
   writeFileSync(join(to, 'index.html'), page.replace(/<link[^>]+https:\/\/[^>]+>/g, ''));
+  const chef = join(to, code, 'js/chef.js');
+  if (pub) { const s = readFileSync(chef, 'utf8'), own = s.replace(/PUB = \{.*?\}/, `PUB = ${JSON.stringify(pub)}`); if (own === s) throw new Error('PUB fehlt in js/chef.js'); writeFileSync(chef, own); }
   return code;
 }
 

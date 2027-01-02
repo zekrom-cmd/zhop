@@ -11,6 +11,9 @@ import { BUILD, PROTO, MAX_IN, FLAG, against, readMe, packAll, stamp, newer, fro
 import { Track } from '../shared/track.js';
 import { cleanName, freeName } from '../shared/names.js';
 import { clean } from './clean.js';
+import { NORMAL, spoken } from '../../../js/admin.js';
+import { proven, question } from '../../../js/chef.js';
+import { command } from './admin.js';
 import { BLIND, FLIGHT, REWIND, SLACK, judge, newRate, spend } from './judge.js';
 
 const TICK = M.tick * 1000;
@@ -45,13 +48,17 @@ const when = (x, time) => bound(+x || time, time - 1500, time + SLACK);
 export class Match {
   // options: { fill: Kämpfer insgesamt mit Bots, level: Stärke der Bots, rules: Spielart, time: Sekunden pro Runde, end: Sekunden Pause danach, max: Menschen,
   //   polls: { maps, modes } = was nach jeder Runde zur Wahl steht, ohne das gibt es keine Abstimmung }
-  constructor({ map, mapId, code = '', rng = Math.random, options = {}, world, nav, build = BUILD }) {
-    this.code = code; this.rng = rng; this.build = build;
+  constructor({ map, mapId, code = '', rng = Math.random, options = {}, world, nav, build = BUILD, check = proven }) {
+    this.code = code; this.rng = rng; this.build = build; this.check = check; // check: Ist das die Unterschrift vom Admin? Siehe js/chef.js
     this.o = { fill: whole(options.fill, 0, 16, 8), level: options.level ?? 'normal', time: whole(options.time, 20, 3600, RULES.time), end: whole(options.end, 1, 600, RULES.endTime), max: whole(options.max, 1, 16, 12), polls: options.polls ?? null };
     this.peers = new Map();     // conn -> Verbindung
     this.gone = new Map();      // token -> Punkte von Leuten, die gerade rausgeflogen sind
     this.verdicts = {};         // gemeldete Treffer: 'ok' oder Grund aus judge.js -> Anzahl
     this.far = 0;               // so viele Zustände waren zu weit vom letzten weg, siehe FAST
+    this.laws = NORMAL;         // was das Admin-Panel verstellt hat, siehe js/admin.js. Gilt auch nach einem Umzug weiter
+    this.boss = '';             // Token des Admins: wer den Schlüssel hat, siehe js/chef.js. Nur in privaten Räumen, also wo auch abgestimmt wird
+    this.bossT = 0;             // so lange (Matchzeit) bleibt Verstelltes noch, wenn er weg ist
+    this.banned = new Set();    // Tokens von Leuten, die der Admin rausgeworfen hat
     this.poll = null;           // läuft gerade eine Abstimmung: { until, next: Ergebnis, set: die neue Karte, null = bleibt, undefined = lädt noch }
     this.onmove = null;         // (next = { map, rules }): Die Mehrheit will woandershin. Wer den Raum hält, lädt die Karte und ruft move(next, set).
     this.start = null;          // lokale Zeit, bei der die Matchzeit 0 war
@@ -71,6 +78,7 @@ export class Match {
     this.hit = null;            // der Treffer, der gerade verrechnet wird
     bus.on('hit', (h) => { this.hit = h; });
     this.G = createGame({ map, world: this.world, bus, weapons: logic, rules, rng });
+    this.G.law.set(this.laws);
     this.bots = createBots({ map, world: this.world, rng, weapons: logic.WEAPONS, difficulty: this.o.level, nav: nav ?? undefined }).listen(bus);
     this.who = new Map();       // id -> { id, f, idx, life, track, last, sent, peer, start, deadAt, spawnAt, had }
     bus.on('*', (d, type) => this.onBus(d, type));
@@ -121,6 +129,7 @@ export class Match {
     if (this.gone.size > CROWD) this.gone.delete(this.gone.keys().next().value);
     this.drop(id);
     this.polled(); // vielleicht haben alle nur auf ihn gewartet
+    this.crown();
     return true;
   }
 
@@ -168,10 +177,13 @@ export class Match {
       if (P.ready) return;
       P.ready = true; P.body = P.moved = time;
       P.out.push(JSON.stringify(['roster', { ...this.roster(), winner: this.winner, post: this.post, potatoes: this.potatoes, twist: G.twist?.ids }], round));
+      if (this.o.polls) this.tell(P, 'admin', this.admin);
       G.spawn(f, W.start);
       // Die Spielart sagt nur im ersten Tick der Runde, worum es geht. Wer später kommt, erfährt es hier. Nach einem Abriss weiß er es noch.
       const { name, intro, hint } = G.mode;
       if (intro && !G.twist && !P.known && G.match.phase === 'play') this.tell(P, 'call', { to: P.id, big: name, mid: intro, small: hint?.() ?? '', tone: '', sec: 4 });
+      const laws = spoken(this.laws);
+      if (laws) this.tell(P, 'call', { big: laws });
       return this.polled();
     }
     if (type === 'again') {
@@ -180,13 +192,15 @@ export class Match {
     }
     if (type === 'away') { P.away = !!d.on; return this.polled(); } // Tab im Hintergrund
     if (type === 'rename') { P.wish = cleanName(d.name, ''); if (time - P.named > NAMED) this.rename(P); return; }
+    if (type === 'key') { this.prove(P, d.sig); return; }
+    if (type === 'admin') return command(this, P, d);
     if (type === 'vote') {
       const { maps = [], modes = [] } = this.o.polls ?? {};
       if (!this.poll || this.poll.next) return;
       for (const [k, list] of [['map', maps], ['rules', modes]]) if (k in d && (d[k] === '' || list.includes(d[k]))) P.vote[k] = d[k];
       return this.polled();
     }
-    if (type === 'bye') { this.closed(P.conn); P.conn.close('closed'); return; }
+    if (type === 'bye') { if (P.chef) this.bossT = 0; this.closed(P.conn); P.conn.close('closed'); return; }
     if (!RELAY.has(type)) return;
     const e = { id: P.id, ...clean[type](d), at: when(d.at, time) };
     if (!f.alive && e.at - W.deadAt > (type === 'boom' ? FLIGHT : BLIND)) return; // Tote spuken nicht, aber was davor war, kommt noch an
@@ -205,6 +219,7 @@ export class Match {
     if (why) return this.kick(P, why);
     const wish = cleanName(d.name), skin = whole(d.skin, 0, 63, 0); // wirft bei ganz kaputten Werten, deshalb vor allem anderen
     const token = typeof d.token === 'string' && d.token.length >= 12 ? d.token.slice(0, 40) : '';
+    if (token && this.banned.has(token)) return this.kick(P, 'kicked');
     // Dieselbe Person ist schon da, nur mit einer alten Leitung: die neue übernimmt
     if (token) for (const Q of [...this.peers.values()]) if (Q.id && Q.token === token) this.kick(Q, 'replaced', true);
     if (this.humans >= this.o.max) return this.kick(P, 'full');
@@ -214,6 +229,7 @@ export class Match {
     this.seat(P, { id: old?.id ?? `p${++this.count}`, name: freeName(wish, this.names()), skin, ...(known && { score: old.score, kills: old.kills, deaths: old.deaths, best: old.best, parcels: old.parcels }) });
     P.known = known;
     P.token = token || Array.from({ length: 24 }, () => Math.floor(this.rng() * 36).toString(36)).join('');
+    P.ask = this.o.polls ? question() : '';
     this.balance();
     if (fresh) this.restart(); // ein leerer Raum fängt mit einer frischen Runde an
     this.greet(P);
@@ -229,10 +245,41 @@ export class Match {
     for (const o of soon) o.f.alive = false;
     W.start = { x: at.x, y: at.y, z: at.z, yaw: this.G.facing(at), fixed: true };
     P.out = [JSON.stringify(['welcome', {
-      v: PROTO, id: P.id, token: P.token, room: this.code, map: this.mapId, mode: this.G.mode.id, fill: this.o.fill, level: this.o.level, max: this.o.max, rate: SEND, name: W.f.name, skin: W.f.skin, start: W.start,
+      v: PROTO, id: P.id, token: P.token, room: this.code, map: this.mapId, mode: this.G.mode.id, fill: this.o.fill, level: this.o.level, max: this.o.max, rate: SEND, ask: P.ask || undefined, name: W.f.name, skin: W.f.skin, start: W.start,
       rules: { hp: rules.hp, respawn: rules.respawn, protect: rules.protect }, ...this.clock(),
     }], round)];
   }
+
+  /* ---------------------------------------------------------------- Admin */
+  // Jede Verbindung hat einen Versuch. Die Unterschrift gilt nur für diesen Raum und diese Frage, eine mitgelesene nützt also niemandem etwas.
+  async prove(P, sig) {
+    const { ask } = P;
+    P.ask = '';
+    if (!ask || typeof sig !== 'string' || sig.length > 100 || !await this.check(sig, this.code, ask) || this.peers.get(P.conn) !== P) return;
+    P.chef = true; this.crown();
+  }
+  // Admin ist, wer den Schlüssel gezeigt hat, sonst keiner. Ist er weg, bleibt alles so lange verstellt, wie er nach einem Abriss noch zurückkommen kann. Nach „Verlassen“ ist sofort alles normal.
+  crown() {
+    if (!this.o.polls) return;
+    const all = [...this.peers.values()].filter((P) => P.id && P.chef), was = this.boss;
+    if (!all.some((P) => P.token === was)) this.boss = all[0]?.token ?? '';
+    if (this.boss) this.bossT = this.time + GONE;
+    else if (this.time >= this.bossT) this.normal();
+    if (this.boss !== was) this.decree();
+  }
+  normal() {
+    const gods = this.G.fighters.filter((f) => f.god);
+    if (!spoken(this.laws) && !gods.length) return;
+    for (const f of gods) f.god = false;
+    this.laws = NORMAL; this.G.law.set(NORMAL);
+    this.decree(); this.send('call', { big: 'Der Admin ist weg, alles wieder normal' });
+  }
+  get admin() {
+    const ids = (ok) => [...this.who.values()].filter(ok).map((W) => W.id);
+    return { rules: this.laws, boss: ids((W) => W.peer && W.peer.token === this.boss)[0] ?? null, fill: this.o.fill, level: this.o.level, god: ids((W) => W.f.god) };
+  }
+  // Sagt allen, was gilt. Nach jeder Änderung
+  decree() { this.send('admin', this.admin); }
 
   names(but) { return this.G.fighters.filter((f) => f.kind === 'net' && f !== but).map((f) => f.name); }
   // Neuer Name für jemanden, der schon drin ist
@@ -265,7 +312,7 @@ export class Match {
     do idx = (idx + 1) & 255; while (used.has(idx));
     this.lastIdx = idx;
     // sent: Zeit des Bildes, das in den letzten 256 Frames jeweils mitging, had: bis wann er die Waffe jeweils haben durfte
-    const W = { id: f.id, f, idx, life: 0, track: new Track(), last: null, sent: new Float64Array(256), peer, start: null, deadAt: -1e9, spawnAt: 0, had: new Float64Array(5).fill(-1e9) };
+    const W = { id: f.id, f, idx, life: 0, track: new Track(this.world), last: null, sent: new Float64Array(256), peer, start: null, deadAt: -1e9, spawnAt: 0, had: new Float64Array(5).fill(-1e9) };
     this.who.set(f.id, W);
     this.send('join', this.card(W), f.id);
     return W;
@@ -308,7 +355,7 @@ export class Match {
   // Etwas daran hat sich geändert. Haben alle gewählt, muss niemand mehr warten. Wer noch lädt oder den Tab gerade nicht sieht, hält niemanden auf.
   polled() {
     const { poll, G } = this, all = [...this.peers.values()].filter((P) => P.ready && !P.away);
-    if (!poll) return;
+    if (!poll || poll.jump) return;
     if (!poll.next && all.length && all.every((P) => P.vote.map && P.vote.rules)) poll.until = Math.min(poll.until, G.time + AGREED);
     this.send('votes', this.votes);
   }
@@ -320,6 +367,7 @@ export class Match {
   // In jedem Tick der Pause
   rest() {
     const { G, poll } = this;
+    if (poll?.jump) return this.jump();
     if (!poll) { if (G.time - G.match.endT > this.o.end) this.restart(); return; }
     if (G.time < poll.until) return;
     if (poll.next) { if (poll.set) this.change(); else if (poll.set === null || G.time > poll.until + LOAD) this.restart(); return; }
@@ -329,6 +377,15 @@ export class Match {
     this.send('votes', this.votes);
     if (poll.set !== null) this.onmove?.(poll.next);
   }
+  // Der Admin will mitten in der Runde woandershin: umziehen, sobald die Karte da ist und alle es kurz lesen konnten. Lädt sie nicht, läuft die Runde weiter.
+  jump() {
+    const { G, poll } = this;
+    if (G.time < poll.until || (poll.set === undefined && G.time < poll.until + LOAD)) return;
+    if (poll.set) return this.change();
+    this.poll = null;
+    this.send('call', { big: 'Die Karte lädt nicht, hier geht es weiter' });
+    if (G.match.phase === 'end') this.restart();
+  }
   // Die Karte für das Ergebnis next ist da. set = null: Sie lädt nicht, dann bleibt alles, wie es ist. Zu spät zählt nicht mehr.
   move(next, set) { if (this.poll?.next === next) this.poll.set = set; }
   // Alle zusammen auf die neue Karte. Jeder bekommt noch einmal welcome, lädt und meldet sich mit ready, als käme er gerade erst.
@@ -336,7 +393,7 @@ export class Match {
     const { next, set } = this.poll, people = [...this.peers.values()].filter((P) => P.id).map((P) => [P, P.W.f]);
     for (const [P] of people) P.ready = P.known = false;
     this.lay(set, next.rules);
-    for (const [P, { id, name, skin }] of people) this.seat(P, { id, name, skin });
+    for (const [P, { id, name, skin, god }] of people) this.seat(P, { id, name, skin, god });
     this.balance();
     this.restart();
     for (const [P] of people) this.greet(P);
@@ -466,7 +523,7 @@ export class Match {
     }
     if (type === 'match' && !this.mute) {
       this.send('match', { ...d, at: this.sim, winner: this.winner });
-      if (d.phase !== 'end' || !this.o.polls) return;
+      if (d.phase !== 'end' || !this.o.polls || this.poll?.jump) return;
       this.poll = { until: this.G.time + POLL, next: null };
       for (const P of this.peers.values()) P.vote = {};
       this.polled();
@@ -504,12 +561,13 @@ export class Match {
       if (f.kind === 'bot') f.view.eye = (f.s.h < M.tall ? M.eyeLow : M.eye) * (f.twist?.size ?? 1);
       else if (f.alive && f.hp < rules.hp && G.time - f.hitT > rules.regenWait) f.hp = Math.min(rules.hp, f.hp + rules.regen * M.tick);
     }
-    if (G.match.phase === 'end') this.rest();
+    if (G.match.phase === 'end' || this.poll?.jump) this.rest();
   }
 
   everySecond(time) {
     if (this.ill > 60) { for (const id of this.bots.fill(0).removed) this.drop(id); this.balance(); } // geht seit einer halben Sekunde schief: neue Bots
     this.ill = 0;
+    this.crown();
     for (const P of [...this.peers.values()]) {
       P.bad = Math.max(0, P.bad - 5);
       if (!P.id ? time - P.since > HELLO : time - P.heard > DEAD) { this.kick(P, 'timeout'); continue; }
@@ -543,7 +601,7 @@ export class Match {
       if (!W.peer) W.track.push(p = fromFighter(f, this.sim, W.life));
       if (!p) continue; // gerade erst gestartet, noch kein eigener Zustand da
       p.idx = W.idx; p.hp = f.hp;
-      p.flags = (p.flags & ~(FLAG.safe | FLAG.away)) | FLAG.alive | (this.G.time < f.protect ? FLAG.safe : 0);
+      p.flags = (p.flags & ~(FLAG.safe | FLAG.away)) | FLAG.alive | (f.god || this.G.time < f.protect ? FLAG.safe : 0);
       W.sent[seq & 255] = p.t;
       list.push(p);
     }

@@ -1,4 +1,4 @@
-// Online-Modus. createNet({ bus, settings }) gibt { join, game, leave, rename, vote, dispose, rooms, state, room, at, link, ping }.
+// Online-Modus. createNet({ bus, settings }) gibt { join, game, leave, rename, vote, admin, dispose, rooms, state, room, at, link, ping }.
 // Was gerade los ist, steht im Ereignis 'net': { state, room, link, ping, error?, direct? }
 //   off         kein Server da, das Menü zeigt online gar nicht erst an
 //   ready       Server da, aber gerade in keiner Runde (error = Text, falls etwas schiefging)
@@ -18,6 +18,7 @@ const UPDATE = 'Das Spiel hat ein Update bekommen, lade die Seite neu.';
 const TEXT = {
   lost: 'Der Server antwortet nicht.', full: 'Der Raum ist voll.', busy: 'Gerade ist überall voll.', left: 'Abgebrochen.',
   version: UPDATE, old: UPDATE, map: 'Die Karte in diesem Raum kennt dein Spiel noch nicht, lade die Seite neu.',
+  kicked: 'Der Admin hat dich aus dem Raum geworfen.',
   timeout: 'Die Verbindung ist abgerissen.', idle: 'Du warst zu lange weg.', replaced: 'Du spielst schon in einem anderen Fenster.',
   closed: 'Der Server hat die Runde beendet.', limit: 'Für heute ist der Server voll ausgelastet, morgen geht es wieder.',
   // nur ohne Server, siehe client/direct.js
@@ -26,7 +27,7 @@ const TEXT = {
 };
 // Ohne Server heißt manches anders: Auch das Spiel des Gastgebers kann das alte sein, und dann hilft es nicht, die eigene Seite neu zu laden
 const PEER = { lost: TEXT.host, version: 'Ihr habt verschiedene Versionen vom Spiel. Ladet beide die Seite neu.' };
-const FINAL = new Set(['full', 'version', 'old', 'ahead', 'idle', 'replaced', 'closed', 'flood', 'garbage', 'limit']); // danach hat ein neuer Versuch keinen Sinn
+const FINAL = new Set(['kicked', 'full', 'version', 'old', 'ahead', 'idle', 'replaced', 'closed', 'flood', 'garbage', 'limit']); // danach hat ein neuer Versuch keinen Sinn
 const STUCK = 9e3, PATIENCE = 12e3, PAUSE = 600, QUICK = 3e3; // ms: Geduld beim Beitreten, nach einem Abriss insgesamt, zwischen zwei Versuchen, je Versuch
 
 const ALONE = 7; // Sekunden: So lange nach dem Einstieg sagen wir Bescheid, wenn in dem Raum niemand ist. Davor steht die Ansage der Spielart da, und mancher kommt nur kurz danach.
@@ -43,7 +44,7 @@ function codeOf(x) {
   return /\/|\w\.\w/.test(x) ? '' : cleanCode(x);
 }
 
-export function createNet({ bus, settings = {}, server, direct, link = wsLink, now = () => performance.now(), fetch = (...a) => globalThis.fetch(...a) } = {}) {
+export function createNet({ bus, settings = {}, server, direct, prove, link = wsLink, now = () => performance.now(), fetch = (...a) => globalThis.fetch(...a) } = {}) {
   let state = 'off', there = false, done = false;   // there: Server ist da, das wissen wir sicher
   let client = null, trying = null, G = null;       // trying: noch ohne welcome
   let room = '', who = {}, asked = {}, at = null, tagged = false; // at: was im Raum läuft, { map, rules }, nach jedem Umzug ein neues
@@ -103,6 +104,7 @@ export function createNet({ bus, settings = {}, server, direct, link = wsLink, n
     c.onclose = (why) => { settled(); no(fail(why)); };
     c.onwelcome = (w) => {
       settled(); use(c); there = true; ticket = keep({ room: code, token: w.token });
+      if (w.ask && prove) prove(code, w.ask).then((sig) => { if (sig) c.event('key', { sig }, true); }); // Unterschrieben wird der Raum, in den wir wollten, nicht der, den das Match nennt: Sonst könnte ein Gastgeber sie woanders einlösen
       c.onclose = (why) => dropped(c, why);
       c.onwelcome = move; // kommt es noch einmal, ist der Raum umgezogen
       if (who.name !== name) c.event('rename', { name: who.name }); // inzwischen umbenannt
@@ -227,6 +229,8 @@ export function createNet({ bus, settings = {}, server, direct, link = wsLink, n
     rename(name) { who.name = cleanName(name); client?.event('rename', { name: who.name }); },
     // Stimme für die nächste Runde, { map } oder { rules } oder beides. '' nimmt sie zurück. Der Stand kommt als Ereignis 'votes', siehe server/match.js.
     vote({ map, rules } = {}) { client?.event('vote', { map, rules }); },
+    // Admin-Panel: ein Befehl ans Match, siehe server/admin.js. Gehört uns der Raum nicht, passiert nichts.
+    admin(cmd) { client?.event('admin', cmd, true); },
 
     leave() {
       const was = state;

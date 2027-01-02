@@ -249,7 +249,7 @@ check('Säubern: Einzelheiten, an denen Punkte und Leben hängen', () => {
   assert.deepEqual(clean.hit({ ...h, tags: ['noscope', 'noscope', 'direct', 'noscope', 'quatsch'] }).tags, ['noscope', 'direct'], 'jeder Zusatz bringt Punkte, also nur einmal');
   assert.deepEqual(clean.hit({ ...h, tags: ['direct', 'airshot'] }).tags, ['direct', 'airshot'], 'in der Reihenfolge stehen sie auch auf dem Bildschirm');
   for (const tags of [null, undefined, 5, 'noscope', {}, [null, ['direct'], {}]]) assert.deepEqual(clean.hit({ ...h, tags }).tags, []);
-  for (const dmg of [-1, 401, NaN, '20', null, undefined]) assert.throws(() => clean.hit({ ...h, dmg }), String(dmg));
+  for (const dmg of [-1, 801, NaN, '20', null, undefined]) assert.throws(() => clean.hit({ ...h, dmg }), String(dmg));
   for (const to of ['', 5, null, undefined, {}, 'x'.repeat(13)]) assert.throws(() => clean.hit({ ...h, to }), String(to));
   for (const slot of [-1, 5, 1.5, '0', null, undefined]) assert.throws(() => clean.hit({ ...h, slot }), String(slot));
   assert.equal(clean.hit({ ...h, head: 1 }).head, false);

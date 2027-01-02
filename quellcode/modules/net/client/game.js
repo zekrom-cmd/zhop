@@ -63,7 +63,7 @@ export function createNetGame({ client, map, world, weapons, bus, rng = Math.ran
     if (others.has(c.id)) remove(others.get(c.id));
     const f = G.add({ id: c.id, name: c.name, kind: 'net', skin: c.skin, bot: c.bot });
     // nt: gezeigte Zeit, ahead: wie weit geraten, seen: Ankunft der letzten Probe. ex..ez, ew, ep: Abweichung nach falsch Geratenem, sx..sz: Tempo, mit dem sie sich ändert. py: Höhe ohne Abweichung
-    const W = { id: c.id, f, idx: c.idx, life: c.life, track: new Track(), delay: new Delay(), nt: null, ahead: 0, seen: 0, fresh: false, ex: 0, ey: 0, ez: 0, sx: 0, sy: 0, sz: 0, ew: 0, ep: 0, py: 0, queue: [] };
+    const W = { id: c.id, f, idx: c.idx, life: c.life, track: new Track(world), delay: new Delay(), nt: null, ahead: 0, seen: 0, fresh: false, ex: 0, ey: 0, ez: 0, sx: 0, sy: 0, sz: 0, ew: 0, ep: 0, py: 0, queue: [] };
     f.yaw = c.yaw;
     others.set(c.id, W); byIdx.set(c.idx, W);
     tally(c.s);
@@ -272,6 +272,14 @@ export function createNetGame({ client, map, world, weapons, bus, rng = Math.ran
     push(d) { if (d.from) bus.emit('push', named(d)); else push(me.s, d.x, d.y, d.z); }, // ohne from: das Paket ist geplatzt oder die Kartoffel hochgegangen, das wirft wie offline auch den hoch, der noch geschützt ist
     ladder(d) { bus.emit('ladder', named(d)); },
     call(d) { bus.emit('call', named(d)); },
+    // Was der Admin eingestellt hat, immer der ganze Stand: { rules, boss, fill, level, god: [ids] }. Ohne Admin (offene Runde) kommt es nie.
+    admin(d) {
+      G.law.set(d.rules);
+      client.welcome.level = d.level; // so schwer sind die Bots jetzt, das wollen die Stempel wissen
+      for (const f of G.fighters) f.god = d.god.includes(f === me ? myId : f.id);
+      G.admin = { ...d, boss: local(d.boss), god: d.god.map(local) };
+      bus.emit('admin', G.admin);
+    },
     parcel({ s, ...d }) {
       const e = named(d);
       s?.forEach(tally);

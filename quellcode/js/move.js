@@ -101,7 +101,7 @@ export function step(s, inp, dt, W, ev = NOOP) {
     if (H.t < 1 && H.ny >= M.walk) {
       const away = s.vx * H.nx + s.vy * H.ny + s.vz * H.nz;
       // Wer schnell über eine Kante oder Rampe kommt, hebt ab. Beim normalen Laufen klebt man. Oben an einer Treppe (unsichtbare Schräge oder treppe: true) auch bei 45 Grad, Schanzen tragen dagegen schon im Lauf.
-      if (away < ((s.brush?.clip || s.brush?.treppe) && was && s.vy > 2 && speedOf(s) < M.run * 1.13 ? 11 : was && speedOf(s) < M.run * 1.12 ? 4.6 : 1.4)) {
+      if (away < ((s.brush?.clip || s.brush?.treppe) && was && s.vy > 2 && speedOf(s) < M.run * W.pace * 1.13 ? 11 : was && speedOf(s) < M.run * W.pace * 1.12 ? 4.6 : 1.4)) {
         on = true;
         s.gx = H.nx; s.gy = H.ny; s.gz = H.nz; s.brush = H.brush;
         s.y -= reach * H.t;
@@ -159,7 +159,7 @@ export function step(s, inp, dt, W, ev = NOOP) {
       s.vx *= (hs + add) / hs; s.vz *= (hs + add) / hs;
     }
     if (!perfect && flown) s.chain = 0; // „am Stück“ heißt ohne Fehlversuch dazwischen. Treppen und steile Rampen rauf ist der Flug für einen perfekten Hop zu kurz, das reißt nicht ab
-    s.vy = M.jump + Math.max(0, on ? s.vy : 0) * 0.55; // Rampen geben Extrahöhe
+    s.vy = M.jump * W.leap + Math.max(0, on ? s.vy : 0) * 0.55; // Rampen geben Extrahöhe
     s.ground = false; s.hopped = true; s.tap = false; s.sliding = false;
     s.leftT = s.time; s.noStick = s.time + 0.05;
     jumped = true;
@@ -191,8 +191,8 @@ export function step(s, inp, dt, W, ev = NOOP) {
       const drag = down > 0.05 ? 0.12 : 1;
       const v2 = Math.max(0, v - (v * M.slideFriction + M.slideDrag) * drag * dt);
       if (v > 0) { s.vx *= v2 / v; s.vz *= v2 / v; }
-      s.vx += s.gx * s.gy * M.gravity * dt;
-      s.vz += s.gz * s.gy * M.gravity * dt;
+      s.vx += s.gx * s.gy * M.gravity * W.pull * dt;
+      s.vz += s.gz * s.gy * M.gravity * W.pull * dt;
       if (wish) turnTo(s, wx, wz, M.slideTurn * dt);
     } else {
       if (s.time - s.landT > M.grace || s.airBefore < 0.2) {
@@ -203,13 +203,13 @@ export function step(s, inp, dt, W, ev = NOOP) {
           s.vx *= k; s.vz *= k;
         }
       }
-      accelerate(s, wx, wz, wish * (s.h < M.tall ? M.crouch : M.run * s.speedMul), M.accel, dt);
+      accelerate(s, wx, wz, wish * W.pace * (s.h < M.tall ? M.crouch : M.run * s.speedMul), M.accel, dt);
     }
     s.vy = -(s.gx * s.vx + s.gz * s.vz) / s.gy;
     groundMove(s, dt, W, ev);
   } else {
-    if (!s.run && wish) airMove(s, inp, wx, wz, wish, dt);
-    const g = s.run ? 0 : M.gravity * (s.hook ? 0.45 : 1);
+    if (!s.run && wish) airMove(s, inp, wx, wz, wish, dt, W.pace);
+    const g = s.run ? 0 : M.gravity * W.pull * (s.hook ? 0.45 : 1);
     s.vy -= g * dt / 2;
     s.fall = -s.vy;
     slide(s, dt, W, true, wx, wz, ev);
@@ -259,7 +259,7 @@ function turnTo(s, wx, wz, max) {
   s.vx = x;
 }
 
-function airMove(s, inp, wx, wz, wish, dt) {
+function airMove(s, inp, wx, wz, wish, dt, pace) {
   const v = speedOf(s);
   // Beim Surfen hältst du die Taste zur Schräge. Direkt nach dem Absprung zählt das nicht, sonst wäre der Schwung sofort weg.
   if (s.time - s.surfOff < 0.35 && wx * s.surfX + wz * s.surfZ < 0) return;
@@ -284,7 +284,7 @@ function airMove(s, inp, wx, wz, wish, dt) {
   const dot = v > 0.1 ? (s.vx * wx + s.vz * wz) / v : 1;
   // Kurz nach einem Walljump bremst Gegenlenken kaum, damit du dich in Ruhe umdrehen kannst.
   const stop = s.time - s.jumpWallT < 0.45 ? 0.35 : M.airStop;
-  accelerate(s, wx, wz, M.run * wish, dot < 0 ? stop : M.airAccel, dt);
+  accelerate(s, wx, wz, M.run * pace * wish, dot < 0 ? stop : M.airAccel, dt);
   if (v > 0.5 && dot > 0) {
     // W: Die Flugbahn folgt dem Blick, Tempo bleibt gleich.
     const v2 = speedOf(s), k = M.control * dot * dot * dt * wish;
@@ -351,7 +351,7 @@ function wallJump(s, n, wx, wz, wish, W, ev) {
   s.wallCount = sameWall(s.lastWall, n, s) ? s.wallCount + 1 : 0;
   const up = [1, 0.72, 0.4, 0.12, 0][Math.min(4, s.wallCount)];
   s.vx = vx; s.vz = vz;
-  s.vy = Math.max(M.wallUp * up + Math.max(0, s.vy) * 0.2, s.vy);
+  s.vy = Math.max(M.wallUp * W.leap * up + Math.max(0, s.vy) * 0.2, s.vy);
   s.lastWall = { x: n.x, z: n.z, px: s.x, pz: s.z };
   s.jumpWallT = s.time; s.padFree = -9; s.tap = false; s.hopped = true; s.wallT = -9; s.bumpT = -9;
   s.mantle = null;
@@ -372,7 +372,7 @@ function wallRun(s, inp, dt, W, wall, sy, cy, ev) {
       const H = W.box(s.x, s.y, s.z, 0, -0.9, 0, M.r, s.h);
       if (H.t < 1 && H.ny >= M.walk) return; // so knapp über dem Boden lohnt es nicht
     }
-    if (climbs(s, W, wall, sy, cy, Math.max(0, s.vy) ** 2 / (2 * M.gravity))) return;
+    if (climbs(s, W, wall, sy, cy, Math.max(0, s.vy) ** 2 / (2 * M.gravity * W.pull))) return;
     s.run = { x: wall.x, z: wall.z, t: s.time, side: Math.sign(cy * wall.x - sy * wall.z) || 1 };
     s.hopped = true;
     ev('wallrun', s.run.side);
@@ -394,9 +394,9 @@ function wallRun(s, inp, dt, W, wall, sy, cy, ev) {
   const v2 = Math.max(kept, Math.min(M.wallSpeed, kept + 15 * dt));
   tx *= v2 / v; tz *= v2 / v;
   s.vx = tx - R.x * 0.7; s.vz = tz - R.z * 0.7; // leicht an die Wand drücken
-  if (s.vy > 0) s.vy -= M.gravity * 0.62 * dt;
+  if (s.vy > 0) s.vy -= M.gravity * W.pull * 0.62 * dt;
   else if (age < 0.95) s.vy += (-0.5 - s.vy) * Math.min(1, 11 * dt);
-  else s.vy -= M.gravity * 0.4 * dt;
+  else s.vy -= M.gravity * W.pull * 0.4 * dt;
   s.wall = { x: R.x, z: R.z, gap: 0, brush: H.brush };
   s.wallT = s.time;
 }
@@ -559,7 +559,7 @@ function ledge(s, nx, ny, nz, W, wx, wz, ev) {
   }
   const fresh = s.time - s.bumpT < M.bump, vx = fresh ? s.bumpX : s.vx, vz = fresh ? s.bumpZ : s.vz;
   const into = vx * ix + vz * iz, sx = vx - ix * into, sz = vz - iz * into, side = len2(sx, sz);
-  const up = Math.max(s.vy, Math.sqrt(2 * M.gravity * (dh + 0.1))), t = (up - Math.sqrt(up * up - 2 * M.gravity * dh)) / M.gravity;
+  const up = Math.max(s.vy, Math.sqrt(2 * M.gravity * W.pull * (dh + 0.1))), t = (up - Math.sqrt(up * up - 2 * M.gravity * W.pull * dh)) / (M.gravity * W.pull);
   // Bis du oben bist, ist die Wand schon zu Ende? Dann nur daran vorbei.
   if (side > 2 && !edgeAbove({ x: s.x + sx * t, y: s.y, z: s.z + sz * t, h: s.h }, ix, iz, W)) return false;
   // Aus dem Stand oder langsam kommst du mit etwas Schwung oben an, aber nur, wenn du auch zur Wand willst.

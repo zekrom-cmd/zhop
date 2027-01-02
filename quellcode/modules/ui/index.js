@@ -265,6 +265,8 @@ export function createUI({ root, bus, settings, maps = [], weapons = [], skins =
     return resume();
   };
   ui.scroll = (px) => nav.scroll(px);
+  // Macht in der Pause die Tafel „Admin“ auf und zu und sagt, was sie jetzt ist: 'auf' oder 'zu'. false = kein Recht (d.admin vom letzten ui.update) oder keine Pause
+  ui.admin = () => { if (mode !== 'pause' || !cx.admin) return false; menu.admin(); return menu.open?.id === 'admin' ? 'auf' : 'zu'; };
   PAD.keys = settings.padKeys;
   const device = () => { el.classList.toggle('pad', PAD.on); cx.onDevice?.(); menu.refresh(); };
   bus.on('device', device); device();
@@ -279,6 +281,7 @@ export function createUI({ root, bus, settings, maps = [], weapons = [], skins =
     cx.byId.clear();
     for (const f of d.fighters ?? []) { cx.byId.set(f.id, f); names.set(f.id, f.name); }
     if (d.match?.phase === 'play') cx.live = cx.net?.state === 'online'; // für die Endtafel: Wir waren dabei, als die Runde zu Ende ging
+    menu.power(d);
     if (mode === 'end') end.update(dt, d);
     // Was hier läuft, ist im Menü nicht mehr neu. Kurse haben keine Spielart.
     if (mode === 'game' && d.me && !other && notePlayed(cx.progress, cx.mapId, kind(maps.find((m) => m.id === cx.mapId)) === 'kampf' ? cx.rules : '', d.map?.day)) cx.saveProgress();

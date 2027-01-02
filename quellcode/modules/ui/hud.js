@@ -233,9 +233,9 @@ export function createHud(cx) {
       const s = me?.s, hud = d.hud, alive = !!me?.alive, timed = d.match?.timed !== false;
 
       /* Leben */
-      const left = me ? Math.max(0, Math.ceil(me.hp)) : 0;
-      text(hpNum, String(left)); on(hp, 'knapp', left <= 30); on(hp, 'schutz', alive && me.protect > now);
-      const k = `scaleX(${(left / 100).toFixed(3)})`;
+      const left = me ? Math.max(0, Math.ceil(me.hp)) : 0, full = d.hpMax ?? 100;
+      text(hpNum, String(left)); on(hp, 'knapp', left <= 0.3 * full); on(hp, 'schutz', alive && me.protect > now);
+      const k = `scaleX(${Math.min(1, left / full).toFixed(3)})`;
       css(hpNow, 'transform', k); css(hpGone, 'transform', k);
       // Was ein Kill auf einen Schlag bringt, steht kurz grün daneben. Die langsame Heilung schafft in einem Bild viel weniger.
       const more = alive && hpWas > 0 ? me.hp - hpWas : 0;
@@ -330,7 +330,7 @@ export function createHud(cx) {
       /* Rand und Trefferrichtung. Treffer blitzen kurz, ab 30 Leben schlägt der Rand wie ein Herz (style.js). */
       flash = settings.flashes === false ? 0 : Math.max(0, flash - dt * 2.4);
       css(rim, 'visibility', flash > 0.01 ? 'inherit' : 'hidden'); css(rim, 'opacity', flash.toFixed(2));
-      on(pulse, 'an', alive && left <= 30); on(pulse, 'ruhig', settings.flashes === false);
+      on(pulse, 'an', alive && left <= 0.3 * full); on(pulse, 'ruhig', settings.flashes === false);
       for (const m of marks) {
         if (m.left <= 0) continue;
         m.left -= dt;

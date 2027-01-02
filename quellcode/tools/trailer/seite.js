@@ -1,6 +1,7 @@
 // Läuft in der Seite des Spiels: spielt eine Szene nach festem Band ab, Bild für Bild. Zeit kommt nur aus bild(), Zufall nur aus zufall.js.
 import { strom, TASTEN, lies, packe } from './zufall.js';
 import { THREE } from '../../js/lib.js';
+import { KISTE } from './kiste.js';
 
 const H = globalThis.HOPS, FPS = 60, TICK = 1 / 128, $ = (s) => document.querySelector(s);
 const deko = strom(1), spiel = strom(1), lerp = (a, b, k) => a + (b - a) * k, clamp = (x, a, b) => Math.min(b, Math.max(a, x)), weich = (x) => { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); };
@@ -18,7 +19,7 @@ body.tr-aussen .hu:not(#tr),body.tr-aussen .hu:not(#tr) *{visibility:hidden!impo
 let art = 'bild';
 export function auf(o = {}) {
   art = o.art ?? 'bild';
-  document.head.append(Object.assign(document.createElement('style'), { textContent: CSS }));
+  document.head.append(Object.assign(document.createElement('style'), { textContent: KISTE + CSS }));
   document.body.append(Object.assign(document.createElement('div'), { id: 'tr', className: 'hu' }), Object.assign(document.createElement('div'), { id: 'tr-dunkel' }));
   H.input.lock = async () => true; // kein Mausfang, kein Hinweis darauf
   if (H.tips) H.tips.update = () => {}; if (H.coach) H.coach.update = () => {};

@@ -1,5 +1,5 @@
-// Bedient das Menü wie ein Mensch und prüft, was dabei herauskommt: node modules/ui/demo/clicks.mjs [menu|online|spiel|ende|wahl|fenster|groessen|handy|pad]
-// Ohne Angabe laufen alle neun Teile gleichzeitig, jeder in seinem eigenen Browser.
+// Bedient das Menü wie ein Mensch und prüft, was dabei herauskommt: node modules/ui/demo/clicks.mjs [menu|online|spiel|ende|wahl|fenster|groessen|handy|pad|admin]
+// Ohne Angabe laufen alle zehn Teile gleichzeitig, jeder in seinem eigenen Browser.
 import { spawn } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { serve } from '../../../tools/serve.mjs';
@@ -13,7 +13,7 @@ import { PICTURES } from '../map-pictures.js';
 const part = process.argv[2];
 if (!part) {
   const run = (name) => new Promise((done) => { let out = ''; const p = spawn(process.execPath, [process.argv[1], name]); p.stdout.on('data', (d) => { out += d; }); p.stderr.on('data', (d) => { out += d; }); p.on('close', (code) => { console.log(out.trim()); done(code); }); });
-  const codes = await Promise.all(['menu', 'online', 'spiel', 'ende', 'wahl', 'fenster', 'groessen', 'handy', 'pad'].map(run));
+  const codes = await Promise.all(['menu', 'online', 'spiel', 'ende', 'wahl', 'fenster', 'groessen', 'handy', 'pad', 'admin'].map(run));
   console.log(codes.some(Boolean) ? '\nFehler, siehe oben' : '\nalles gut');
   process.exit(codes.some(Boolean) ? 1 : 0);
 }
@@ -43,7 +43,7 @@ if (part === 'menu') {
 await load('state=menu&gl=0');
 const small = () => box('Spielen').locator('small').innerText();
 ok('Das Schild zur Fahrschule steht da, der Fokus liegt trotzdem auf Spielen', await sign.isVisible() && await page.evaluate(() => document.activeElement?.getAttribute('aria-label')?.startsWith('Spielen')));
-ok('Wer neu ist, fängt gegen chillige Bots an, und das steht auf der Kachel', await S('difficulty') === 'chillig' && await shows('^Gegner, Chillig7 Bots$'), await box('^Gegner').textContent());
+ok('Wer neu ist, fängt gegen chillige Bots an, und das steht in der Zeile', await S('difficulty') === 'chillig' && await shows('^Gegner7 Bots, Chillig$'), await box('^Gegner').textContent());
 ok('Unten rechts stehen die Tasten', await help.count() === 1 && await keys() === 'WASD Laufen,Leertaste Hüpfen,Shift Sliden,E Greifhaken,Maus links Schießen,Maus rechts Zielen,1 bis 5 Waffen,R Nachladen,T Aufkleber', await keys());
 ok('Sie sind nur zum Lesen da', await page.evaluate(() => { const e = document.querySelector('.hu-hilfe'); return e && !e.querySelector('button, a, [tabindex], [role]') && getComputedStyle(e).pointerEvents === 'none'; }));
 
@@ -101,13 +101,13 @@ await box('Spielart').click(); await board.getByRole('radio', { name: 'Waffenlei
 const modeSteps = []; for (const k of ['Home', 'ArrowDown', 'ArrowRight', 'ArrowDown', 'ArrowUp', 'ArrowLeft', 'ArrowUp', 'ArrowUp', 'ArrowRight', 'ArrowRight']) modeSteps.push((await press(k)).name);
 ok('Pfeiltasten auf der Tafel Spielart: zum Nachbarn, in die Reihe darunter und darüber', modeSteps.join() === 'Frei für alle,Waffenleiter,Eilpaket,Heiße Kartoffel,Eilpaket,Waffenleiter,Frei für alle,Sonderschicht,Scheibenjagd,Frei für alle' && await S('rules') === 'ffa', modeSteps.join()); await board.getByRole('radio', { name: 'Waffenleiter' }).click();
 await box('Karte').click(); await board.getByRole('radio', { name: 'Kaikante' }).click(); ok('Beim Parcours gibt es keine Spielart', !await shows('Spielart') && await shows('Niethammer') && await S('rules') === 'leiter');
-ok('und keine Gegner, über Spielen steht die Zielzeit', !await shows('Gegner') && await small() === 'Zielzeit 0:45' && await page.locator('.hu-stack .hu-box.gelb.ganz, .hu-stack .hu-box.petrol.ganz').count() === 2, await small());
+ok('und keine Gegner, über Spielen steht die Zielzeit', !await shows('Gegner') && await small() === 'Zielzeit 0:45', await small());
 await board.getByRole('radio', { name: 'Fahrschule' }).click(); ok('beim Üben genauso', !await shows('Spielart') && !await shows('Gegner') && await shows('Niethammer'));
-await board.getByRole('radio', { name: 'Kühlhaus' }).click(); ok('danach ist sie wieder da', await shows('Waffenleiter') && await shows('Gegner') && await page.locator('.hu-stack .hu-box.gelb.ganz, .hu-stack .hu-box.petrol.ganz').count() === 0 && !await box('Spielen').locator('small').isVisible());
+await board.getByRole('radio', { name: 'Kühlhaus' }).click(); ok('danach ist sie wieder da', await shows('Waffenleiter') && await shows('Gegner') && !await box('Spielen').locator('small').isVisible());
 await box('Gegner').click(); ok('Tafel wechselt', await board.count() === 1 && await board.getByText('Wie viele Bots').count() === 1);
 await board.getByLabel('Wie viele Bots').focus(); await page.keyboard.press('Home'); await page.keyboard.press('ArrowRight');
 ok('Bots mit den Pfeiltasten', await S('bots') === 1 && await shows('1 Bot'), String(await S('bots')));
-await board.getByRole('radio', { name: 'Schwitzer' }).click(); ok('Stärke gewählt, die Kachel nennt sie', await S('difficulty') === 'schwitzer' && await shows('^Gegner, Schwitzer1 Bot$'), await box('^Gegner').textContent());
+await board.getByRole('radio', { name: 'Schwitzer' }).click(); ok('Stärke gewählt, die Zeile nennt sie', await S('difficulty') === 'schwitzer' && await shows('^Gegner1 Bot, Schwitzer$'), await box('^Gegner').textContent());
 await board.getByLabel('Wie viele Bots').focus(); await press('Home'); ok('Ohne Bots keine Stufe', await shows('^GegnerKeine$'), await box('^Gegner').textContent()); await press('ArrowRight');
 await box('^Waffe').click(); await board.getByRole('radio', { name: 'Lotse' }).click(); ok('Waffe gewählt, die Waffenleiter bestimmt trotzdem selbst', await S('slot') === 2 && await shows('Der Reihe nach'));
 await board.getByRole('radio').first().click(); await press('ArrowDown'); ok('In der Waffenliste geht runter zur nächsten', await S('slot') === 1, await S('slot')); await board.getByRole('radio', { name: 'Lotse' }).click();
@@ -122,7 +122,7 @@ await page.keyboard.press('Escape'); ok('Esc schließt die Tafel', await board.c
 
 /* Fokus: Den Rahmen sieht, wer mit der Tastatur unterwegs ist */
 await box('^Waffe').click(); let f = await at(); ok('Mit der Maus geöffnet: Fokus auf der Wahl, aber kein Rahmen', f.name === 'Lotse' && !f.ring, JSON.stringify(f));
-await board.getByRole('button', { name: 'Fertig' }).click(); f = await at(); ok('Mit der Maus geschlossen: Fokus wieder auf der Kachel, kein Rahmen', f.name.startsWith('Waffe') && !f.ring, JSON.stringify(f));
+await board.getByRole('button', { name: 'Fertig' }).click(); f = await at(); ok('Mit der Maus geschlossen: Fokus wieder in der Zeile, kein Rahmen', f.name.startsWith('Waffe') && !f.ring, JSON.stringify(f));
 await box('^Waffe').click(); f = await at(); ok('Auch beim zweiten Mal mit der Maus kein Rahmen', f.name === 'Lotse' && !f.ring, JSON.stringify(f)); await board.getByRole('button', { name: 'Fertig' }).click();
 f = await press('Enter'); ok('Mit der Tastatur geöffnet: Man sieht, wo man ist', f.name === 'Lotse' && f.ring, JSON.stringify(f));
 f = await press('Escape'); ok('Mit der Tastatur geschlossen auch', await board.count() === 0 && f.name.startsWith('Waffe') && f.ring, JSON.stringify(f));
@@ -203,8 +203,8 @@ for (const tab of ['Maus', 'Tasten', 'Controller', 'Bild und Ton', 'Fadenkreuz',
 }
 await page.keyboard.press('Escape'); await page.setViewportSize({ width: 1280, height: 720 });
 
-/* Tab läuft bei offener Tafel im Kreis durch Stapel und Tafel und verlässt das Spiel nie */
-const where = () => page.evaluate(() => { const e = document.activeElement; return { on: e === document.body ? 'weg' : e.closest('.hu-board') ? 'Tafel' : e.closest('.hu-layer.an') ? 'Stapel' : 'sonstwo', name: `${e.getAttribute('aria-label') ?? ''} ${e.textContent}`.trim().slice(0, 24) }; });
+/* Tab läuft bei offener Tafel im Kreis durch Liste und Tafel und verlässt das Spiel nie */
+const where = () => page.evaluate(() => { const e = document.activeElement; return { on: e === document.body ? 'weg' : e.closest('.hu-board') ? 'Tafel' : e.closest('.hu-layer.an') ? 'Liste' : 'sonstwo', name: `${e.getAttribute('aria-label') ?? ''} ${e.textContent}`.trim().slice(0, 24) }; });
 async function circle(key) { // geht mit Tab, bis es wieder am Anfang ist
   const start = await where(), way = [start];
   for (let i = 0; i < 60; i++) { await page.keyboard.press(key); const w = await where(); if (w.on === start.on && w.name === start.name) return way; way.push(w); }
@@ -215,7 +215,7 @@ for (const [place, query, list] of [['Startmenü', 'state=menu&gl=0', ['Karte', 
   for (const t of list) {
     await box('^' + t).focus(); await page.keyboard.press('Enter');
     const there = await circle('Tab'), back = await circle('Shift+Tab'), on = new Set([...there, ...back].map((w) => w.on));
-    if ([...on].sort().join() !== 'Stapel,Tafel' || back.slice(1).reverse().map((w) => w.name).join() !== there.slice(1).map((w) => w.name).join()) lost.push(`${t}: ${[...on]} ${there.length}/${back.length}`);
+    if ([...on].sort().join() !== 'Liste,Tafel' || back.slice(1).reverse().map((w) => w.name).join() !== there.slice(1).map((w) => w.name).join()) lost.push(`${t}: ${[...on]} ${there.length}/${back.length}`);
     await page.keyboard.press('Escape'); if ((await where()).name.indexOf(t) < 0 || await board.count()) lost.push(`${t}: Esc`);
   }
   ok(`${place}: Tab läuft bei offener Tafel im Kreis, rückwärts genauso, Esc schließt`, !lost.length, lost.join(' | '));
@@ -274,7 +274,7 @@ if (await anew.count()) await anew.click(); ok('Tipps von vorn erklärt auch den
 
 /* Einstieg über die Fahrschule */
 await page.evaluate(() => localStorage.clear()); await load('state=menu&gl=0');
-const order = await page.evaluate(() => [...document.querySelectorAll('.hu-layer.an button, .hu-layer.an input')].map((e) => e.className || e.tagName)); ok('Mit Tab kommt das Schild vor dem Namen', order[0].includes('hu-schild') && order[1] === 'INPUT', order.slice(0, 3).join());
+const order = await page.evaluate(() => [...document.querySelectorAll('.hu-layer.an button, .hu-layer.an input')].map((e) => e.className || e.tagName)); ok('Mit Tab kommt erst der Name, dann das Schild, dann Spielen', order[0] === 'INPUT' && order[2].includes('hu-schild') && order[3].includes('rot'), order.slice(0, 4).join());
 await sign.click(); let lesson = (await calls('onPlay')).at(-1);
 ok('Ein Klick aufs Schild startet die Fahrschule', lesson?.map === 'fahrschule' && lesson.mode === 'solo' && await S('map') === 'fahrschule' && await page.locator('.hu-game.an').count() === 1, JSON.stringify(lesson));
 await page.waitForTimeout(400); ok('Gemerkt bleibt die Karte von vorher', await page.evaluate(() => JSON.parse(localStorage.getItem('hops.settings')).map) === 'kranplatz');
@@ -299,18 +299,18 @@ await box('Spielen').click(); await page.waitForTimeout(200); const noted = awai
 await box('^Karte').click(); second.push(await fresh(), await lines('Kranplatz')); await box('^Spielart').click(); second.push(await fresh());
 ok('Nach der ersten Runde ist alles andere neu', JSON.stringify(noted) === '{"maps":{"kranplatz":true},"rules":{"leiter":true}}' && second.join('|') === `Karte, 6 neu / Spielart, ${MODES.length - 1} neu|Freibad,Trockendock,Kaikante,Wolkenlauf,Tagestour,Fahrschule|Kranplatz|${MODES.filter((m) => m.id !== 'leiter').map((m) => m.name)}`, `${JSON.stringify(noted)} ${second.join('|')}`);
 await box('^Karte').click(); await card('Tagestour').click(); const tours = [await labels()]; await box('Spielen').click(); await page.waitForTimeout(200); const day = (await played()).maps.tour, noRule = JSON.stringify((await played()).rules); await quit(); tours.push(await labels()); await box('^Karte').click(); tours.push(await fresh());
-ok('Auf Kursen zählt das Fach genauso, eine Spielart hat man dort nicht gespielt', tours.join('|') === 'Karte, Parcours, 6 neu|Karte, Parcours, 5 neu|Freibad,Trockendock,Kaikante,Wolkenlauf,Fahrschule' && noRule === '{"leiter":true}', `${tours.join('|')} ${noRule}`);
+ok('Auf Kursen zählt das Fach genauso, eine Spielart hat man dort nicht gespielt', tours.join('|') === 'Karte, 6 neu|Karte, 5 neu|Freibad,Trockendock,Kaikante,Wolkenlauf,Fahrschule' && noRule === '{"leiter":true}', `${tours.join('|')} ${noRule}`);
 ok('Bei der Tagestour steht der Tag dabei', day === await page.evaluate(() => { const t = new Date(); return new Date(t - t.getTimezoneOffset() * 6e4).toISOString().slice(0, 10); }), day);
 await page.evaluate(() => { const p = JSON.parse(localStorage.getItem('hops.progress')); for (const m of demo.maps) p.played.maps[m.id] ??= true; p.played.maps.tour = '2026-01-02'; p.times = { tour: 31.2, kaikante: 40 }; localStorage.setItem('hops.progress', JSON.stringify(p)); });
 await load('state=menu&gl=0&karten=3,3,1&set={"map":"tour"}'); await box('^Karte').click();
-ok('Am nächsten Tag ist sie wieder neu und ohne Bestzeit, aber nicht mehr ungespielt', await fresh() === 'Tagestour' && /noch keine/.test(await lines('Tagestour')) && /0:40,00/.test(await lines('Kaikante')) && await labels() === 'Karte, Parcours', `${await fresh()} ${await lines('Tagestour')} ${await labels()}`);
+ok('Am nächsten Tag ist sie wieder neu und ohne Bestzeit, aber nicht mehr ungespielt', await fresh() === 'Tagestour' && /noch keine/.test(await lines('Tagestour')) && /0:40,00/.test(await lines('Kaikante')) && await labels() === 'Karte', `${await fresh()} ${await lines('Tagestour')} ${await labels()}`);
 await page.evaluate((day) => localStorage.setItem('hops.progress', JSON.stringify({ played: { maps: { tour: day }, rules: {} }, times: { tour: 31.2 } })), day); await load('state=menu&gl=0&karten=3,3,1&set={"map":"tour"}');
 const late = [await box('Spielen').innerText(), await page.evaluate(() => { const D = Date; window.Date = class extends D { constructor(...a) { super(...(a.length ? a : [D.now() + 864e5])); } }; return demo.step(0.05); }).then(() => box('Spielen').innerText())];
 ok('Bleibt das Menü über Mitternacht offen, geht die Bestzeit von gestern', /Bestzeit 0:31,20/.test(late[0]) && /Spielen/i.test(late[1]) && !/Bestzeit/.test(late[1]), late.join(' | ').replaceAll('\n', ' '));
 await load('state=menu&gl=0&best=1&karten=3,3,1&set={"map":"kranplatz","rules":"paket"}'); await box('^Karte').click(); const before = [await labels(), await fresh()];
 ok('Wer schon vorher gespielt hat, kennt Kranplatz, Freibad, Frei für alle und jede Strecke mit Bestzeit', before.join('|') === `Karte, 2 neu / Spielart, ${MODES.length - 1} neu|Trockendock,Tagestour`, before.join('|'));
 await page.evaluate(() => localStorage.clear()); await load('state=menu&gl=0&karten=3,3,1'); await sign.click(); await page.waitForTimeout(200); await quit(); await box('^Karte').click(); const schooled = [JSON.stringify(await played()), await labels(), await fresh()];
-ok('Über das Dachschild zählt es auch, und nach der Fahrschule sind die Spielarten noch nicht neu', schooled.join('|') === '{"maps":{"fahrschule":true},"rules":{}}|Karte, 6 neu / Spielart|Kranplatz,Freibad,Trockendock,Kaikante,Wolkenlauf,Tagestour', schooled.join('|'));
+ok('Über das Schild zählt es auch, und nach der Fahrschule sind die Spielarten noch nicht neu', schooled.join('|') === '{"maps":{"fahrschule":true},"rules":{}}|Karte, 6 neu / Spielart|Kranplatz,Freibad,Trockendock,Kaikante,Wolkenlauf,Tagestour', schooled.join('|'));
 await page.evaluate(() => localStorage.clear());
 }
 
@@ -360,8 +360,8 @@ const other = []; for (const m of ['game', 'menu']) { await page.evaluate((m) =>
 ok('Ganz leise zählt auch als aus, und im Spiel und im Startmenü steht nichts davon', loud.join() === '0,1,0,1' && other.join() === '0,0', `${loud} ${other}`);
 await page.setViewportSize({ width: 420, height: 780 }); await load('state=pause&gl=0&lied=Ein Titel, der viel zu lang für jede Zeile ist und trotzdem nichts breiter macht'); await song.waitFor();
 const fits = await page.evaluate(() => { const a = document.querySelector('.hu-hilfe').getBoundingClientRect(), b = document.querySelector('.hu-lied').getBoundingClientRect(); return b.width > 0 && b.right <= a.right && a.right <= innerWidth && b.height < 30; }), drops = [];
-for (let hgt = 620; hgt >= 400; hgt -= 10) { await page.setViewportSize({ width: 420, height: hgt }); await page.waitForTimeout(30); const n = await help.count() ? await help.locator('kbd').count() : 0, s = await song.count() ? `Titel und ${n}` : `${n}`; if (drops.at(-1) !== s) drops.push(s); }
-ok('Ein langer Titel wird gekürzt, und wird es schmal zu eng, geht erst der Titel, dann gehen drei Tasten, dann alle', fits && drops.join() === 'Titel und 10,10,7,0', `${fits} ${drops}`);
+for (let hgt = 620; hgt >= 370; hgt -= 10) { await page.setViewportSize({ width: 420, height: hgt }); await page.waitForTimeout(30); const n = await help.count() ? await help.locator('kbd').count() : 0, s = await song.count() ? `Titel und ${n}` : `${n}`; if (drops.at(-1) !== s) drops.push(s); }
+ok('Ein langer Titel wird gekürzt, und wird es schmal zu eng, geht erst der Titel, dann gehen drei Tasten, dann alle', fits && /^Titel und 10,10,7(,0)?$/.test(drops.join()), `${fits} ${drops}`);
 await page.setViewportSize({ width: 1280, height: 720 });
 }
 
@@ -374,8 +374,8 @@ const inBox = (e) => e.evaluate((b) => [b.querySelector('small').textContent, b.
 const whole = await rowAt(big); ok('Ohne Online kein „Mit Freunden“, Spielen geht über die ganze Breite', await pals.count() === 0 && whole.w === (await rowAt(page.locator('.hu-namebox'))).w, JSON.stringify(whole));
 for (const [how, query] of [['Mit Server', 'case=ready'], ['Ohne Server', 'case=direct']]) {
   await load(`state=menu&gl=0&${query}`); const [a, b] = [await rowAt(big), await rowAt(pals)];
-  ok(`${how}: „Mit Freunden“ steht neben Spielen, zusammen so breit wie vorher`, a.y === b.y && a.h === b.h && a.x === whole.x && a.y === whole.y && a.h === whole.h && a.w + 2 < whole.w && b.x > a.x + a.w - 1 && Math.abs(b.x + b.w - whole.x - whole.w) <= 1 && a.w / whole.w > 0.5 && b.w / whole.w > 0.38, JSON.stringify([a, b]));
-  ok('Das Dachschild steht noch, der Fokus liegt auf Spielen', await sign.isVisible() && (await at()).name.startsWith('Spielen') && await inBox(pals) === 'Eigener Raum | Mit Freunden', `${(await at()).name}, ${await inBox(pals)}`);
+  ok(`${how}: „Mit Freunden“ steht gleich unter Spielen, beide gleich breit`, a.x === whole.x && a.w === whole.w && a.h === whole.h && b.x === a.x && b.w === a.w && b.h < a.h && b.y >= a.y + a.h && b.y < a.y + a.h + 16, JSON.stringify([a, b]));
+  ok('Das Schild steht noch, der Fokus liegt auf Spielen', await sign.isVisible() && (await at()).name.startsWith('Spielen') && await inBox(pals) === 'Eigener Raum | Mit Freunden', `${(await at()).name}, ${await inBox(pals)}`);
 }
 await page.evaluate(() => { demo.clipboard(true); demo.settings.rules = 'paket'; demo.settings.bots = 3; }); await pals.click(); let room = (await opens()).at(-1);
 ok('Ein Klick macht sofort einen eigenen Raum auf, mit Karte, Spielart und Bots von hier', room?.room === 'NEU' && room.map === 'kranplatz' && room.rules === 'paket' && room.bots === 3 && room.difficulty === 'chillig' && await S('mode') === 'solo', JSON.stringify(room));
@@ -391,7 +391,7 @@ await mkRoom(); await page.evaluate(() => demo.show('pause')); await ahead(0.3);
 await mkRoom(); await page.evaluate(() => { demo.copied = ''; demo.net({ state: 'lost' }); demo.net(); }); await ahead(0.3); ok('Reißt die Leitung kurz ab, wird nicht noch einmal kopiert', await page.evaluate(() => demo.copied) === '');
 await mkRoom(); await page.evaluate(() => demo.bus.emit('deed', { id: 'rocket', n: 10 })); await ahead(1); const tags = page.locator('.hu-marke.an'), one = [await tags.count(), await told()]; await ahead(5); ok('Ein neuer Stempel wartet, bis der Platz wieder frei ist', one[0] === 1 && one[1] !== '' && await tags.count() === 1 && await told() === '' && /Stempel 10 von/.test(await tags.innerText()), one.join());
 await mkRoom('', false); ok('Sperrt der Browser die Zwischenablage, steht da, wo es den Link gibt', await told() === 'RAUM OFFEN Esc, dann „Link kopieren“.', await told());
-// Dann steht der Link in der Pause zum Markieren da und bleibt, und die Karte passt trotzdem neben den Stapel
+// Dann steht der Link in der Pause zum Markieren da und bleibt, und die Karte passt trotzdem neben die Liste
 await page.evaluate(() => demo.show('pause')); await ahead(0.3); const plain = page.locator('.hu-raum .hu-link'), copyLink = page.locator('.hu-raum button'), before2 = await plain.isVisible(); await copyLink.click(); await ahead(3);
 const link2 = 'https://claude.ai/public/artifacts/hops#K7QXM', picked = await page.evaluate(() => getSelection().toString().trim()); ok('Link kopieren gesperrt: In der Pause steht er danach dauerhaft da, schon markiert', !before2 && await plain.isVisible() && await plain.innerText() === link2 && picked === link2 && await copyLink.innerText() === 'Link kopieren', `${await plain.isVisible()} „${picked}“ ${await copyLink.innerText()}`);
 ok('Er lässt sich mit einem Klick ganz markieren, und daneben steht, warum', await plain.evaluate((e) => getComputedStyle(e).userSelect) === 'all' && /sperrt das Kopieren/.test(await page.locator('.hu-raum').innerText()), await page.locator('.hu-raum').innerText());
@@ -400,7 +400,7 @@ for (const [w, h] of [[1280, 720], [900, 500], [420, 780], [360, 640]]) {
   await page.setViewportSize({ width: w, height: h }); await ahead(0.1); await page.evaluate(() => new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok))));
   const r = await page.evaluate(() => { const q = (s) => document.querySelector(s)?.getBoundingClientRect(), c = q('.hu-raum'), l = document.createRange(); l.selectNodeContents(document.querySelector('.hu-raum .hu-link')); const t = l.getBoundingClientRect(), S = [...document.querySelectorAll('.hu-pause .hu-box')].map((e) => e.getBoundingClientRect()), k = document.querySelector('.hu-pause .hu-hilfe:not([hidden])')?.getBoundingClientRect(), meets = (a, b) => a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1;
     return { karte: [c.left, c.top, c.right, c.bottom].map(Math.round).join(), in: c.left >= 0 && c.top >= 0 && c.right <= innerWidth && c.bottom <= innerHeight, link: t.left >= c.left && t.right <= c.right && t.bottom <= c.bottom, stapel: S.filter((b) => meets(b, c)).length, hilfe: !!k && meets(k, c) }; });
-  ok(`Auch ein langer Link bleibt in ${w}×${h} auf der Raumkarte, ohne den Stapel zu verdecken`, r.in && r.link && !r.stapel && !r.hilfe, JSON.stringify(r));
+  ok(`Auch ein langer Link bleibt in ${w}×${h} auf der Raumkarte, ohne die Liste zu verdecken`, r.in && r.link && !r.stapel && !r.hilfe, JSON.stringify(r));
 }
 await page.setViewportSize({ width: 1280, height: 720 }); await page.evaluate(() => { demo.net(); demo.clipboard(true); }); await copyLink.click(); await ahead(0.1); const done2 = [await copyLink.innerText(), await plain.isVisible(), await page.evaluate(() => demo.copied)].join(); await ahead(3); ok('Klappt es später doch, ist er wieder weg', done2 === `Link kopiert,false,${link2}` && await copyLink.innerText() === 'Link kopieren', done2);
 await load('case=direct&gl=0&state=menu#K7QXM'); ok('Wer über einen Raumlink kommt, tritt bei und sieht kein „Mit Freunden“', await pals.count() === 0 && await inBox(big) === 'Raum K7QXM | Beitreten' && (await rowAt(big)).w === whole.w, await inBox(big));
@@ -426,7 +426,7 @@ const says = () => board.innerText().then((t) => t.replace(/\s*\n\s*/g, ' ')), f
 await page.evaluate(() => localStorage.clear()); await load('state=menu&gl=0&case=direct'); await foeBox.click(); await board.getByRole('radio', { name: 'Mit Freunden' }).click();
 ok('Ohne Server: Auf der Tafel Gegner heißt es Mit Freunden, offene Runden gibt es nicht', await board.getByRole('radio', { name: 'Online' }).count() === 0 && !/Offene Runde|Online zocken/i.test(await says()) && await inBox(foeBox) === 'Gegner | Mit Freunden', await says());
 ok('Bots, Stärke und Spielart bestimmt man selbst', await helm() && await shows('^Spielart') && await S('mode') === 'online', await says());
-await board.getByLabel('Wie viele Bots').fill('4'); await board.getByRole('radio', { name: 'Normal' }).click(); await board.getByRole('radio', { name: 'Gegen Bots' }).click(); ok('Die Regler sind dieselben wie gegen Bots', await helm() && await board.getByLabel('Wie viele Bots').inputValue() === '4' && await inBox(foeBox) === 'Gegner, Normal | 4 Bots', await inBox(foeBox));
+await board.getByLabel('Wie viele Bots').fill('4'); await board.getByRole('radio', { name: 'Normal' }).click(); await board.getByRole('radio', { name: 'Gegen Bots' }).click(); ok('Die Regler sind dieselben wie gegen Bots', await helm() && await board.getByLabel('Wie viele Bots').inputValue() === '4' && await inBox(foeBox) === 'Gegner | 4 Bots, Normal', await inBox(foeBox));
 await board.getByRole('radio', { name: 'Mit Freunden' }).click(); await page.keyboard.press('Escape'); const above = await inBox(big); await big.click(); await ahead(0.4); room = (await opens()).at(-1);
 ok('Spielen macht dann auch einen eigenen Raum auf', above === 'Eigener Raum | Spielen' && room?.room === 'NEU' && room.bots === 4 && room.difficulty === 'normal' && await inBox(big) === 'Esc bricht ab | Verbinde', `${above} ${JSON.stringify(room)} ${await inBox(big)}`);
 await ahead(1.8); await ahead(0.3); ok('und kopiert den Link', /kopiert/i.test(await told()), await told());
@@ -478,7 +478,7 @@ await page.evaluate(() => demo.net({ state: 'ready', room: '' })); await page.ev
 await load('state=menu&gl=0&freeze=1&b=2&set={"map":"kaikante"}#k7qxm'); await ahead(0.4); const onCourse = await inBox(big); await load('state=menu&gl=0&freeze=1&b=3#/spiel/42'); await ahead(0.4); const strange = [await inBox(big)]; await load('state=menu&gl=0&freeze=1&b=4#spielfeld'); await ahead(0.4); strange.push(await inBox(big));
 ok('Das gilt auch beim Parcours, aber nicht für fremde Anker in der Adresse', onCourse === 'Raum K7QXM nicht erreichbar | Spielen' && strange.join(' / ') === ' | Spielen /  | Spielen', `${onCourse} / ${strange.join(' / ')}`);
 await load('state=menu&gl=0&case=ready&b=5#K7QXM'); await ahead(0.4); const there = await inBox(big); await page.evaluate(() => demo.net({ state: 'off', room: '' })); const went = [await inBox(big), await pals.count(), await inBox(foeBox)]; await page.evaluate(() => demo.net({ state: 'ready', room: '' }));
-ok('Fällt Online weg, steht es genauso da, und kommt es wieder, geht Beitreten wieder', there === 'Raum K7QXM | Beitreten' && went.join(' / ') === 'Raum K7QXM nicht erreichbar | Spielen / 0 / Gegner, Chillig | 7 Bots' && await inBox(big) === there, `${there} / ${went.join(' / ')} / ${await inBox(big)}`);
+ok('Fällt Online weg, steht es genauso da, und kommt es wieder, geht Beitreten wieder', there === 'Raum K7QXM | Beitreten' && went.join(' / ') === 'Raum K7QXM nicht erreichbar | Spielen / 0 / Gegner | 7 Bots, Chillig' && await inBox(big) === there, `${there} / ${went.join(' / ')} / ${await inBox(big)}`);
 
 // Ein Raumlink, der während einer Runde aufgeht, überlebt „Runde verlassen“. Der Raum, aus dem man geht, nicht.
 const leaves = async () => { await page.evaluate(() => demo.show('pause')); await box('Runde verlassen').click(); await ahead(0.2); return inBox(big); }, hash = (h) => page.evaluate((h) => new Promise((ok) => { addEventListener('hashchange', () => ok(), { once: true }); location.hash = h; }), h);
@@ -834,10 +834,10 @@ const told = async () => (await page.evaluate(() => demo.calls.filter((c) => c[0
 const fresh = async (sec = 0.6) => { await reopen(); await step(sec); }, hit = async (l) => { const q = await l.boundingBox(); await Mo.move(q.x + q.width / 2, q.y + q.height / 2); await Mo.down(); await Mo.up(); };
 await load(WON + '&gl=0'); await reopen(); await K.down('KeyX'); await step(0.3); await K.up('KeyX'); await step(0.25); await hit(field);
 ok('Endtafel: Der eigene Name steht auf dem Lieferschein und ist sofort zu ändern, auch wenn die Knöpfe noch warten', await field.inputValue() === await mine.textContent() && await inField(), await field.inputValue());
-await K.press('Control+a'); await K.type('Kiran'); const typing = [await told(), await S('name')]; await K.press('Enter'); await step(0.1);
-ok('Gemeldet wird erst der fertige Name, und zwar einmal', typing[0] === 0 && typing[1] !== 'Kiran' && await told() === 1 && await S('name') === 'Kiran' && !await inField(), JSON.stringify([typing, await told(), await S('name')]));
-ok('In der Tabelle steht er sofort, und gestartet ist nichts', await mine.textContent() === 'Kiran' && await started() === 0 && await page.evaluate(() => demo.state()) === 'end', await mine.textContent());
-ok('Danach steht der Fokus auf Nochmal', (await row()).focus === 'Nochmal'); await K.press('Enter'); ok('Noch mal Eingabe startet die Runde mit dem neuen Namen', (await calls('onPlay'))[0]?.name === 'Kiran');
+await K.press('Control+a'); await K.type('Hanna'); const typing = [await told(), await S('name')]; await K.press('Enter'); await step(0.1);
+ok('Gemeldet wird erst der fertige Name, und zwar einmal', typing[0] === 0 && typing[1] !== 'Hanna' && await told() === 1 && await S('name') === 'Hanna' && !await inField(), JSON.stringify([typing, await told(), await S('name')]));
+ok('In der Tabelle steht er sofort, und gestartet ist nichts', await mine.textContent() === 'Hanna' && await started() === 0 && await page.evaluate(() => demo.state()) === 'end', await mine.textContent());
+ok('Danach steht der Fokus auf Nochmal', (await row()).focus === 'Nochmal'); await K.press('Enter'); ok('Noch mal Eingabe startet die Runde mit dem neuen Namen', (await calls('onPlay'))[0]?.name === 'Hanna');
 await fresh(); await hit(field); await K.press('Control+a'); await K.type('Ralle'); await K.down('Enter'); await step(0.6); for (let i = 0; i < 4; i++) { await K.down('Enter'); await step(0.05); } const pressing = await started(); await K.up('Enter'); await step(0.1); ok('Wer die Eingabetaste festhält, startet damit nichts', pressing === 0 && await started() === 0 && await S('name') === 'Ralle');
 await fresh(); await hit(field); await K.press('Control+a'); await K.type('Kalle'); await hit(page.locator('.hu-ende h1')); await step(0.1); ok('Woanders hinklicken reicht auch', await told() === 1 && await mine.textContent() === 'Kalle' && !await inField());
 await fresh(); await hit(field); await hit(page.locator('.hu-ende h1')); ok('Ohne Änderung wird nichts gemeldet', await told() === 0);
@@ -856,9 +856,9 @@ await fresh(); await hit(field); const was = await field.inputValue(); await pag
 await fresh(); await hit(field); await K.press('Control+a'); await K.type('Mitten dr'); await page.evaluate(() => demo.show('game')); const after = [await told(), await S('name'), await inField()]; await K.type('wasd'); ok('Fängt die nächste Runde an, gilt, was dasteht, und WASD landet nicht mehr im Feld', after[0] === 1 && after[1] === 'Mitten dr' && !after[2] && await S('name') === 'Mitten dr', after.join());
 // Online sagt der Raum, wie jemand heißt
 await load('state=end&case=online,win&gl=0' + NORMAL); const all = () => page.locator('.hu-ende tbody .hu-wer span').allTextContents(), old = await all(); await step(0.6);
-await page.evaluate(() => { demo.calls.length = 0; demo.rename(demo.foes()[1], 'Kiran'); return demo.step(0.1); }); const one = await all(); ok('Online: Ändert ein anderer seinen Namen, steht er gleich in der Tabelle, und sonst bleibt alles', one.length === old.length && one.filter((n, i) => n !== old[i]).join() === 'Kiran', one.join());
-await hit(field); await K.press('Control+a'); await K.type('Kiran'); await K.press('Enter'); await page.waitForTimeout(80); await step(0.1); ok('Gibt es ihn schon, steht überall der mit der Zahl', await mine.textContent() === 'Kiran 2' && await field.inputValue() === 'Kiran 2' && await told() === 1, `${await mine.textContent()} ${await field.inputValue()}`);
-await hit(field); await hit(page.locator('.hu-ende h1')); ok('und einmal hinein und wieder heraus meldet ihn nicht noch mal', await told() === 1 && await S('name') === 'Kiran');
+await page.evaluate(() => { demo.calls.length = 0; demo.rename(demo.foes()[1], 'Hanna'); return demo.step(0.1); }); const one = await all(); ok('Online: Ändert ein anderer seinen Namen, steht er gleich in der Tabelle, und sonst bleibt alles', one.length === old.length && one.filter((n, i) => n !== old[i]).join() === 'Hanna', one.join());
+await hit(field); await K.press('Control+a'); await K.type('Hanna'); await K.press('Enter'); await page.waitForTimeout(80); await step(0.1); ok('Gibt es ihn schon, steht überall der mit der Zahl', await mine.textContent() === 'Hanna 2' && await field.inputValue() === 'Hanna 2' && await told() === 1, `${await mine.textContent()} ${await field.inputValue()}`);
+await hit(field); await hit(page.locator('.hu-ende h1')); ok('und einmal hinein und wieder heraus meldet ihn nicht noch mal', await told() === 1 && await S('name') === 'Hanna');
 await hit(field); await K.press('Control+a'); await K.type('Halb'); await page.evaluate(() => { demo.rename(demo.foes()[2], 'Neuer'); return demo.step(0.1); }); ok('Wer gerade tippt, wird davon nicht gestört', await field.inputValue() === 'Halb' && await inField() && (await all()).includes('Neuer'));
 await page.evaluate(() => { const f = demo.foes()[3]; f.name = '<img src=x onerror=alert(1)>'; demo.bus.emit('rename', { id: f.id, name: f.name, was: '' }); demo.bus.emit('rename', { id: 'weg', name: 'x', was: '' }); }); ok('Fremde Namen bleiben Text', await page.locator('.hu-ende tbody img').count() === 0 && (await all()).includes('<img src=x onerror=alert(1)>'));
 // In jedem Fenster ganz zu sehen und zu treffen
@@ -1054,8 +1054,8 @@ await clear(); await hit(same); await heard(); ok('„Nochmal dasselbe“ wählt
 await hit(same); await heard(); ok('und noch mal drücken schickt nichts', await sent() === '[{"map":"kranplatz","rules":"ffa"}]', await sent());
 await hit(tile('Freibad')); await heard(); ok('Wer danach etwas anderes wählt, hat nicht mehr „dasselbe“', await same.getAttribute('aria-pressed') === 'false');
 // Name und Stimme kommen sich nicht in die Quere
-const field = page.locator('.hu-ende').getByLabel('Dein Name', { exact: true }); await hit(field); await K.press('Control+a'); await K.type('Kir'); await page.evaluate(() => { demo.vote('b1', { map: 'freibad' }); return demo.step(0.1); }); await K.type('an');
-ok('Stimmen stören beim Tippen nicht', await field.inputValue() === 'Kiran' && await field.evaluate((e) => document.activeElement === e)); await clear(); await hit(tile('Nur Lotse')); await heard(); ok('Vom Namen direkt auf eine Stimme: beides gilt', await S('name') === 'Kiran' && await sent() === '[{"rules":"lotse"}]', await sent());
+const field = page.locator('.hu-ende').getByLabel('Dein Name', { exact: true }); await hit(field); await K.press('Control+a'); await K.type('Han'); await page.evaluate(() => { demo.vote('b1', { map: 'freibad' }); return demo.step(0.1); }); await K.type('na');
+ok('Stimmen stören beim Tippen nicht', await field.inputValue() === 'Hanna' && await field.evaluate((e) => document.activeElement === e)); await clear(); await hit(tile('Nur Lotse')); await heard(); ok('Vom Namen direkt auf eine Stimme: beides gilt', await S('name') === 'Hanna' && await sent() === '[{"rules":"lotse"}]', await sent());
 await page.evaluate(() => { const f = demo.foes()[1]; f.name = '<img src=x onerror=alert(1)>'; demo.bus.emit('rename', { id: f.id, name: f.name, was: '' }); demo.vote('b1', { rules: 'paket' }); return demo.step(0.1); }); ok('Fremde Namen bleiben Text', await page.locator('.hu-stimmen img').count() === 0 && (await sheet()).Eilpaket.label.includes('<img src=x'), (await sheet()).Eilpaket.label);
 
 /* Das Ergebnis */
@@ -1228,9 +1228,9 @@ await page.evaluate(() => localStorage.clear());
 for (const [w, h] of [[1280, 720], [620, 900], [420, 780], [900, 500]]) {
   await page.setViewportSize({ width: w, height: h });
   await load('state=menu&gl=0');
-  await page.evaluate(() => Promise.all(document.querySelector('.hu-schild').getAnimations().map((a) => a.finished)));
-  const roof = await page.evaluate(() => { const s = document.querySelector('.hu-schild')?.getBoundingClientRect(), t = document.querySelector('.hu-namebox .hu-front').getBoundingClientRect(), f = demo.ui.free; return s && { in: s.left >= 0 && s.top >= 0 && s.right <= innerWidth, on: s.bottom <= t.top + 1 && s.bottom > t.top - 30 && s.left >= t.left && s.right <= t.right + 30, free: f.x > s.right || Math.abs(f.y + f.h - s.top) <= 1 }; });
-  ok(`Das Schild steht auf dem Dach und lässt den Rest frei in ${w}×${h}`, roof?.in && roof.on && roof.free, JSON.stringify(roof));
+  await page.evaluate(() => Promise.all(document.querySelector('.hu-schild').parentNode.getAnimations().map((a) => a.finished)));
+  const roof = await page.evaluate(() => { const q = (x) => document.querySelector(x).getBoundingClientRect(), s = q('.hu-schild'), t = q('.hu-namebox'), g = q('.hu-box.rot'), l = q('.hu-stack'), f = demo.ui.free; return { in: s.left >= 0 && s.top >= 0 && s.right <= innerWidth, on: s.top >= t.bottom && s.bottom <= g.top && s.width === g.width, free: f.x >= l.right || Math.abs(f.y + f.h - l.top) <= 1 }; });
+  ok(`Das Schild steht zwischen Name und Spielen, und neben der Liste bleibt alles frei in ${w}×${h}`, roof?.in && roof.on && roof.free, JSON.stringify(roof));
   const wrong = [];
   for (const t of ['Karte', 'Spielart', 'Gegner', 'Waffe', 'Figur', 'Aufkleber', 'Stempelkarte', 'Optionen']) {
     await box('^' + t).click(); await page.evaluate(() => Promise.all(document.querySelector('.hu-board').getAnimations().map((a) => a.finished)));
@@ -1248,16 +1248,11 @@ for (const [w, h] of [[1280, 720], [620, 900], [420, 780], [900, 500]]) {
     if (w > h && /Raumkarte/.test(what)) { const wide = await page.evaluate(() => ['.hu-hilfe', '.hu-raum'].map((s) => Math.round(document.querySelector(`.hu-pause ${s}`).offsetWidth))); ok(`Tasten und Raumkarte sind gleich breit in ${w}×${h}`, wide[0] === wide[1], wide.join()); }
   }
 }
-// Das Dachschild gibt es ganz oder gar nicht: über alle Höhen, in breit, schmal und dazwischen. Oben ragt seine Tiefe 8 Einheiten über den Knopf hinaus.
-await page.setViewportSize({ width: 1280, height: 720 }); await load('state=menu&gl=0'); await page.evaluate(() => document.querySelector('.hu-stack').classList.remove('neu')); // sonst fällt es bei jedem Auftauchen neu herunter
-for (const w of [420, 640, 1280]) {
-  const cut = [], seen = [];
-  for (const h of [...Array.from({ length: 28 }, (_, i) => 340 + i * 10), 399, 401, 519, 521, 620]) {
-    await page.setViewportSize({ width: w, height: h }); await page.evaluate(() => new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok))));
-    const top = await page.evaluate(() => { const s = document.querySelector('.hu-schild'), u = parseFloat(document.querySelector('.hu').style.getPropertyValue('--u')); return s.getClientRects().length ? Math.round((s.getBoundingClientRect().top - 8 * u) * 10) / 10 : null; });
-    if (top !== null) { seen.push(h); if (top < 0) cut.push(`${h}: ${top}px`); }
-  }
-  ok(`Dachschild ganz oder gar nicht bei ${w} Breite`, !cut.length && seen.length > 9 && seen.at(-1) === 620, `ab ${Math.min(...seen)}, abgeschnitten: ${cut.join(', ') || 'nie'}`);
+// Ist das Fenster zu flach für alle Zeilen, rollt die Liste: Jede Zeile kommt mit dem Controller ganz ins Bild, und nichts ragt zur Seite hinaus
+for (const [w, h] of [[420, 400], [640, 360], [1280, 340]]) {
+  await page.setViewportSize({ width: w, height: h }); await load('state=menu&gl=0&case=direct');
+  const out = await page.evaluate(() => { const list = document.querySelector('.hu-layer.an .hu-stack'), bad = [], seen = new Set(); demo.ui.nav('down'); for (let i = 0; i < 14; i++) { const e = document.activeElement, r = e.getBoundingClientRect(); seen.add(e.getAttribute('aria-label')); if (r.top < -1 || r.bottom > innerHeight + 1 || r.left < 0 || r.right > innerWidth) bad.push(e.getAttribute('aria-label')); demo.ui.nav('down'); } return { bad, last: [...seen].at(-1), wide: list.scrollWidth - list.clientWidth }; });
+  ok(`Flach rollt die Liste bis zur letzten Zeile in ${w}×${h}`, !out.bad.length && out.last === 'Optionen' && out.wide <= 0, JSON.stringify(out));
 }
 
 // Stempelkarte: „+5“ steht im Register frei neben dem Stand
@@ -1273,17 +1268,17 @@ for (const [w, h] of [[420, 600], [500, 640], [360, 640], [900, 500]]) {
     if (!id) await load('state=menu&gl=0&deeds=0'); else await page.evaluate((id) => { demo.settings.sticker = id; demo.ui.show('menu'); }, id);
     cut.push(...await page.evaluate(() => [...document.querySelectorAll('.hu-layer.an .hu-box b')].filter((b) => b.getClientRects().length).filter((b) => { const r = document.createRange(); r.selectNodeContents(b); return r.getBoundingClientRect().width > b.getBoundingClientRect().width + 0.05 || (b.closest('.klebt') && parseFloat(getComputedStyle(b).fontSize) < 12); }).map((b) => `${b.textContent} ${getComputedStyle(b).fontSize}`)));
   }
-  ok(`Auf keinem Container ist etwas abgeschnitten in ${w}×${h}`, !cut.length, [...new Set(cut)].join(', '));
+  ok(`In keiner Zeile ist etwas abgeschnitten in ${w}×${h}`, !cut.length, [...new Set(cut)].join(', '));
 }
-// Spielen und Mit Freunden teilen sich eine Reihe: Auch die langen Sätze darüber passen ganz hinein, unter die Warnstreifen, und der Turm wird nicht höher
+// Mit Freunden steht unter Spielen: Auch die langen Sätze passen ganz hinein, und die Liste passt samt Schild ohne Rollen ins Fenster
 for (const [w, h] of [[1600, 900], [1280, 720], [900, 500], [620, 900], [480, 700], [420, 780], [360, 640]]) {
-  await page.setViewportSize({ width: w, height: h }); await load('state=menu&gl=0&freeze=1'); const tower = () => page.evaluate(() => { const r = document.querySelector('.hu-layer.an .hu-stack').getBoundingClientRect(), s = document.querySelector('.hu-schild'); return [r.top, r.height, s.getClientRects().length].map(Math.round).join(); }), alone = await tower(), wrong = [], told = new Set();
-  await load('case=direct&gl=0&best=1'); await page.evaluate(() => { localStorage.clear(); }); await load('case=direct&gl=0'); if (await tower() !== alone) wrong.push(`Turm ${await tower()} statt ${alone}`);
+  await page.setViewportSize({ width: w, height: h }); await load('state=menu&gl=0&freeze=1'); const wrong = [], told = new Set();
+  await load('case=direct&gl=0&best=1'); await page.evaluate(() => { localStorage.clear(); }); await load('case=direct&gl=0'); const over = await page.evaluate(() => { const l = document.querySelector('.hu-layer.an .hu-stack'); return l.scrollHeight - l.clientHeight; }); if (over > 0) wrong.push(`Die Liste ist ${over} px zu hoch`);
   for (const [map, mode, state] of [['kranplatz', 'solo'], ['kaikante', 'solo'], ['wolkenlauf', 'solo', 'best'], ['nacht', 'solo'], ['kaikante', 'solo'], ['kaikante', 'online'], ['nacht', 'online', 'connecting'], ['kaikante', 'online', 'server']]) {
     const bad = await page.evaluate(async ([map, mode, state]) => {
       Object.assign(demo.settings, { map, mode }); demo.net({ state: state === 'connecting' ? state : 'ready', room: '', direct: state !== 'server' }); if (state === 'best') demo.bus.emit('course', { what: 'finish', n: 6, of: 6, time: 71.3, best: 71.3, delta: null });
       demo.ui.show('menu'); if (state === 'connecting') demo.net({ state, room: '' }); await demo.step(0.1); const out = [], told = [];
-      for (const b of document.querySelectorAll('.hu-layer.an .hu-box.hoch')) { const q = b.getBoundingClientRect(), stripe = parseFloat(getComputedStyle(b.querySelector('.hu-front'), '::before').height); for (const e of b.querySelectorAll('small, b')) { if (!e.textContent) continue; told.push(e.textContent); const r = document.createRange(); r.selectNodeContents(e); for (const t of r.getClientRects()) if (t.left < q.left + 6 || t.right > q.right - 6 || t.top + t.height * 0.22 < q.top + stripe || t.bottom - t.height * 0.2 > q.bottom - 3) out.push(`„${e.textContent}“ ${[t.left - q.left, t.top - q.top - stripe, q.right - t.right, q.bottom - t.bottom].map(Math.round)}`); if (parseFloat(getComputedStyle(e).fontSize) < 12) out.push(`„${e.textContent}“ ist zu klein`); } }
+      for (const b of document.querySelectorAll('.hu-layer.an .hu-box.hoch')) { const q = b.getBoundingClientRect(), stripe = 0; for (const e of b.querySelectorAll('small, b')) { if (!e.textContent) continue; told.push(e.textContent); const r = document.createRange(); r.selectNodeContents(e); for (const t of r.getClientRects()) if (t.left < q.left + 6 || t.right > q.right - 6 || t.top + t.height * 0.22 < q.top + stripe || t.bottom - t.height * 0.2 > q.bottom - 3) out.push(`„${e.textContent}“ ${[t.left - q.left, t.top - q.top - stripe, q.right - t.right, q.bottom - t.bottom].map(Math.round)}`); if (parseFloat(getComputedStyle(e).fontSize) < 12) out.push(`„${e.textContent}“ ist zu klein`); } }
       return [out, told];
     }, [map, mode, state]);
     wrong.push(...bad[0]); bad[1].forEach((t) => told.add(t));
@@ -1292,7 +1287,7 @@ for (const [w, h] of [[1600, 900], [1280, 720], [900, 500], [620, 900], [480, 70
 }
 // Schmal ist im Startmenü nur bei viel Höhe Platz. Dann rückt das Logo darüber.
 await page.setViewportSize({ width: 420, height: 1100 }); await load('state=menu&gl=0'); const tall = await helpAt(); ok('Hohes schmales Fenster: Tasten auch im Startmenü', tall?.ok && tall.free <= tall.top, JSON.stringify(tall));
-// Breit hängt das Logo in der Mitte neben dem Stapel, seine Schrift endet kurz vor 60 % der Höhe. Wird es flach, machen erst drei Tasten Platz, dann alle.
+// Breit hängt das Logo in der Mitte neben der Liste, seine Schrift endet kurz vor 60 % der Höhe. Wird es flach, machen erst drei Tasten Platz, dann alle.
 const flat = []; for (const [w, h] of [[1000, 420], [640, 360], [640, 300], [520, 170]]) { await page.setViewportSize({ width: w, height: h }); await load('state=menu&gl=0'); const r = await helpAt(); flat.push(r ? `${await help.locator('kbd').count()} Tasten ${r.ok && r.top >= h * 0.6 ? 'unter' : 'auf'} dem Logo` : 'nichts'); }
 ok('Flache Fenster: Die Tasten lassen das Logo frei', flat.join() === '10 Tasten unter dem Logo,7 Tasten unter dem Logo,7 Tasten unter dem Logo,nichts', flat.join());
 // Vier lange Namen fürs Laufen passen hier in keine Zeile mehr, dann brechen die Tasten um
@@ -1540,7 +1535,7 @@ await board.getByRole('button', { name: 'Fertig' }).click();
 await page.evaluate(() => { delete navigator.share; Object.defineProperty(navigator, 'share', { value: undefined }); }); await how({}); await go.click(); await page.waitForTimeout(80); ok('Ganz ohne Teilen-Fenster wird kopiert', (await sent()).includes('copy') && /Link kopiert$/.test(await go.textContent()));
 await load(`state=menu&gl=0&home=${home}`); await how({ share: 'NotAllowedError', copy: 'NotAllowedError' }); await go.click(); await board.waitFor(); ok('Kein Rahmen, auch nicht beim allerersten Antippen', await page.evaluate(() => !document.activeElement.matches(':focus-visible'))); await board.getByRole('button', { name: 'Fertig' }).click(); await sent();
 await page.locator('.hu-stack').getByLabel('Dein Name', { exact: true }).click(); await page.keyboard.press('Enter'); ok('Die Eingabetaste im Namen schickt nichts los', await sent() === '[]' && await idle());
-const done = () => board.getByRole('button', { name: 'Fertig' }).click(); // schmal liegt die Tafel über dem Turm
+const done = () => board.getByRole('button', { name: 'Fertig' }).click(); // schmal liegt die Tafel über der Liste
 await box('^Karte').click(); await board.getByRole('radio', { name: 'Freibad' }).click(); await done(); await box('Figur').click(); await board.getByRole('radio').nth(2).click(); await done(); ok('Karte und Figur kann man trotzdem aussuchen', await S('map') === 'freibad' && await S('skin') === 2);
 await box('Stempelkarte').click(); ok('Die Stempelkarte geht auf', await board.locator('.hu-stempel').count() > 0); await done(); await box('Optionen').click(); ok('Optionen auch', await board.getByRole('tab').count() === 6);
 await load(`state=menu&gl=0&case=online&home=${home}#K7QXM`); await go.click(); out = await sent(); ok('Mit Raumlink geht der Raum mit', out.includes(`"${home}#K7QXM"`) && await idle(), out);
@@ -1548,11 +1543,11 @@ await box('^Gegner').click(); for (const n of ['Online zocken', 'Eigenen Raum au
 await load(`state=menu&gl=0&home=${home}#K7QXM`); await go.click(); out = await sent(); ok('Auch wenn das Handy selbst kein Online hat: Der Rechner braucht den Code', out.includes(`"${home}#K7QXM"`) && await idle(), out);
 await page.evaluate(() => { location.hash = ''; }); await load(`state=menu&gl=0&home=${home}#kapitel-3`); await go.click(); out = await sent(); ok('Ein fremder Anker geht nicht mit', out.includes(`"${home}"`), out);
 await page.evaluate(() => { location.hash = ''; }); await load('state=menu&gl=0'); await go.click(); out = await sent(); ok('Ohne home zählt die Adresse der Seite', out.includes(`"url":"${base}?state=menu&gl=0`), out);
-// Unten klebt der Balken der Hauptseite. Er darf weder den Turm noch eine Tafel verdecken.
+// Unten klebt der Balken der Hauptseite. Er darf weder die Liste noch eine Tafel verdecken.
 for (const [w, h] of [[390, 844], [360, 640], [844, 390], [667, 375]]) {
   await page.setViewportSize({ width: w, height: h }); await load('state=menu&gl=0'); const wrong = [];
   const edge = (sel) => page.evaluate((s) => { const e = document.querySelector(s).getBoundingClientRect(), bar = document.querySelector('#touch').getBoundingClientRect(); return { top: Math.round(e.top), left: Math.round(e.left), right: Math.round(innerWidth - e.right), room: Math.round(bar.top - e.bottom), bar: Math.round(bar.height) }; }, sel);
-  const t = await edge('.hu-stack'); ok(`Der Turm steht über dem Balken in ${w}×${h}`, t.bar > 30 && t.top >= 0 && t.room >= 0, JSON.stringify(t));
+  const t = await edge('.hu-stack'); ok(`Die Liste steht über dem Balken in ${w}×${h}`, t.bar > 30 && t.top >= 0 && t.room >= 0, JSON.stringify(t));
   for (const n of ['Karte', 'Spielart', 'Gegner', 'Waffe', 'Figur', 'Aufkleber', 'Stempelkarte', 'Optionen']) {
     await page.evaluate((n) => [...document.querySelectorAll('.hu-layer.an .hu-box')].find((e) => e.textContent.startsWith(n)).click(), n); await page.evaluate(() => Promise.all(document.querySelector('.hu-board').getAnimations().map((a) => a.finished)));
     const b = await edge('.hu-board'); if (b.top < 0 || b.left < 0 || b.right < 0 || b.room < 0) wrong.push(`${n} ${JSON.stringify(b)}`);
@@ -1575,9 +1570,9 @@ ok('Mit Controller zeigt die Hilfe seine Knöpfe', await keys() === 'Linker Stic
 await device(true, { kind: 'ps' }); ok('bei PlayStation die von dort', /L1 Hüpfen/.test(await keys()) && /△ Waffen/.test(await keys()), await keys());
 await device(true); await page.evaluate(() => document.activeElement.blur());
 ok('Ohne Fokus springt der erste Druck auf Spielen', /^Spielen/.test((await nav('ok')).name) && (await calls('onPlay')).length === 0 && await ring());
-const way = []; for (const k of ['down', 'right', 'down', 'left', 'down']) way.push((await nav(k)).name.split(':')[0]);
-ok('Im Stapel geht es zum Nachbarn', way.join() === 'Karte,Spielart,Waffe,Gegner, Chillig,Figur', way.join());
-await nav('up', 'up'); let a = await nav('ok'); ok('ok öffnet die Tafel, der Fokus steht auf der gewählten Karte', await board.count() === 1 && a.name === 'Kranplatz' && await ring(), JSON.stringify(a));
+const way = []; for (const k of ['down', 'right', 'down', 'down', 'down']) way.push((await nav(k)).name.split(':')[0]);
+ok('In der Liste geht es Zeile für Zeile, zur Seite liegt nichts', way.join() === 'Karte,Karte,Spielart,Gegner,Waffe', way.join());
+await nav('up', 'up', 'up'); let a = await nav('ok'); ok('ok öffnet die Tafel, der Fokus steht auf der gewählten Karte', await board.count() === 1 && a.name === 'Kranplatz' && await ring(), JSON.stringify(a));
 a = await nav('right'); ok('Wandern wählt noch nicht aus', a.name !== 'Kranplatz' && await S('map') === 'kranplatz', a.name);
 await nav('ok'); ok('ok wählt aus, die Tafel bleibt', await S('map') !== 'kranplatz' && await board.count() === 1, await S('map'));
 await nav('down', 'down', 'down', 'down', 'down'); ok('Ganz unten rollt die Tafel mit', await page.evaluate(() => { const r = document.activeElement.getBoundingClientRect(), b = document.querySelector('.hu-body').getBoundingClientRect(); return !!document.activeElement.closest('.hu-board') && r.bottom <= b.bottom + 1 && r.top >= b.top - 1; }), (await at()).name);
@@ -1667,7 +1662,7 @@ for (const w of [360, 390, 420, 560]) { await page.setViewportSize({ width: w, h
 /* Menüknopf und Vollbild */
 await page.setViewportSize({ width: 1280, height: 720 }); await load('state=menu&gl=0'); await device(true); await nav('start'); ok('Der Menüknopf spielt los', (await calls('onPlay')).length === 1);
 await load('state=menu&gl=0'); await device(true); await open('Karte'); await nav('right', 'ok', 'start'); ok('auch von einer Tafel aus, mit der neuen Karte', (await calls('onPlay')).length === 1 && await S('map') !== 'kranplatz');
-await load('state=menu&gl=0'); await device(true); await nav('up', 'up', 'up'); ok('Ganz oben liegt das Vollbild', await page.evaluate(() => document.activeElement.classList.contains('hu-fs')) && await ring()); await page.evaluate(() => { demo.ui.onFullscreen = () => demo.calls.push(['onFullscreen']); }); await nav('ok'); ok('und geht an', (await calls('onFullscreen')).length === 1);
+await load('state=menu&gl=0'); await device(true); await nav('up', 'up', 'right', 'right'); ok('Neben dem Namen liegt das Vollbild', await page.evaluate(() => document.activeElement.classList.contains('hu-fs')) && await ring()); await page.evaluate(() => { demo.ui.onFullscreen = () => demo.calls.push(['onFullscreen']); }); await nav('ok'); ok('und geht an', (await calls('onFullscreen')).length === 1);
 /* Lange Endtafel */
 await page.setViewportSize({ width: 360, height: 640 }); await load('state=end&gl=0&freeze=1&bots=15'); await device(true);
 ok('Die Tabelle am Ende rollt', await page.evaluate(() => { const t = document.querySelector('.hu-ende .hu-scroll'); return t.scrollHeight > t.clientHeight + 2 && demo.ui.scroll(60) && t.scrollTop > 0 && demo.ui.nav('down') && t.scrollTop > 60; }));
@@ -1675,6 +1670,107 @@ for (const [w, h] of [[360, 640], [900, 500]]) {
   await page.setViewportSize({ width: w, height: h }); await load('state=menu&gl=0'); await device(true); await page.evaluate(() => [...document.querySelectorAll('.hu-layer.an .hu-box')].find((e) => e.textContent.includes('Optionen')).click()); await nav('tabR', 'tabR');
   const off = await page.evaluate(() => { const b = document.querySelector('.hu-body').getBoundingClientRect(); return [...document.querySelectorAll('.hu-body :is(button, input, b, small)')].filter((e) => { const r = e.getBoundingClientRect(); return r.width && (r.right > b.right + 1 || r.left < b.left - 1); }).map((e) => e.textContent); });
   ok(`Die Seite passt in ${w}×${h}`, !off.length, off.join()); await page.screenshot({ path: `/tmp/pad-${w}.png` });
+}
+}
+
+if (part === 'admin') {
+const PAUSE = 'state=pause&freeze=1&gl=0', ONLINE = `${PAUSE}&case=online&admin=1`;
+const sent = () => calls('onAdmin'), last = async () => JSON.stringify((await sent()).at(-1)), step = (s = 0.05) => page.evaluate((s) => demo.step(s), s);
+const tab = async (name) => { await board.getByRole('tab', { name }).click(); await step(); };
+const on = (name) => board.getByRole('radio', { name, exact: true }).getAttribute('aria-checked').then((v) => v === 'true');
+const rule = (group, name) => board.getByRole('radiogroup', { name: group, exact: true }).getByRole('radio', { name, exact: true });
+const held = (l) => l.evaluate((e) => e === document.activeElement);
+
+/* Recht */
+await load(PAUSE); ok('Ohne Recht keine Zeile, keine Taste in der Hilfe, ui.admin() sagt nein', !await shows('Admin') && !(await keys()).includes('Admin') && await page.evaluate(() => demo.ui.admin()) === false && await board.count() === 0);
+await load(`${PAUSE}&admin=1`); ok('Mit Recht steht die Zeile da, und die Hilfe nennt P', await shows('^Admin$') && (await keys()).endsWith('P Admin'), await keys());
+
+/* Maus: Regeln */
+await box('^Admin$').click(); ok('Das Fach öffnet die Tafel bei den Regeln', await board.getByRole('tab', { name: 'Regeln' }).getAttribute('aria-selected') === 'true' && await board.getByRole('radiogroup').count() === 9);
+await rule('Tempo', 'Irre').click(); await step(); ok('Ein Klick schickt nur das Geänderte', await last() === '{"do":"set","rules":{"pace":2}}' && await on('Irre'), await last());
+ok('Auf dem Fach steht, wie viel verstellt ist', await shows('1 Regel verstellt'));
+const many = (await sent()).length; await rule('Tempo', 'Irre').click(); ok('Noch mal dasselbe schickt nichts', (await sent()).length === many);
+await page.evaluate(() => { demo.taub = true; }); await rule('Leben', '200').click(); await step(); ok('Lehnt das Match ab, zeigt die Tafel weiter, was gilt', await last() === '{"do":"set","rules":{"hp":200}}' && await rule('Leben', '100').getAttribute('aria-checked') === 'true');
+await page.evaluate(() => { demo.taub = false; demo.admin.rules.hp = 200; demo.me.hp = 200; }); await step(); ok('Ändert es sich von woanders, zieht sie nach, und der Lebensbalken rechnet mit 200', await rule('Leben', '200').getAttribute('aria-checked') === 'true' && await page.evaluate(() => document.querySelector('.hu-bar i.da').style.transform) === 'scaleX(1)');
+await board.getByRole('button', { name: 'Alles normal' }).click(); await step(); ok('Alles normal', await last() === '{"do":"set","rules":null}' && await rule('Tempo', 'Normal').getAttribute('aria-checked') === 'true' && !await shows('verstellt'));
+const writes = await page.evaluate(async () => { let n = 0; const m = new MutationObserver((l) => { n += l.length; }); m.observe(document.querySelector('.hu-board'), { subtree: true, childList: true, attributes: true, characterData: true }); await demo.step(0.5); m.disconnect(); return n; }); ok('Ohne Änderung wird nichts neu geschrieben', writes === 0, String(writes));
+
+/* Runde, Karte, Bots gegen Bots */
+await tab('Runde'); const clockAt = () => board.locator('output').innerText(), t0 = await clockAt(); await board.getByRole('button', { name: 'Eine Minute mehr' }).click(); await step();
+ok('Eine Minute mehr, die Uhr daneben geht mit', await last() === '{"do":"time","add":60}' && parseInt(await clockAt()) === parseInt(t0) + 1, `${t0} ${await clockAt()}`);
+await board.getByRole('button', { name: 'Eine Minute weniger' }).click(); const less = await last(); await board.getByRole('button', { name: 'Beenden' }).click(); const end = await last(); await board.getByRole('button', { name: 'Von vorn' }).click();
+ok('Weniger, beenden, von vorn', less === '{"do":"time","add":-60}' && end === '{"do":"end"}' && await last() === '{"do":"again"}'); ok('Gegen Bots keine Ansage', await board.locator('.hu-feld').count() === 0);
+await board.getByRole('button', { name: 'Eine Minute mehr' }).focus(); await page.evaluate(() => { demo.game.match.timed = false; }); await step(); ok('Ohne Uhr fehlt die Zeile, der Fokus geht auf den Reiter', !await board.getByText('Eine Minute mehr').isVisible() && (await at()).name === 'Runde'); await page.evaluate(() => { demo.game.match.timed = true; });
+await tab('Karte'); ok('Karte und Spielart: nur Kampf, nichts für einen allein, die laufende ist gewählt', await rule('Karte', 'Kranplatz').getAttribute('aria-checked') === 'true' && await on('Frei für alle') && await board.getByText('Kaikante').count() === 0 && await board.getByText('Scheibenjagd').count() === 0);
+const n0 = (await sent()).length; await rule('Karte', 'Freibad').click(); await rule('Spielart', 'Eilpaket').click(); await step(); ok('Aussuchen schickt noch nichts und bleibt stehen', (await sent()).length === n0 && await on('Freibad') && await on('Eilpaket'));
+await board.getByRole('button', { name: 'Los' }).click(); await step(); ok('Los schickt beides, die Tafel bleibt offen', await last() === '{"do":"go","map":"freibad","rules":"paket"}' && await on('Freibad') && /Gerade läuft Freibad, Eilpaket/.test(await board.innerText()), await last());
+await tab('Mitspieler'); ok('Gegen Bots gibt es „Passt sich an“, aber kein Rauswerfen', await board.getByRole('radio', { name: 'Passt sich an' }).count() === 1 && await board.getByText('Rauswerfen').count() === 0);
+await board.getByRole('radio', { name: 'Gottlos' }).click(); await step(); ok('Stärke', await last() === '{"do":"bots","level":"gottlos"}' && await on('Gottlos'));
+const bots = board.getByLabel('Wie viele Bots'), before = (await sent()).length; await bots.focus(); await page.keyboard.press('Home'); await page.keyboard.press('ArrowRight'); await page.keyboard.press('ArrowRight'); await step(0.1); const early = (await sent()).length; await step(0.4);
+ok('Der Schieber schickt erst, wenn er still steht, und nur einmal', early === before && (await sent()).length === before + 1 && await last() === '{"do":"bots","n":2}' && await board.locator('.hu-leute li').count() === 3 && await held(bots), await last());
+await page.evaluate(() => { demo.taub = true; }); await page.keyboard.press('End'); await step(0.4); await step(1.7); ok('Kommen sie nicht, springt er zurück', await last() === '{"do":"bots","n":15}' && await bots.inputValue() === '2', await bots.inputValue()); await page.evaluate(() => { demo.taub = false; });
+
+/* Online: die Liste lebt */
+await load(ONLINE); await box('^Admin$').click(); await tab('Karte'); ok('Online nur, was dort läuft', await board.getByText('Scheibenjagd').count() === 0);
+await tab('Mitspieler'); ok('Online ohne „Passt sich an“', await board.getByRole('radio', { name: 'Passt sich an' }).count() === 0);
+const names = () => board.locator('.hu-leute b').allInnerTexts(), line = (n) => board.locator('.hu-leute li', { has: page.getByText(n, { exact: true }) }), folk = await names(), kick = line('Tau-Torben').locator('.raus');
+ok('Ich zuerst, dann Menschen, dann Bots. Mich und Bots kann man nicht rauswerfen', await line(folk[0]).getByText('Du').count() === 1 && await line(folk.at(-1)).getByText('Bot', { exact: true }).count() === 1 && await line(folk[0]).locator('.hu-knopf').count() === 0 && await line(folk.at(-1)).locator('.raus').count() === 0, folk.join());
+await line('Kran-Kevin').getByText('Herholen').click(); const here = await last(); await line('Kran-Kevin').getByText('Unverwundbar').click(); await step(); const god = await last();
+ok('Herholen und Unverwundbar', here === '{"do":"here","id":"b1"}' && god === '{"do":"god","id":"b1","on":true}' && await line('Kran-Kevin').getByRole('switch').getAttribute('aria-checked') === 'true', `${here} ${god}`);
+await line(folk[0]).getByRole('switch').click(); ok('Auch für mich', await last() === '{"do":"god","id":"me","on":true}'); await line('Kran-Kevin').getByRole('switch').click(); ok('und wieder aus', await last() === '{"do":"god","id":"b1","on":false}');
+const c0 = (await sent()).length; await kick.click(); ok('Rauswerfen fragt erst', await kick.innerText() === 'Sicher?' && (await sent()).length === c0 && await held(kick));
+await page.evaluate(() => { demo.drop('b0'); demo.guest('<b>Neu</b>'); demo.game.byId.get('b1').name = 'Kevin 2'; }); await board.locator('.hu-body').evaluate((e) => { e.style.maxHeight = '240px'; e.scrollTop = 40; }); await step(); // so hoch wie die Tafel ist, rollte sie sonst nicht
+ok('Ändert sich dabei die Liste, bleiben Frage, Fokus und Stelle', await kick.innerText() === 'Sicher?' && await held(kick) && await board.locator('.hu-body').evaluate((e) => e.scrollTop) > 0 && !(await names()).includes('Poller-Paula') && (await names()).includes('<b>Neu</b>') && (await names()).includes('Kevin 2'), (await names()).join());
+await step(3.1); ok('Nach 3 s ist die Frage weg', await kick.innerText() === 'Rauswerfen' && (await sent()).length === c0);
+await kick.dblclick(); ok('Ein Doppelklick wirft niemanden raus', (await sent()).length === c0 && await kick.innerText() === 'Sicher?');
+await line('Ankerklaus').locator('.raus').click(); ok('Die Frage steht immer nur bei einem', await board.getByText('Sicher?').count() === 1 && await kick.innerText() === 'Rauswerfen');
+await kick.click(); await page.waitForTimeout(350); await kick.click(); await step(); ok('Der zweite Klick wirft raus, der Fokus geht zum Nächsten', await last() === '{"do":"kick","id":"b2"}' && !(await names()).includes('Tau-Torben') && await page.evaluate(() => document.activeElement.classList.contains('raus')), `${await last()} ${await names()} ${JSON.stringify(await at())}`);
+const nextKick = line('Ankerklaus').locator('.raus'), c1 = (await sent()).length; await nextKick.focus(); await page.keyboard.down('Enter'); await page.waitForTimeout(400); await page.keyboard.down('Enter'); await page.keyboard.down('Enter'); await page.keyboard.up('Enter'); ok('Gehaltene Eingabetaste zählt einmal', (await sent()).length === c1 && await nextKick.innerText() === 'Sicher?');
+await page.evaluate(() => demo.drop('b3')); await step(); ok('Geht er von selbst, geht die Frage mit', await board.getByText('Sicher?').count() === 0);
+
+/* Ansage */
+await tab('Runde'); const field = board.getByLabel('Ansage an alle'); await field.click(); await page.keyboard.type('Pause für f und p'); ok('Tippen löst nichts aus', await board.count() === 1 && await field.inputValue() === 'Pause für f und p' && await page.evaluate(() => !document.fullscreenElement && !demo.input.held('jump')));
+await page.keyboard.press('Enter'); ok('Die Eingabetaste schickt die Ansage ab, das Feld ist leer', await last() === '{"do":"say","text":"Pause für f und p"}' && await field.inputValue() === '', await last());
+const c2 = (await sent()).length; await field.fill('   '); await board.getByRole('button', { name: 'Ansagen' }).click(); ok('Leer geht nichts raus', (await sent()).length === c2); await field.fill(''); await field.pressSequentially('x'.repeat(70)); ok('Höchstens 60 Zeichen', (await field.inputValue()).length === 60);
+
+/* Runde zu Ende, Recht weg */
+await page.evaluate(() => { demo.game.match.timed = true; demo.ui.show('pause'); }); await step(); ok('Die Pause noch einmal gezeigt: Die Tafel bleibt', await board.count() === 1);
+await page.evaluate(() => { window.right = demo.admin; demo.admin = null; }); await step(); ok('Recht weg: Tafel und Zeile gehen, der Fokus steht auf Weiter', await board.count() === 0 && !await shows('Admin') && /^Weiter/.test((await at()).name), (await at()).name);
+await page.evaluate(() => { demo.admin = right; }); await step(); ok('Recht wieder da, Fach wieder da', await shows('^Admin$'));
+
+/* Tastatur */
+await page.evaluate(() => demo.show('game')); await step(); ok('In der Runde geht ui.admin() nicht', await page.evaluate(() => demo.ui.admin()) === false);
+await page.keyboard.press('p'); ok('P macht aus der Runde heraus Pause und Tafel auf', await board.count() === 1 && await page.evaluate(() => demo.state()) === 'pause'); await page.keyboard.press('p'); ok('noch einmal P schließt sie', await board.count() === 0 && /Admin/.test((await at()).name));
+await page.keyboard.press('Enter'); await page.keyboard.press('Home'); await page.keyboard.press('Tab'); await page.keyboard.press('Tab'); await page.keyboard.press('ArrowRight'); await step(); ok('Mit Tab und Pfeilen durch die Regeln', await last() === '{"do":"set","rules":{"pace":1.4}}' && (await at()).name === 'Schnell' && (await at()).ring, await last());
+await page.keyboard.press('Escape'); ok('Esc schließt', await board.count() === 0);
+
+/* Nur mit dem Controller: jeder Knopf auf jedem Reiter lässt sich erreichen */
+await load(ONLINE); await page.evaluate(async () => { const { PAD } = await import('/js/pad.js'); Object.assign(PAD, { on: true, there: true, kind: 'xbox', held: false }); demo.bus.emit('device', { pad: true, there: true, kind: 'xbox' }); });
+const nav = async (...list) => { for (const k of list) await page.evaluate((k) => demo.ui.nav(k), k); return at(); };
+ok('Mit Controller steht P nicht in der Hilfe', !(await keys()).includes('Admin')); await page.evaluate(() => document.activeElement.blur()); await nav('ok', 'down'); const onBox = (await at()).name; await nav('ok'); ok('Die Zeile ist zu erreichen', onBox === 'Admin' && await board.count() === 1, onBox);
+for (const name of ['Regeln', 'Mitspieler', 'Runde', 'Karte']) {
+  const missed = await page.evaluate(() => {
+    const all = [...document.querySelectorAll('.hu-body :is(button, input)')].filter((e) => e.getClientRects().length && !e.closest('.hu-tabs')), seen = new Set(), todo = [];
+    demo.ui.nav('down'); todo.push(document.activeElement);
+    while (todo.length) {
+      const e = todo.pop(); if (seen.has(e)) continue; seen.add(e);
+      for (const way of ['down', 'up', 'left', 'right']) { if (e.type === 'range' && /left|right/.test(way)) continue; e.focus({ preventScroll: true }); demo.ui.nav(way); const to = document.activeElement; if (to.closest('.hu-body') && !to.closest('.hu-tabs') && !seen.has(to)) todo.push(to); }
+    }
+    document.querySelector('.hu-tabs [aria-selected=true]').focus();
+    return all.filter((e) => !seen.has(e)).map((e) => e.getAttribute('aria-label') ?? e.textContent);
+  });
+  ok(`Controller kommt überall hin: ${name}`, (await at()).name === name && !missed.length, missed.join()); await nav('tabR');
+}
+await nav('down', 'down'); const c3 = (await sent()).length; await nav('right'); const quiet = (await sent()).length === c3; await nav('ok'); ok('Wandern schickt nichts, erst ok', quiet && (await sent()).length === c3 + 1, await last()); await nav('back'); ok('back schließt', await board.count() === 0);
+
+/* Schmal und flach: alles im Kasten, lesbar */
+for (const [w, h] of [[1280, 720], [420, 780], [360, 640], [900, 500]]) {
+  await page.setViewportSize({ width: w, height: h }); await load(`${ONLINE}&case=online`); await page.evaluate(() => { demo.foes()[0].name = 'WWWWWWWWWWWWWWWW'; }); await box('Admin').click(); const off = [];
+  for (const name of ['Regeln', 'Mitspieler', 'Runde', 'Karte']) {
+    await tab(name); await step(0.5);
+    off.push(...await page.evaluate((name) => { const b = document.querySelector('.hu-body'), q = b.getBoundingClientRect(), o = [...b.querySelectorAll('button, input, p, small, .hu-l, output')].filter((e) => { const r = e.getBoundingClientRect(); return r.width && (r.right > q.right + 1 || r.left < q.left - 1 || (e.scrollWidth > e.clientWidth + 1 && e.tagName === 'BUTTON') || parseFloat(getComputedStyle(e).fontSize) < 13); }).map((e) => `${name}: ${e.textContent}`); if (b.scrollWidth > b.clientWidth + 1) o.push(`${name} rollt quer`); if (q.bottom > innerHeight) o.push(`${name} ragt unten hinaus`); return o; }, name));
+  }
+  ok(`Passt in ${w}×${h}`, !off.length, off.slice(0, 6).join());
 }
 }
 

@@ -677,7 +677,7 @@ check('Abstimmen: Neue Karte und neue Spielart mit denselben Leuten, alle fangen
     assert.ok(w.left > 18); h.say(['ready', {}]);
   }
   T.run(200); agree(T);
-  for (const h of [a, b]) { assert.deepEqual(h.types.slice(0, 3), ['welcome', 'roster', 'spawn']); assert.equal(h.f.alive, true); assert.deepEqual(T.match.tally(h.f).slice(1, 4), [0, 0, 0]); assert.ok(h.states.length > 60); }
+  for (const h of [a, b]) { assert.deepEqual(h.types.slice(0, 4), ['welcome', 'roster', 'admin', 'spawn']); assert.equal(h.f.alive, true); assert.deepEqual(T.match.tally(h.f).slice(1, 4), [0, 0, 0]); assert.ok(h.states.length > 60); }
   a.place(0, 3, 10); b.place(0, 3, 0); T.run(1500); a.forget(); b.say(['move', { what: 'jump', x: 0, y: 3, z: 0, speed: 5 }]); T.run(50); assert.equal(a.of('move').length, 1, 'und alles kommt an wie vorher');
   T.over(); assert.equal(last(a).voters, 2, 'auch die nächste Abstimmung'); agree(T);
 });
@@ -695,6 +695,52 @@ check('Abstimmen: Braucht die Karte lange, dauert die Pause so lange. Kommt sie 
 check('Abstimmen: Gehen alle, während die Karte lädt, ist der Raum danach trotzdem in Ordnung', () => {
   const [T, a] = poll(['Anna'], { fill: 3, wait: 1000 }); T.over(); a.say(['vote', { map: 'kranplatz', rules: 'ffa' }]); T.run(3100); a.leave(); T.run(3000);
   const b = T.join('Bert'); assert.deepEqual([b.w.map, b.w.phase, T.bots.length], ['kranplatz', 'play', 2]); T.run(500); agree(T);
+});
+
+/* ------------------------------------------------------- Admin */
+const ruled = (h) => h.of('admin').at(-1);
+// Schließt mit einer Unterschrift auf. Hier zählt nur, was das Match damit macht, die echten Unterschriften prüft test/chef.test.mjs
+const fits = async (sig, room, ask) => sig === `${room} ${ask}`, unlock = async (T, h, sig = `TEST ${h.w.ask}`) => { T.match.check = fits; h.say(['key', { sig }]); await new Promise((r) => setTimeout(r)); T.run(60); };
+check('Admin: Nur wer den Schlüssel hat, und nur im eigenen Raum', async () => {
+  const [T, a, b] = poll(['Anna', 'Bert']); assert.equal(ruled(b).boss, null);
+  a.say(['admin', { do: 'set', rules: { pace: 2 } }]); T.run(100); assert.equal(T.match.world.pace, 1, 'den Raum aufmachen reicht nicht');
+  await unlock(T, b, `TEST ${a.w.ask}`); await unlock(T, b); assert.equal(ruled(b).boss, null, 'fremde Unterschrift, und einen zweiten Versuch gibt es nicht'); for (const sig of [null, 5, {}, 'x'.repeat(5000)]) b.say(['key', { sig }]);
+  await unlock(T, a); assert.equal(ruled(b).boss, a.id);
+  b.say(['admin', { do: 'set', rules: { pace: 2 } }], ['admin', { do: 'kick', id: a.id }], ['admin', { do: 'end' }], ['admin', { do: 'god', id: b.id, on: true }]); T.run(100);
+  assert.deepEqual([T.match.world.pace, a.why, T.G.match.phase, b.f.god ?? false], [1, null, 'play', false]);
+  const U = new Table(), c = U.join('Cleo'); assert.equal(c.w.ask, undefined); await unlock(U, c); c.say(['admin', { do: 'set', rules: { pace: 2 } }]); U.run(100); assert.deepEqual([U.match.world.pace, c.of('admin')], [1, []], 'offene Runde');
+  for (const d of [null, 5, {}, { do: '__proto__' }, { do: 'constructor' }, { do: 'set', rules: 5 }, { do: 'set', rules: { pace: 99, x: 1 } }, { do: 'bots', n: 1e9 }, { do: 'bots', n: NaN, level: 'auto' }, { do: 'time', add: 1e9 }, { do: 'go', map: 'mond' }, { do: 'here', id: 'x' }, { do: 'god' }, { do: 'say', text: {} }]) a.say(['admin', d]);
+  T.run(200); assert.equal(a.why, null); assert.equal(T.G.match.phase, 'play'); agree(T);
+});
+check('Admin: Regeln gelten sofort, auch in der nächsten Runde und auf der nächsten Karte, und alle erfahren es', async () => {
+  const [T, a, b] = poll(['Anna', 'Bert']); await unlock(T, a); T.run(1500); b.forget();
+  a.say(['admin', { do: 'set', rules: { hp: 200, pull: 0.3 } }]); T.run(100);
+  assert.deepEqual([b.f.hp, T.match.world.pull, ruled(b).rules.hp, ruled(b).rules.pace], [200, 0.3, 200, 1]); assert.match(b.of('call')[0].big, /Anna: .*Mond/);
+  a.say(['admin', { do: 'set', rules: { damage: 9 } }]); T.over(); T.run(25000); assert.deepEqual([T.match.round, b.f.hp, T.match.world.pull], [2, 200, 0.3]);
+  a.say(['admin', { do: 'go', map: 'kranplatz', rules: 'leiter' }]); T.run(2500); assert.deepEqual([b.w.map, b.w.mode, b.w.rules.hp], ['kranplatz', 'leiter', 200]);
+  for (const h of [a, b]) h.say(['ready', {}]); T.run(200); assert.deepEqual([T.match.world.pull, T.G.rules.hp, ruled(b).rules.damage, ruled(b).boss], [0.3, 200, 9, a.id]); agree(T);
+  a.say(['admin', { do: 'set', rules: null }]); T.run(100); assert.deepEqual([T.match.world.pull, b.f.hp], [1, 100]);
+});
+check('Admin: Karte mitten in der Runde. Lädt sie nicht, läuft die Runde weiter', async () => {
+  const [T, a, b] = poll(['Anna', 'Bert'], { wait: null, time: 60 }); await unlock(T, a); a.say(['admin', { do: 'go', map: 'kranplatz' }]); T.run(100); T.match.move(T.asked[0], null); T.run(3000);
+  assert.deepEqual([T.match.mapId, T.G.match.phase, T.match.round, b.of('welcome').length], ['platte', 'play', 1, 1]); agree(T);
+  a.say(['admin', { do: 'again' }]); T.run(100); assert.equal(T.match.round, 2);
+});
+check('Admin: Rauswerfen gilt, bis der Raum zu ist. Geht der Admin, wird alles wieder normal', async () => {
+  const [T, a, b, c] = poll(['Anna', 'Bert', 'Cleo']), { token } = c.w; await unlock(T, b); b.say(['admin', { do: 'kick', id: b.id }], ['admin', { do: 'kick', id: c.id }], ['admin', { do: 'set', rules: { pace: 2 } }], ['admin', { do: 'god', id: a.id, on: true }]); T.run(100);
+  assert.deepEqual([b.why, c.why, T.match.humans, T.match.world.pace, a.f.god], [null, 'kicked', 2, 2, true]); const d = T.open(); d.hello('Cleo', { token }); T.run(50); assert.equal(d.why, 'kicked');
+  b.say(['bye', {}]); T.run(100); assert.deepEqual([ruled(a).boss, T.match.world.pace, a.f.god], [null, 1, false], 'niemand rückt nach');
+  const [U, e, f] = poll(['Dora', 'Emil'], { time: 300 }), t = e.w.token; await unlock(U, e); e.say(['admin', { do: 'set', rules: { pull: 0.3 } }]); U.run(100); e.leave(); U.run(2000); assert.deepEqual([ruled(f).boss, U.match.world.pull], [null, 0.3], 'nur die Leitung weg');
+  const x = U.join('Dora', { token: t }); x.say(['admin', { do: 'set', rules: null }]); U.run(100); assert.equal(U.match.world.pull, 0.3, 'der Schein allein reicht nicht'); await unlock(U, x); assert.equal(ruled(x).boss, x.id); x.leave(); U.run(92000); assert.deepEqual([ruled(f).boss, U.match.world.pull], [null, 1]); agree(U);
+});
+check('Admin: Bots, Uhr, Herholen, Unverwundbar, Ansage, Beenden', async () => {
+  const [T, a, b] = poll(['Anna', 'Bert'], { time: 120 }); await unlock(T, a); T.peace(); a.place(0, 0, 0); b.place(0, 0, 20); T.run(1500);
+  a.say(['admin', { do: 'bots', n: 5 }]); T.run(100); assert.equal(T.bots.length, 5); a.say(['admin', { do: 'bots', n: 0 }]); T.run(100); assert.equal(T.bots.length, 0);
+  const was = T.G.match.left; a.say(['admin', { do: 'time', add: 60 }]); T.run(50); assert.ok(Math.abs(T.G.match.left - was - 60) < 0.2);
+  b.forget(); a.say(['admin', { do: 'here', id: b.id }], ['admin', { do: 'god', id: b.id, on: true }], ['admin', { do: 'say', text: '  Hallo\n alle  ' }]); T.run(100);
+  assert.equal(b.of('spawn').length, 1); assert.ok(Math.hypot(b.f.s.x - a.f.s.x, b.f.s.z - a.f.s.z) < 5); assert.deepEqual(ruled(b).god, [b.id]); assert.ok(b.of('call').some((d) => d.big === 'Hallo alle' && d.to === b.id));
+  T.run(1500); T.G.damage({ from: a.id, to: b.id, dmg: 50, slot: 0, x: 0, y: 0, z: 0 }); assert.equal(b.f.hp, 100);
+  a.say(['admin', { do: 'end' }]); T.run(50); assert.equal(T.G.match.phase, 'end'); agree(T);
 });
 
 /* ------------------------------------------------------- Gehen und kommen */

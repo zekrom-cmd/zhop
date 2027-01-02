@@ -23,7 +23,7 @@ Mehr braucht es nicht, das Menü zeigt den Knopf dann von selbst. Die Seite muss
 
 Auf die Seite gehören außer dem Spiel, das offline ohnehin dabei ist:
 - `modules/net/index.js`, alles aus `modules/net/client/` und `modules/net/shared/`
-- aus `modules/net/server/` nur `tab.js`, `room.js`, `match.js`, `judge.js`, `clean.js`, `options.js` und `maps.js`
+- aus `modules/net/server/` nur `tab.js`, `room.js`, `match.js`, `judge.js`, `clean.js`, `options.js`, `maps.js` und `admin.js`
 
 Nicht dazu gehören `test/`, `*.mjs`, `server/worker.js`, `server/wrangler.jsonc` und die beiden Textdateien.
 
@@ -49,6 +49,8 @@ net.vote({ map, rules });                                 // Stimme für die nä
 ```
 **Abstimmen:** Nach jeder Runde in einem privaten Raum kommt das Ereignis `votes` mit dem ganzen Stand, nach jeder Stimme noch einmal. Gewinnt eine andere Karte oder Spielart, kommt danach `next { map, rules }`.
 Wer das Spiel steuert, lädt dann `net.at.map` und ruft noch einmal `net.game()`. Niemand verlässt dabei den Raum. Einzelheiten in DESIGN.md unter „Abstimmung und Umzug“.
+
+**Admin:** In privaten Räumen darf mitten in der Runde alles umstellen, wer den Schlüssel aus `js/chef.js` hat, egal wer den Raum aufgemacht hat. `createNet({ prove })` bekommt die Funktion, die unterschreibt. `net.admin({ do, … })` schickt einen Befehl, `G.admin` und das Ereignis `admin { rules, boss, fill, level, god }` sagen, was gilt, `boss === 'me'` heißt, wir sind es, `null`, dass keiner da ist. Einzelheiten in DESIGN.md unter „Admin“.
 
 `settings.map`, `settings.bots`, `settings.difficulty` und die Spielart `rules` gelten für den, der den Raum aufmacht. Offene Runden sind immer Frei für alle. Zustände und Ereignis `net` stehen oben in `index.js`.
 

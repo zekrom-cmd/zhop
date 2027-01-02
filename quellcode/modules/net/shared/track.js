@@ -24,10 +24,11 @@ const copy = (p, o) => {
 // Eigene Kopien mit dem, was join() herausfindet: Art der Verbindung zur Probe davor, Zeit und halbe Lücke des Knicks, Beschleunigung und Drehung am Ende
 const blank = () => ({ mode: CUT, k: 0, mx: 0, my: 0, mz: 0, ax: 0, ay: 0, az: 0, wy: 0, wp: 0 });
 // So stark zieht es ihn gerade nach unten
-const fall = (f) => (f & (FLAG.ground | FLAG.run | FLAG.surf) ? 0 : f & FLAG.hook ? FALL * 0.45 : FALL);
+const fall = (f, pull) => (f & (FLAG.ground | FLAG.run | FLAG.surf) ? 0 : f & FLAG.hook ? FALL * 0.45 : FALL) * pull;
 
 export class Track {
-  constructor() { this.list = []; }
+  constructor(world = null) { this.list = []; this.world = world; } // world nur für die Schwerkraft, das Admin-Panel kann sie verstellen
+  get pull() { return this.world?.pull ?? 1; }
   clear() { this.list.length = 0; }
   get last() { return this.list.length ? this.list[this.list.length - 1] : null; }
   // Wann der Knick war (Absprung, Landung, Stoß), den die neueste Probe verrät, sonst null
@@ -39,7 +40,7 @@ export class Track {
     if (z && p.t < z.t + 0.5) { if (p.t > z.t - 0.5) { z.hp = p.hp; z.flags = p.flags; } return false; }
     const o = copy(p, L.length < KEEP ? blank() : L.shift());
     L.push(o);
-    if (z) join(z, o); else { o.mode = CUT; o.ax = o.ay = o.az = o.wy = o.wp = 0; }
+    if (z) join(z, o, this.pull); else { o.mode = CUT; o.ax = o.ay = o.az = o.wy = o.wp = 0; }
     return true;
   }
 
@@ -53,14 +54,14 @@ export class Track {
     copy(a, out);
     out.ahead = 0;
     if (t <= a.t) return out;
-    if (i === n - 1) return ahead(a, t, out, world);
+    if (i === n - 1) return ahead(a, t, out, world, this.pull);
 
     const b = L[i + 1], h = (b.t - a.t) / 1000, s = (t - a.t) / 1000, u = s / h;
     if (b.mode === CUT) return out;
     let late = u >= 0.5;
     if (b.mode === KINK) {
       late = s >= b.k;
-      const p = late ? b : a, d = late ? s - h : s, g = fall(p.flags), w = late ? (h - s) / (h - b.k) : s / b.k, q = late ? -w * w : w * w;
+      const p = late ? b : a, d = late ? s - h : s, g = fall(p.flags, this.pull), w = late ? (h - s) / (h - b.k) : s / b.k, q = late ? -w * w : w * w;
       out.x = p.x + p.vx * d + b.mx * q; out.y = p.y + p.vy * d - g * d * d / 2 + b.my * q; out.z = p.z + p.vz * d + b.mz * q;
       out.vx = p.vx; out.vy = p.vy - g * d; out.vz = p.vz;
     } else {
@@ -96,12 +97,12 @@ export class Track {
 
 // Wie geht es von a nach b? Meist glatt. Absprung, Landung, Walljump und Stöße sind Knicke: Von beiden Enden aus läuft die Flugbahn weiter,
 // der Knick liegt da, wo sich die zwei Bahnen am nächsten kommen. mx,my,mz ist die halbe Lücke, die dort bleibt.
-function join(a, b) {
+function join(a, b, pull) {
   const h = (b.t - a.t) / 1000, dx = b.x - a.x, dy = b.y - a.y, dz = b.z - a.z;
   b.ax = b.ay = b.az = b.wy = b.wp = 0;
   if (b.life !== a.life || Math.hypot(dx, dy, dz) > 60 * h + 3) { b.mode = CUT; return; } // neues Leben oder versetzt: nicht quer durch die Karte ziehen
   if (h < 0.08) { b.wy = wrap(b.yaw - a.yaw) / h; b.wp = (b.pitch - a.pitch) / h; }
-  const ga = fall(a.flags), gb = fall(b.flags), wx = a.vx - b.vx, wz = a.vz - b.vz, both = a.flags & b.flags & FLAG.ground;
+  const ga = fall(a.flags, pull), gb = fall(b.flags, pull), wx = a.vx - b.vx, wz = a.vz - b.vz, both = a.flags & b.flags & FLAG.ground;
   let k = h / 2, ex = 0, ey = 0, ez = 0, q = 0;
   for (let i = 0; i < 4; i++) {
     const r = h - k, wy = a.vy - ga * k - b.vy - gb * r;
@@ -122,9 +123,9 @@ function join(a, b) {
 }
 
 // Kein Nachschub: Flugbahn weiterrechnen, Kurven noch kurz mitnehmen, dann weich stehen bleiben
-function ahead(a, t, o, world) {
+function ahead(a, t, o, world, pull) {
   const late = t - a.t, x = late - AHEAD + SOFT, slow = x <= 0 ? 1 : Math.max(0, 1 - x / (2 * SOFT)), h = (x <= 0 ? late : AHEAD - slow * slow * SOFT) / 1000;
-  const c = Math.min(h, HOLD), k = c * (h - c / 2), g = fall(a.flags), ground = a.flags & FLAG.ground;
+  const c = Math.min(h, HOLD), k = c * (h - c / 2), g = fall(a.flags, pull), ground = a.flags & FLAG.ground;
   let dx = a.vx * h + a.ax * k, dy = a.vy * h - g * h * h / 2 + a.ay * k, dz = a.vz * h + a.az * k;
   o.t = t; o.ahead = late;
   o.x = a.x; o.y = a.y; o.z = a.z;

@@ -112,6 +112,15 @@ Nach jeder Runde stimmen in einem privaten Raum alle über Karte und Spielart de
 - **Beim Client** wirft `index.js` das alte Spiel weg und meldet `next { map, rules }`. Das Bild bleibt stehen, bis das Hauptspiel die Karte geladen hat und noch einmal `net.game()` ruft. Reißt solange die Leitung, merkt es `game()`.
   Wer beim Umzug gar keine Leitung hatte, sieht an `welcome`, dass etwas anderes läuft, und geht denselben Weg. `net.at` sagt immer, was im Raum gerade läuft, und genauso machen wir ihn nach einem Neustart wieder auf.
 
+## Admin
+- `server/admin.js` führt aus, was der Admin schickt: `set { rules }` (nur das Geänderte, `null` = alles normal), `bots { n?, level? }`, `time { add }` (±60 s), `end`, `again`, `go { map?, rules? }`, `kick { id }`, `here { id }` (herholen), `god { id, on }`, `say { text }` (60 Zeichen). Jeder Befehl wird auf erlaubte Werte geprüft, das meiste bekommen alle als kleine Zeile (`call` ohne `to`) zu lesen.
+- Nur in Räumen mit `polls`. `welcome.ask` ist eine Zufallszahl, wer den Schlüssel hat, antwortet mit `key { sig }`: ECDSA über Raumcode und Zahl, geprüft im Match mit dem öffentlichen Schlüssel aus `js/chef.js`, ein Versuch je Verbindung. Der Schlüssel selbst geht nie über die Leitung. Unterschrieben wird der Code, mit dem wir beigetreten sind, nicht der aus `welcome`, sonst könnte ein Gastgeber die Unterschrift in einem anderen Raum einlösen.
+- Niemand rückt nach. Nach `bye` ist sofort alles normal, nach einem Abriss nach 90 s. Zeigt ein zweites Gerät den Schlüssel, ist es erst dran, wenn das erste weg ist.
+- Grenze: Der Raum läuft im Browser des Gastgebers. Wer dort am Code bastelt, kann in seinem eigenen Raum machen, was er will, mit oder ohne Panel.
+- `admin { rules, boss, fill, level, god }` geht nach jeder Änderung an alle und nach `roster` an jeden, der dazukommt. Die Regeln überleben neue Runden und Umzüge (`laws`, neu gesetzt in `lay()`).
+- `go` benutzt den Umzug der Abstimmung mit fertigem `next` und `poll.jump`. Lädt die Karte nicht, läuft die Runde weiter.
+- Rausgeworfen wird der Token des Tabs. Ein neuer Tab käme wieder rein.
+
 ## Ereignisse
 Client -> Match:
 - `hello { v, build?, name, skin, token }` immer zuerst. Antwort `welcome { v, id, token, room, map, mode, max, fill, level, rate, name, skin, start: {x,y,z,yaw}, rules, at, phase, left }`
@@ -123,6 +132,7 @@ Client -> Match:
 - `again {}` Wiedereinstieg, auch nach `hide`; `away { on }` Tab im Hintergrund, `bye {}`
 - `rename { name }`: Wird gesäubert und bekommt eine Zahl, wenn es ihn schon gibt. Öfter als einmal pro Sekunde ändert er sich nicht, am Ende gilt der letzte.
 - `vote { map?, rules? }`: `''` nimmt die Stimme zurück, was es nicht gibt, ändert nichts. Zählt nur, solange abgestimmt wird.
+- `admin { do, … }`: nur vom Admin, sonst ohne Folgen. Siehe „Admin“.
 - weitergereicht mit `at`: `move`, `shot`, `boom`, `swing`, `reload`, `switch`, `dry`, `sticker`
 - `sticker { motif, x,y,z, nx,ny,nz, a }`: Das Match prüft nur die Form, unbekannte Motive übergeht `js/sticker.js`. Kommt schon nach weniger als einer halben Sekunde der nächste, fällt er weg. Wer später einsteigt, sieht alte nicht.
 

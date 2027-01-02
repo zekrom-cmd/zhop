@@ -35,7 +35,7 @@ async function start({ gear = 40, map = 80, server = 0, join = 40, click = 0, es
     exitPointerLock() { if (this.pointerLockElement) { note('Maus frei'); this.pointerLockElement = null; fire('pointerlockchange'); } } };
   canvas.requestPointerLock = async () => { if (!doc.pointerLockElement) { doc.pointerLockElement = canvas; note('Maus gefangen'); fire('pointerlockchange'); } };
   const bus = { on: (t, f) => hear('bus:' + t, f), emit: (t, d) => fire('bus:' + t, d) };
-  const round = (o) => ({ fighters: [1, 2, 3].map((id) => ({ id, s: {}, alive: true, view: {} })), byId: new Map(), mode: {}, match: { phase: 'play' }, time: 0, add: (f) => ({ ...f, s: {}, alive: true, view: {} }), restart() {}, dispose() {}, smooth() {}, tick() {}, ...o });
+  const round = (o) => ({ fighters: [1, 2, 3].map((id) => ({ id, s: {}, alive: true, view: {} })), byId: new Map(), mode: {}, rules: {}, law: {}, match: { phase: 'play' }, time: 0, add: (f) => ({ ...f, s: {}, alive: true, view: {} }), restart() {}, dispose() {}, smooth() {}, tick() {}, ...o });
   const net = { state: 'off', client: null, at: null, leave() { note('Raum verlassen'); }, game: ({ map }) => { R.maps.push('online ' + map.id); note(`steigt ein auf ${map.id}`); return round({ online: true, known: true, match: { phase } }); },
     async join() { note('tritt bei'); await sleep(join); if (full) throw Object.assign(new Error('voll'), { why: 'full' }); net.at = { map: 'kranplatz', rules: 'ffa' }; } };
   if (server) setTimeout(() => { net.state = 'ready'; note('Server antwortet'); bus.emit('net', { state: 'ready' }); }, server);

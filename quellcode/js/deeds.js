@@ -74,7 +74,7 @@ export function createDeeds({ bus, store, info, skip = [] }) {
     D.fresh.push(d.id); save();
     bus.emit('deed', { id: d.id, name: d.name, text: d.text, n: D.count, of: list.length });
   }
-  const each = (kind, fn) => { if (info().me?.twist?.stamps === false) return; for (const d of list) if (d[kind] && !isDone(d)) { C.has = have[d.id] ?? 0; offer(d, fn(d)); } };
+  const each = (kind, fn) => { if (info().me?.twist?.stamps === false || info().me?.god) return; for (const d of list) if (d[kind] && !isDone(d)) { C.has = have[d.id] ?? 0; offer(d, fn(d)); } };
   Object.defineProperty(D, 'count', { get: () => list.filter(isDone).length });
   D.done = (id) => isDone(DEEDS.find((d) => d.id === id) ?? { need: 1 });
   D.value = (id) => have[id] ?? 0;

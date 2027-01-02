@@ -22,7 +22,8 @@ export function maxDamage(slot, head) {
 }
 
 // Sonderschicht (js/sonder.js): „Ein Treffer reicht“ macht aus jedem Schaden mindestens 100, „Nur Schnelle treffen“ höchstens das Doppelte
-const most = (f, h) => { const m = maxDamage(h.slot, h.head); return f.twist?.damage ? Math.max(100, 2 * m) : m; };
+// Und das Admin-Panel (js/admin.js) darf jeden Treffer tödlich machen
+const most = (f, h) => { if (f.twist?.admin) return 800; const m = maxDamage(h.slot, h.head); return f.twist?.damage ? Math.max(100, 2 * m) : m; };
 
 // Feuerrate: ein Eimer mit ein paar Schüssen Vorrat. Es zählt die Uhr des Schützen (at), denn nach einem Stau in der Leitung kommen
 // viele Schüsse auf einmal an. Mogeln lohnt nicht, weil at nie weit von der Matchzeit weg ist.
@@ -52,7 +53,7 @@ export function miss(h, track, seen, knew, world) {
   // Reicht der Verlauf nicht so weit zurück, kann er seitdem noch ein Stück gelaufen sein
   let d = gap(p, h.x, h.y, h.z) - Math.max(0, p.t - seen) * RUN;
   for (const t of knew) if (d > 0.5 && t < seen) {
-    const old = new Track();
+    const old = new Track(world);
     old.push(track.at(t));
     d = Math.min(d, gap(old.at(seen, {}, world), h.x, h.y, h.z));
   }

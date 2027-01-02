@@ -8,7 +8,7 @@ cd "$(dirname "$0")/.."
 [ -e "$Z" ] && [ -n "$(ls -A "$Z")" ] && { echo "$Z ist nicht leer"; exit 2; }
 mkdir -p "$Z"
 { find index.html og.jpg js modules -type f \( -name '*.js' -o -name '*.html' -o -name '*.css' -o -name '*.jpg' \) | grep -vE '(^|/)(test|tests|tools|range|demo|dev|scene|viewer|preview|server|bilder)/|\.test\.|look\.html|viewer|demo\.|/index\.html$'
-  [ "$D" = --direkt ] && printf 'modules/net/server/%s.js\n' tab room match judge clean options maps; } | sort | while read -r f; do mkdir -p "$Z/$(dirname "$f")"; cp "$f" "$Z/$f"; done
+  [ "$D" = --direkt ] && printf 'modules/net/server/%s.js\n' tab room match judge clean options maps admin; } | sort | while read -r f; do mkdir -p "$Z/$(dirname "$f")"; cp "$f" "$Z/$f"; done
 if [ "$D" = --direkt ]; then
   python3 - "$Z/index.html" <<'P'
 import re, sys

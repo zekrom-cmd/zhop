@@ -132,6 +132,7 @@ export class World {
     this.q = new Float64Array(11); // Ursprung (3), Richtung (3), Entfernung oder Breite, Höhe oder Treffer, 1 / Richtung (3)
     this.area = new Float64Array(6);
     this.walk = walk;
+    this.pace = this.pull = this.leap = 1; // so viel schneller läuft, fällt und springt man hier ab, siehe js/admin.js
     this._build();
   }
 

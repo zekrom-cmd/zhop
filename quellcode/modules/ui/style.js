@@ -1,12 +1,12 @@
 // Aussehen von Menü und HUD. Alles hängt an --u (1px bei 1600 × 900) und im Spiel an --h (= --u mal HUD-Größe).
 //
-// Leitidee: Das Menü ist ein Containerstapel in Kavalierperspektive, lackiert wie die Container in der Karte. Die Schrift steht
-// dabei immer gerade zur Bildfläche und bleibt scharf. Im Spiel tragen Zahlen eine dunkle Kontur statt eines Kastens.
+// Leitidee: Das Menü ist eine schlichte Liste am linken Rand, jede Zeile mit Zeichen, Name und dem, was gerade gilt. Was man öffnet,
+// steht als helle Tafel direkt daneben. Gelb heißt immer „gewählt“. Keine Container (Wunsch vom 2.1.2027). Im Spiel tragen Zahlen eine dunkle Kontur statt eines Kastens.
 //
 // Schrift auf Tafeln wächst mit --u, wird in flachen Fenstern aber nie kleiner als 12px, alles zum Lesen nie kleiner als 13px.
 const BASE = `
 .hu{--rot:#e5432a;--gelb:#f2ae1e;--blau:#0f5aa6;--petrol:#0e9488;--weiss:#f1f0ea;--pflaume:#7b3257;--gruen:#2e8540;--himmel:#58b7dc;--kleber:#a78fde;--pink:#ff3d8b;--stahl:#8b98a1;--beton:#c9c5ba;
-  --dunkel:#242c33;--matt:#56626b;--neon:#d9f20b;--gold:#ffc02e;--tinte:#1a2229;--u:1px;--h:1px;
+  --dunkel:#242c33;--nacht:#10283af2;--matt:#56626b;--neon:#d9f20b;--gold:#ffc02e;--tinte:#1a2229;--u:1px;--h:1px;
   position:absolute;inset:0;isolation:isolate;overflow:hidden;pointer-events:none;color:var(--weiss);
   font:500 max(13px,calc(var(--u)*20))/1.25 "Saira Condensed","Arial Narrow","Roboto Condensed",system-ui,sans-serif;font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased}
 .hu *,.hu *::before,.hu *::after{box-sizing:border-box}
@@ -18,100 +18,79 @@ const BASE = `
 .hu-st{font-family:"Saira Stencil One",Impact,"Arial Black",sans-serif;font-weight:400;text-transform:uppercase}
 `;
 
-/* ------------------------------------------------ Containerstapel */
+/* ------------------------------------------------ Menüliste */
 const STACK = `
-.hu-stack{--w:calc(var(--u)*452);position:absolute;left:calc(var(--u)*74);bottom:calc(var(--u)*64);width:var(--w);display:grid;grid-template-columns:repeat(10,1fr);gap:calc(var(--u)*3);pointer-events:auto}
-.hu-box{--c:var(--stahl);--t:var(--weiss);text-align:left;--d:calc(var(--u)*24);--out:0px;position:relative;grid-column:span 5;display:block;width:100%;height:calc(var(--u)*96);color:var(--t);
-  transform:translate(calc(var(--out)*-1),calc(var(--out)*.7));transition:transform .13s ease-out;outline:none}
-.hu-box.ganz{grid-column:span 10}
-.hu-box.hoch{height:calc(var(--u)*124)}
-.hu-box.flach{height:calc(var(--u)*72)}
-.hu-box .hu-front{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:center;padding:0 calc(var(--u)*24);overflow:hidden;
-  background:linear-gradient(90deg,var(--c) calc(var(--u)*9),transparent 0 calc(100% - var(--u)*9),var(--c) 0),
-    repeating-linear-gradient(90deg,rgb(255 255 255/.13) 0 calc(var(--u)*1.5),transparent 0 calc(var(--u)*7),rgb(0 0 0/.15) 0 calc(var(--u)*8.5),rgb(0 0 0/.07) 0 calc(var(--u)*13)) var(--c);
-  box-shadow:inset 0 calc(var(--u)*4) 0 color-mix(in srgb,var(--c) 78%,#fff),inset 0 calc(var(--u)*-6) 0 color-mix(in srgb,var(--c) 80%,#000)}
-/* Oberseite und Türseite liegen in der Tiefe nach rechts oben */
-.hu-box::before,.hu-box::after{content:"";position:absolute;transition:width .13s ease-out,height .13s ease-out}
-.hu-box::before{left:0;bottom:100%;width:100%;height:calc((var(--d) + var(--out))*.7);transform-origin:0 100%;transform:skewX(-55deg);
-  background:repeating-linear-gradient(90deg,rgb(0 0 0/.08) 0 calc(var(--u)*2),transparent 0 calc(var(--u)*20)) color-mix(in srgb,var(--c) 80%,#fff)}
-.hu-box::after{left:100%;top:0;height:100%;width:calc(var(--d) + var(--out));transform-origin:0 0;transform:skewY(-35deg);
-  background:linear-gradient(90deg,transparent 18%,rgb(255 255 255/.34) 0 25%,transparent 0 36%,rgb(255 255 255/.34) 0 43%,rgb(0 0 0/.3) 0 48%,transparent 0 58%,rgb(255 255 255/.34) 0 65%,transparent 0 76%,rgb(255 255 255/.34) 0 83%,transparent 0) color-mix(in srgb,var(--c) 66%,#000)}
-/* Eckbeschläge wie am echten Container */
-.hu-box .hu-front::after{content:"";position:absolute;inset:0;pointer-events:none;
-  background:radial-gradient(ellipse 34% 30% at 50% 50%,rgb(0 0 0/.55) 96%,transparent) 0 0,radial-gradient(ellipse 34% 30% at 50% 50%,rgb(0 0 0/.55) 96%,transparent) 100% 0,
-    radial-gradient(ellipse 34% 30% at 50% 50%,rgb(0 0 0/.55) 96%,transparent) 0 100%,radial-gradient(ellipse 34% 30% at 50% 50%,rgb(0 0 0/.55) 96%,transparent) 100% 100%;
-  background-size:calc(var(--u)*12) calc(var(--u)*10);background-repeat:no-repeat}
-.hu-box small{display:block;font:700 max(12px,calc(var(--u)*19))/1.1 "Saira Condensed","Arial Narrow",sans-serif;opacity:.92;white-space:nowrap}
-.hu-box b{--s:calc(var(--u)*30);display:block;font:400 calc(var(--s)*var(--k,1))/1.08 "Saira Stencil One",Impact,sans-serif;text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.hu-box.lang:not(.ganz) b{--s:calc(var(--u)*25);line-height:1;white-space:normal}
-.hu-box.ganz b{--s:calc(var(--u)*40)}
-.hu-box.hoch b{--s:calc(var(--u)*70);line-height:1}
-/* „Mit Freunden“ steht neben „Spielen“, 4 zu 6. Der Satz über „Spielen“ hat dann nur noch gut die halbe Breite und bricht um. */
-.hu-box.hoch:not(.ganz){grid-column:span 6}.hu-box.hoch:not(.ganz) .hu-front{padding-top:calc(var(--u)*10)}.hu-box.hoch:not(.ganz) small{white-space:normal;text-wrap:balance}
-.hu-box.hoch.freunde{grid-column:span 4;--ecke:42}
-.hu-box.freunde .hu-front{padding-inline:calc(var(--u)*18)}
-.hu-box.freunde b{--s:calc(var(--u)*32);white-space:normal}
-.hu-box.rot{--c:var(--rot)}.hu-box.blau{--c:var(--blau)}.hu-box.petrol{--c:var(--petrol)}.hu-box.pflaume{--c:var(--pflaume)}
-.hu-box.gruen{--c:var(--gruen)}.hu-box.himmel{--c:var(--himmel);--t:var(--dunkel)}
-.hu-box.klebt{--c:var(--kleber);--t:var(--dunkel)}
-.hu-box.gelb{--c:var(--gelb);--t:var(--dunkel)}.hu-box.weiss{--c:var(--weiss);--t:var(--dunkel)}.hu-box.stahl{--c:#7d8b95;--t:#fff}
-@media (hover:hover){button.hu-box:hover{--out:calc(var(--u)*9);z-index:40!important}}
-button.hu-box:focus-visible,button.hu-box.offen{--out:calc(var(--u)*12);z-index:41!important}
-button.hu-box:active{--out:calc(var(--u)*3)}
-button.hu-box:focus-visible .hu-front{outline:calc(var(--u)*5) solid var(--dunkel);outline-offset:calc(var(--u)*-9)}
-button.hu-box:is(.weiss,.gelb,.himmel):focus-visible .hu-front{outline-color:var(--blau)}
-/* Warnstreifen, die an High-Cube-Containern wirklich oben an den Ecken kleben */
-.hu-box.hoch .hu-front::before{content:"";position:absolute;left:0;right:0;top:0;height:calc(var(--u)*13);
-  background:linear-gradient(90deg,transparent calc(var(--u)*var(--ecke,92)),var(--c) 0 calc(100% - var(--u)*var(--ecke,92)),transparent 0),repeating-linear-gradient(-55deg,var(--gelb) 0 calc(var(--u)*11),var(--dunkel) 0 calc(var(--u)*22))}
-/* Namensschild: der weiße Container oben */
-.hu-namebox .hu-front{padding-right:calc(var(--u)*76)}
-.hu-namebox input{width:100%;height:calc(var(--u)*50);margin-top:calc(var(--u)*-4);padding:0;border:0;background:none;outline:none;color:var(--dunkel);font:400 calc(var(--u)*38*var(--k,1))/1.1 "Saira Stencil One",Impact,sans-serif;text-transform:uppercase;user-select:text;-webkit-user-select:text}
-.hu-namebox input::placeholder{color:#8b98a1;opacity:1}
-.hu-namebox:focus-within .hu-front{outline:calc(var(--u)*5) solid var(--blau);outline-offset:calc(var(--u)*-5)}
-.hu-namebox small{color:var(--matt)}
-.hu-dice{position:absolute;right:calc(var(--u)*20);top:50%;width:calc(var(--u)*48);height:calc(var(--u)*48);margin-top:calc(var(--u)*-24);display:grid;place-items:center;color:var(--matt);z-index:2}
+.hu-stack{--w:calc(var(--u)*500);position:absolute;left:0;top:0;bottom:0;width:var(--w);display:flex;flex-direction:column;gap:calc(var(--u)*13);padding:calc(var(--u)*24) calc(var(--u)*24) calc(var(--u)*20);overflow:hidden auto;scrollbar-width:none;background:var(--nacht);color:#fff;pointer-events:auto}
+.hu-gruppe{flex:none;display:grid;gap:calc(var(--u)*4)}
+.hu-gruppe.vorn{gap:calc(var(--u)*8)}
+.hu-gruppe:not(:has(> :not([hidden]))){display:none}
+.hu-gruppe + .hu-gruppe:not(.vorn){padding-top:calc(var(--u)*12);border-top:max(1px,calc(var(--u)*2)) solid rgb(255 255 255/.16)}
+/* Eine Zeile: Zeichen, was es ist, was gerade gilt */
+.hu-box{position:relative;display:flex;align-items:center;gap:calc(var(--u)*16);width:100%;height:var(--zeile,calc(var(--u)*53));padding:0 calc(var(--u)*16);border-radius:calc(var(--u)*6);text-align:left;outline:none}
+.hu-box > svg{flex:none;width:calc(var(--u)*30);height:calc(var(--u)*30)}
+.hu-box .hu-front{flex:1;min-width:0;display:flex;align-items:center;justify-content:space-between;gap:calc(var(--u)*14)}
+.hu-box :is(small,b){font:700 max(13px,calc(var(--u)*25))/1.15 "Saira Condensed","Arial Narrow",sans-serif;white-space:nowrap}
+.hu-box small{flex:none}
+.hu-box b{flex:0 1 auto;min-width:0;overflow:hidden;font-size:calc(max(13px,var(--u)*24)*var(--k,1));font-weight:600;color:var(--wert,#b9d3e4)}
+.hu-box small[hidden] + b{color:inherit;font-weight:700;font-size:calc(max(13px,var(--u)*25)*var(--k,1))}
+.hu-box small i{font-size:0}
+.hu-box small em{display:inline-block;margin-left:calc(var(--u)*10);padding:0 calc(var(--u)*8);border-radius:calc(var(--u)*4);background:#c93119;color:#fff;font-style:normal;font-size:max(12px,calc(var(--u)*18));line-height:1.4;font-weight:800;vertical-align:.1em}
+@media (hover:hover){button.hu-box:hover{background:rgb(255 255 255/.12)}}
+button.hu-box:active{background:rgb(255 255 255/.2)}
+button.hu-box:focus-visible{outline:calc(var(--u)*4) solid var(--gelb);outline-offset:calc(var(--u)*-4)}
+/* Die offene Zeile hat die Farbe der Tafel und geht in sie über */
+button.hu-box.offen{--wert:var(--matt);width:calc(100% + var(--u)*24);padding-right:calc(var(--u)*40);border-radius:calc(var(--u)*6) 0 0 calc(var(--u)*6);background:var(--weiss);color:var(--dunkel)}
+button.hu-box.offen:focus-visible{outline-color:var(--blau)}
+/* Die großen Knöpfe: erst was passiert, darunter klein wo oder wie */
+.hu-box.hoch{--wert:#fff;height:calc(var(--u)*92);padding-inline:calc(var(--u)*22);gap:calc(var(--u)*20)}
+.hu-box.hoch > svg{width:calc(var(--u)*42);height:calc(var(--u)*42)}
+.hu-box.hoch .hu-front{flex-direction:column-reverse;align-items:stretch;justify-content:center;gap:0}
+.hu-box.hoch .hu-front small{overflow:hidden;text-overflow:ellipsis;font-weight:600;font-size:max(12px,calc(var(--u)*20))}
+.hu-box.hoch .hu-front b{font-weight:800;font-size:calc(var(--u)*46*var(--k,1));line-height:1.05}
+.hu-box.hoch.rot{background:#d63a22}
+.hu-box.hoch.blau{height:calc(var(--u)*68);background:var(--blau)}
+.hu-box.hoch.blau > svg{width:calc(var(--u)*34);height:calc(var(--u)*34);margin-inline:calc(var(--u)*4)}
+.hu-box.hoch.blau .hu-front b{font-size:calc(var(--u)*29*var(--k,1))}
+@media (hover:hover){button.hu-box.hoch.rot:hover{background:#e8492f}button.hu-box.hoch.blau:hover{background:#176cc2}}
+button.hu-box.hoch.rot:active{background:#b92f1a}button.hu-box.hoch.blau:active{background:#0c4a89}
+/* Dein Name */
+.hu-namebox{height:calc(var(--u)*66);padding-right:calc(var(--u)*68);background:rgb(255 255 255/.1)}
+.hu-namebox .hu-front{flex-direction:column;align-items:stretch;justify-content:center;gap:0}
+.hu-namebox small{font-size:max(12px,calc(var(--u)*18));font-weight:600;color:#b9d3e4}
+.hu-namebox input{width:100%;height:calc(var(--u)*36);padding:0;border:0;background:none;outline:none;color:#fff;font:700 calc(var(--u)*29*var(--k,1))/1.1 "Saira Condensed","Arial Narrow",sans-serif;user-select:text;-webkit-user-select:text}
+.hu-namebox input::placeholder{color:#8fa9ba;opacity:1}
+.hu-namebox:focus-within:not(:has(.hu-dice:focus)){outline:calc(var(--u)*4) solid var(--gelb);outline-offset:calc(var(--u)*-4)}
+.hu-dice{position:absolute;right:calc(var(--u)*12);top:50%;width:calc(var(--u)*48);height:calc(var(--u)*48);margin-top:calc(var(--u)*-24);display:grid;place-items:center;color:var(--matt);z-index:2}
+.hu-namebox .hu-dice{color:#b9d3e4}
 .hu-dice svg{width:calc(var(--u)*34);height:calc(var(--u)*34);transition:transform .25s}
-.hu-dice:hover{color:var(--dunkel)}.hu-dice:hover svg{transform:rotate(90deg)}
-.hu-dice:focus-visible{outline:calc(var(--u)*3) solid var(--blau)}
-/* Einmal beim Öffnen: der Stapel wird von unten nach oben aufgesetzt */
-@keyframes hu-drop{from{translate:0 calc(var(--u)*-46);opacity:0}60%{opacity:1}to{translate:0 0;opacity:1}}
-.hu-stack.neu .hu-box{animation:hu-drop .24s cubic-bezier(.3,.9,.5,1) backwards;animation-delay:calc(var(--r)*45ms)}
-/* Dachschild der Fahrschule auf dem obersten Container, die Blinker melden sich beim Betreten des Menüs und beim Zeigen */
-.hu-schild{position:absolute;left:calc(var(--u)*18);bottom:calc(100% + var(--u)*6);z-index:30;width:calc(var(--u)*412);height:calc(var(--u)*94);outline:none;transform-origin:50% 100%;transition:transform .13s ease-out}
-.hu-schild::before{content:"";position:absolute;left:0;bottom:0;width:calc(100% + var(--u)*12);height:calc(100% + var(--u)*8);background:linear-gradient(#fff calc(var(--u)*8),#b9b5a9 0);
-  clip-path:polygon(0 100%,calc(var(--u)*22) calc(var(--u)*8),calc(var(--u)*34) 0,calc(100% - var(--u)*22) 0,100% calc(100% - var(--u)*8),calc(100% - var(--u)*12) 100%)}
-.hu-schild > span{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;gap:calc(var(--u)*14);color:#c93119;background:linear-gradient(var(--rot) calc(var(--u)*6),var(--weiss) 0 calc(100% - var(--u)*6),var(--rot) 0);clip-path:polygon(0 100%,calc(var(--u)*22) 0,calc(100% - var(--u)*22) 0,100% 100%)}
-.hu-schild small{display:block;font-weight:700;font-size:max(12px,calc(var(--u)*19));line-height:1.1;color:var(--dunkel);white-space:nowrap}
-.hu-schild b{display:block;font:400 calc(var(--u)*45)/1 "Saira Stencil One",Impact,sans-serif;text-transform:uppercase;white-space:nowrap}
-.hu-schild i{flex:none;width:calc(var(--u)*24);height:calc(var(--u)*24);border-radius:50%;background:#a87414;box-shadow:inset 0 0 0 calc(var(--u)*3) var(--dunkel)}
-@keyframes hu-blinker{0%,49%{background:#ffcf4a;box-shadow:inset 0 0 0 calc(var(--u)*3) var(--dunkel),0 0 0 calc(var(--u)*6) rgb(242 174 30/.4)}50%,to{background:#a87414;box-shadow:inset 0 0 0 calc(var(--u)*3) var(--dunkel)}}
-.hu-layer.an .hu-schild i{animation:hu-blinker .72s .9s 3}
-.hu-layer.an .hu-schild:is(:hover,:focus-visible) i{animation-iteration-count:infinite}
-.hu-schild:is(:hover,:focus-visible){transform:scale(1.045)}
-.hu-schild:active{transform:scale(1.01)}
-.hu-schild:focus-visible{--f:calc(var(--u)*4);filter:drop-shadow(var(--f) 0 0 var(--blau)) drop-shadow(calc(var(--f)*-1) 0 0 var(--blau)) drop-shadow(0 calc(var(--f)*-1) 0 var(--blau))}
-.hu-stack.neu .hu-schild{animation:hu-drop .24s .29s cubic-bezier(.3,.9,.5,1) backwards}
-/* Ganz oder gar nicht: Darunter passt es samt Tiefe nicht mehr über den Stapel (Test „Dachschild“ in demo/clicks.mjs) */
-@media (max-height:399px){.hu-schild{display:none}}
-@media (max-height:518px){.hu.narrow .hu-schild{display:none}}
-.hu-fs{position:absolute;right:calc(var(--u)*28);top:calc(var(--u)*24);width:calc(var(--u)*52);height:calc(var(--u)*52);display:grid;place-items:center;pointer-events:auto}
-.hu-fs{background:var(--weiss);color:var(--dunkel)}
+.hu-dice:hover{color:var(--dunkel)}.hu-namebox .hu-dice:hover{color:#fff}.hu-dice:hover svg{transform:rotate(90deg)}
+.hu-dice:focus-visible{outline:calc(var(--u)*3) solid var(--blau)}.hu-namebox .hu-dice:focus-visible{outline-color:var(--gelb)}
+/* Für alle, die noch nie im Ziel der Fahrschule waren */
+.hu-schild{display:flex;align-items:center;gap:calc(var(--u)*16);width:100%;height:calc(var(--u)*56);padding:0 calc(var(--u)*16);border-radius:calc(var(--u)*6);background:var(--gelb);color:var(--dunkel);outline:none;font-size:max(13px,calc(var(--u)*24));white-space:nowrap}
+.hu-schild svg{flex:none;width:calc(var(--u)*32);height:calc(var(--u)*32)}
+.hu-schild :is(small,b){font-size:inherit;font-weight:600}.hu-schild b{font-weight:800}
+.hu-schild:hover{background:#ffc33d}
+.hu-schild:focus-visible{outline:calc(var(--u)*4) solid #fff;outline-offset:calc(var(--u)*-4)}
+/* Einmal beim Öffnen: Die Liste kommt von links */
+@keyframes hu-rein{from{translate:calc(var(--u)*-60) 0;opacity:0}} /* nur die Zeilen: Wo die Liste steht, misst layout() sofort */
+.hu-stack.neu .hu-gruppe{animation:hu-rein .22s cubic-bezier(.2,.8,.3,1) backwards}
+.hu-pause .hu-stack{top:auto;max-height:100%}
+.hu-fs{position:absolute;right:calc(var(--u)*28);top:calc(var(--u)*24);width:calc(var(--u)*52);height:calc(var(--u)*52);display:grid;place-items:center;pointer-events:auto;border-radius:calc(var(--u)*6)}
+.hu-fs{background:var(--nacht);color:#fff}
 .hu-fs svg{width:55%;height:55%}
-.hu-fs:hover{background:#fff}.hu-fs:focus-visible{outline:calc(var(--u)*4) solid var(--blau);outline-offset:calc(var(--u)*2)}
+.hu-fs:hover{background:#1c4058}.hu-fs:focus-visible{outline:calc(var(--u)*4) solid var(--gelb);outline-offset:calc(var(--u)*2)}
 `;
 
-/* ------------------------------------------------------ Tafel am Kran */
+/* ------------------------------------------------------ Tafel neben der Liste */
 const BOARD = `
-.hu-board{--b:820;position:absolute;left:calc(var(--u)*606);right:calc(var(--u)*60);top:calc(var(--u)*104);max-width:calc(var(--u)*var(--b));max-height:calc(100% - var(--u)*168);display:flex;flex-direction:column;pointer-events:auto;color:var(--dunkel);z-index:60}
-.hu-board::before{content:"";position:absolute;left:0;right:0;bottom:100%;height:calc(var(--u)*400);pointer-events:none;
-  background:linear-gradient(90deg,transparent 12%,var(--tinte) 0 calc(12% + var(--u)*4),transparent 0 calc(88% - var(--u)*4),var(--tinte) 0 88%,transparent 0)}
-.hu-board::after{content:"";position:absolute;left:6%;right:6%;bottom:100%;height:calc(var(--u)*16);background:repeating-linear-gradient(-55deg,var(--gelb) 0 calc(var(--u)*15),var(--dunkel) 0 calc(var(--u)*30))}
-@keyframes hu-kran{from{transform:translateY(-104%) rotate(.6deg)}70%{transform:translateY(0) rotate(-.35deg)}to{transform:none}}
-.hu-board.neu{animation:hu-kran .3s cubic-bezier(.2,.8,.4,1);transform-origin:50% -60%}
-.hu-board header{flex:none;display:flex;align-items:center;gap:calc(var(--u)*18);padding:calc(var(--u)*14) calc(var(--u)*18) calc(var(--u)*14) calc(var(--u)*30);background:var(--c,var(--dunkel));color:var(--t,var(--weiss))}
-.hu-board h2{flex:1;margin:0;font:400 calc(var(--u)*36)/1.1 "Saira Stencil One",Impact,sans-serif;text-transform:uppercase}
-.hu-board .hu-zu{flex:none;padding:calc(var(--u)*7) calc(var(--u)*18);background:rgb(0 0 0/.22);color:inherit;font-weight:700}
-.hu-board .hu-zu:hover{background:rgb(0 0 0/.36)}.hu-board .hu-zu:focus-visible{outline:calc(var(--u)*4) solid;outline-offset:calc(var(--u)*2)}
+.hu-board{--b:820;position:absolute;left:calc(var(--u)*500);top:0;bottom:0;width:min(calc(var(--u)*var(--b)),calc(100% - var(--u)*596));display:flex;flex-direction:column;pointer-events:auto;background:var(--weiss);color:var(--dunkel);z-index:60}
+@keyframes hu-auf{from{translate:calc(var(--u)*-40) 0;opacity:0}}
+.hu-board.neu{animation:hu-auf .16s ease-out}
+.hu-board header{flex:none;display:flex;align-items:center;gap:calc(var(--u)*14);padding:calc(var(--u)*28) calc(var(--u)*24) calc(var(--u)*10) calc(var(--u)*30)}
+.hu-board header > svg{flex:none;width:calc(var(--u)*36);height:calc(var(--u)*36)}
+.hu-board h2{flex:1;margin:0;font:800 calc(var(--u)*40)/1.1 "Saira Condensed","Arial Narrow",sans-serif}
+.hu-board .hu-zu{flex:none;padding:calc(var(--u)*7) calc(var(--u)*18);border-radius:calc(var(--u)*6);background:var(--dunkel);color:#fff;font-weight:700}
+.hu-board .hu-zu:hover{background:#35414b}.hu-board .hu-zu:focus-visible{outline:calc(var(--u)*4) solid var(--blau);outline-offset:calc(var(--u)*2)}
 .hu-body{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;--bg:var(--weiss);--pad:calc(var(--u)*30);--top:calc(var(--u)*24);padding:var(--top) var(--pad) 0;background:var(--bg);scrollbar-color:var(--stahl) transparent}
 /* Unten läuft die Seite aus, solange noch etwas kommt. Am Ende ist es nur der Rand. */
 .hu-body::after{content:"";position:sticky;bottom:0;z-index:1;display:block;height:calc(var(--u)*42);margin:0 calc(var(--pad)*-1);background:linear-gradient(transparent,var(--bg) 82%);pointer-events:none}
@@ -128,7 +107,7 @@ const BOARD = `
 .hu-karte{position:relative;display:grid;align-content:start;background:#fff;border:calc(var(--u)*4) solid transparent;color:var(--dunkel)}
 .hu-karte{background:#fff}
 .hu-karte canvas,.hu-karte .hu-leer{display:block;width:100%;aspect-ratio:16/10;background:linear-gradient(#bcd8e6,#e9e4d6)}
-.hu-karte b{padding:calc(var(--u)*8) calc(var(--u)*14) calc(var(--u)*9);font:400 calc(var(--u)*25)/1.1 "Saira Stencil One",Impact,sans-serif;text-transform:uppercase}
+.hu-karte b{padding:calc(var(--u)*8) calc(var(--u)*14) calc(var(--u)*9);font:800 calc(var(--u)*25)/1.1 "Saira Condensed","Arial Narrow",sans-serif}
 .hu-karte:hover{border-color:var(--stahl)}
 .hu-karte[aria-checked=true]{border-color:var(--c);background:var(--c);color:var(--t)}
 /* Der Haken sagt auch ohne Farbe, was gewählt ist */
@@ -149,7 +128,7 @@ const BOARD = `
 /* Die schmale Schrift, so passt auch „Kranplatz bei Nacht“ in eine Zeile */
 .hu-karten b{padding:3cqw 5.8cqw 3.8cqw;font:800 clamp(12px,12.4cqw,calc(var(--u)*29))/1.1 "Saira Condensed","Arial Narrow",sans-serif;text-transform:none}
 .hu-kopf{display:flex;flex-wrap:wrap;align-items:baseline;align-content:start;gap:0 calc(var(--u)*14);padding-bottom:calc(var(--u)*8)}
-.hu-kopf h3{margin:0;font:400 calc(var(--u)*24)/1.2 "Saira Stencil One",Impact,sans-serif;text-transform:uppercase}
+.hu-kopf h3{margin:0;font:800 calc(var(--u)*24)/1.2 "Saira Condensed","Arial Narrow",sans-serif}
 .hu-kopf p{display:grid;margin:0;line-height:1.2}
 .hu-kopf p > *{grid-area:1/1;visibility:hidden}
 .hu-kopf p > .an{visibility:inherit}
@@ -166,9 +145,9 @@ const BOARD = `
 .hu-waffe{display:grid;width:100%;grid-template-columns:calc(var(--u)*190) 1fr calc(var(--u)*190);gap:0 calc(var(--u)*22);align-items:center;padding:calc(var(--u)*10) calc(var(--u)*16);border-left:calc(var(--u)*8) solid transparent}
 .hu-waffe + .hu-waffe{margin-top:calc(var(--u)*6)}
 .hu-waffe:hover{background:#fff}
-.hu-waffe[aria-checked=true]{background:#fff;border-left-color:var(--petrol)}
+.hu-waffe[aria-checked=true]{background:#fff;border-left-color:var(--gelb)}
 .hu-waffe svg,.hu-waffe canvas{width:100%;height:calc(var(--u)*74);object-fit:contain}
-.hu-waffe b{display:inline-block;margin-right:calc(var(--u)*10);font:400 calc(var(--u)*27)/1.1 "Saira Stencil One",Impact,sans-serif;text-transform:uppercase}
+.hu-waffe b{display:inline-block;margin-right:calc(var(--u)*10);font:800 calc(var(--u)*27)/1.1 "Saira Condensed","Arial Narrow",sans-serif}
 .hu-waffe em{font-style:normal;font-weight:700}
 .hu-waffe i{display:block;font-style:normal;color:var(--matt);line-height:1.2}
 /* Spielarten: zwei nebeneinander. Bei ungerader Zahl nimmt die erste die ganze Reihe, dann bleibt unten keine allein. */
@@ -178,9 +157,9 @@ const BOARD = `
 .hu-arten > :first-child:nth-last-child(odd){grid-column:1/-1}
 .hu-art{position:relative;display:grid;grid-template-columns:calc(var(--u)*50) minmax(0,1fr);gap:calc(var(--u)*14);align-content:start;padding:calc(var(--u)*11) calc(var(--u)*13) calc(var(--u)*12);background:#fff;border:calc(var(--u)*4) solid transparent;color:var(--dunkel)}
 .hu-art:hover{border-color:var(--stahl)}
-.hu-art[aria-checked=true]{background:var(--himmel);border-color:var(--himmel);box-shadow:inset calc(var(--u)*7) 0 0 var(--dunkel)}
+.hu-art[aria-checked=true]{background:var(--gelb);border-color:var(--gelb);box-shadow:inset calc(var(--u)*7) 0 0 var(--dunkel)}
 .hu-art svg{display:block;width:100%;overflow:visible}
-.hu-art b{font:400 calc(var(--u)*25)/1.15 "Saira Stencil One",Impact,sans-serif;text-transform:uppercase}
+.hu-art b{font:800 calc(var(--u)*25)/1.15 "Saira Condensed","Arial Narrow",sans-serif}
 /* „Neu“ an Karten, Spielarten und Aufklebern */
 .hu-neu{position:absolute;right:calc(var(--u)*4);top:calc(var(--u)*4);padding:0 calc(var(--u)*8);background:#c93119;color:#fff;font-style:normal;font-weight:800}
 .hu-art .hu-neu{right:0;top:0}
@@ -202,10 +181,10 @@ const BOARD = `
 .hu-zeile output{font-weight:700;text-align:right;white-space:nowrap}
 .hu-zahl{width:100%;height:calc(var(--u)*38);padding:0 calc(var(--u)*8);border:calc(var(--u)*2) solid var(--stahl);background:#fff;text-align:right;font-weight:700;border-radius:0;user-select:text;-webkit-user-select:text;appearance:textfield;-moz-appearance:textfield}
 .hu-zahl::-webkit-inner-spin-button{display:none}
-/* Schieber: ein Container, der sich mit Farbe füllt */
+/* Schieber */
 .hu input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:calc(var(--u)*26);margin:0;background:none;cursor:pointer}
-.hu input[type=range]::-webkit-slider-runnable-track{height:calc(var(--u)*18);background:repeating-linear-gradient(90deg,rgb(255 255 255/.16) 0 calc(var(--u)*2),transparent 0 calc(var(--u)*6),rgb(0 0 0/.14) 0 calc(var(--u)*8),transparent 0 calc(var(--u)*11)),linear-gradient(90deg,var(--blau) var(--v,50%),var(--beton) 0)}
-.hu input[type=range]::-moz-range-track{height:calc(var(--u)*18);background:repeating-linear-gradient(90deg,rgb(255 255 255/.16) 0 calc(var(--u)*2),transparent 0 calc(var(--u)*6),rgb(0 0 0/.14) 0 calc(var(--u)*8),transparent 0 calc(var(--u)*11)),linear-gradient(90deg,var(--blau) var(--v,50%),var(--beton) 0)}
+.hu input[type=range]::-webkit-slider-runnable-track{height:calc(var(--u)*18);background:linear-gradient(90deg,var(--blau) var(--v,50%),var(--beton) 0)}
+.hu input[type=range]::-moz-range-track{height:calc(var(--u)*18);background:linear-gradient(90deg,var(--blau) var(--v,50%),var(--beton) 0)}
 .hu input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:calc(var(--u)*16);height:calc(var(--u)*32);margin-top:calc(var(--u)*-7);border:0;border-radius:0;background:var(--dunkel)}
 .hu input[type=range]::-moz-range-thumb{width:calc(var(--u)*16);height:calc(var(--u)*32);border:0;border-radius:0;background:var(--dunkel)}
 .hu-wahl{display:flex;flex-wrap:wrap;gap:calc(var(--u)*4)}
@@ -578,21 +557,16 @@ const STICKERS = `
 .hu-haufen .hu-motiv:nth-child(1){translate:calc(var(--u)*var(--g)*-46) calc(var(--u)*var(--g)*-5)}
 .hu-haufen .hu-motiv:nth-child(2){translate:calc(var(--u)*var(--g)*46) calc(var(--u)*var(--g)*-8)}
 .hu-haufen .hu-motiv:nth-child(3){translate:0 calc(var(--u)*var(--g)*6)}
-/* Vorne auf dem Container klebt, was gerade gewählt ist */
-.hu-box.klebt .hu-front{padding-right:calc(var(--u)*92)}
-.hu-box.klebt b{--s:calc(var(--u)*25);line-height:1;white-space:normal}
-.hu-klebt{position:absolute;right:calc(var(--u)*6);top:50%;width:calc(var(--u)*84);display:grid;place-items:center;transform:translateY(-50%);pointer-events:none}
-.hu-klebt > .hu-motiv{--g:.72}
-.hu-klebt > .hu-haufen{--g:.43}
+/* In der Zeile „Aufkleber“ klebt hinten, was gerade gewählt ist */
+.hu-box.klebt{gap:calc(var(--u)*12)}.hu-box.klebt > svg{margin-right:calc(var(--u)*4)}
+.hu-klebt{flex:none;width:calc(var(--u)*66);display:grid;place-items:center;pointer-events:none}
+.hu-klebt > .hu-motiv{--g:.44}
+.hu-klebt > .hu-haufen{--g:.33}
 /* Mit „1 neu“ braucht die obere Zeile die ganze Breite, dann rückt er darunter */
-.hu-box.news .hu-klebt{top:66%}
-.hu-box.news .hu-klebt > .hu-motiv{--g:.52}
-@keyframes hu-patsch{from{transform:translateY(-50%) scale(1.5);opacity:0}}
+@keyframes hu-patsch{from{transform:scale(1.5);opacity:0}}
 .hu-klebt.patsch{animation:hu-patsch .13s ease-in}
-/* Die Tafel: ein Stück Containerwand, darauf alles, was man hat */
-.hu-wand{position:relative;z-index:2;margin:0 calc(var(--pad)*-1);padding-bottom:calc(var(--u)*8);
-  background:repeating-linear-gradient(90deg,rgb(255 255 255/.16) 0 calc(var(--u)*3),transparent 0 calc(var(--u)*16),rgb(0 0 0/.13) 0 calc(var(--u)*19),rgb(0 0 0/.06) 0 calc(var(--u)*30)) var(--kleber);
-  box-shadow:inset 0 calc(var(--u)*6) 0 color-mix(in srgb,var(--kleber) 78%,#fff),inset 0 calc(var(--u)*-8) 0 color-mix(in srgb,var(--kleber) 80%,#000)}
+/* Die Tafel: eine ruhige Fläche, darauf alles, was man hat */
+.hu-wand{position:relative;z-index:2;margin:0 calc(var(--pad)*-1);padding-bottom:calc(var(--u)*8);background:#cfdbe2}
 .hu-wand > div{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));padding:calc(var(--u)*20) calc(var(--pad) - var(--u)*8) 0}
 /* Geht die Wand unten weiter, verschwinden die Aufkleber in ihr statt im Weiß der Tafel */
 .hu-wand::after{content:"";position:sticky;bottom:0;display:block;height:calc(var(--u)*30);margin-top:calc(var(--u)*-6);background:inherit;-webkit-mask:linear-gradient(transparent,#000 80%);mask:linear-gradient(transparent,#000 80%);pointer-events:none}
@@ -621,12 +595,16 @@ const STICKERS = `
 
 /* ----------------------------- Schmaler Rahmen neben einem Chat, flaches Fenster, weniger Bewegung */
 const NARROW = `
-.hu.narrow .hu-stack{left:calc(var(--u)*22);bottom:calc(var(--u)*30);--w:min(calc(var(--u)*520),calc(100% - var(--u)*62))}
-.hu.handy .hu-stack{bottom:calc(var(--u)*14)}
+.hu.narrow .hu-stack{--zeile:clamp(calc(var(--u)*42),5.2vh,calc(var(--u)*56));--w:100%;top:auto;max-height:100%;gap:calc(var(--u)*10);padding:calc(var(--u)*16) max(calc(var(--u)*16),50% - var(--u)*280)}
+.hu.narrow .hu-gruppe + .hu-gruppe:not(.vorn){padding-top:calc(var(--u)*8)}
+.hu.narrow .hu-gruppe{gap:calc(var(--u)*2)}.hu.narrow .vorn{gap:calc(var(--u)*6)}
+.hu.narrow .hu-namebox{height:calc(var(--u)*58)}.hu.narrow .hu-box.hoch.rot{height:calc(var(--u)*78)}.hu.narrow .hu-box.hoch.blau{height:calc(var(--u)*62)}
+.hu.narrow .hu-schild{height:calc(var(--u)*50)}
+.hu.narrow button.hu-box.offen{width:100%;padding-right:calc(var(--u)*16);border-radius:calc(var(--u)*6)}
 .hu.narrow .hu-hilfe{--luft:.4em;left:calc(var(--u)*22);right:auto;width:min(calc(var(--u)*520),calc(100% - var(--u)*62));max-width:none;padding-inline:calc(var(--u)*16)}
 .hu.narrow .hu-hilfe.drei{grid-template-columns:repeat(3,auto 1fr)}.hu.narrow .hu-hilfe.zwei{grid-template-columns:repeat(2,auto 1fr)}
 .hu.narrow:has(.hu-board) .hu-fehler{display:none} /* sonst liegt der Hinweis auf dem Titel der Tafel */
-.hu.narrow .hu-board{left:calc(var(--u)*12);right:calc(var(--u)*12);top:calc(var(--u)*52);max-width:none;max-height:calc(100% - var(--u)*72)}
+.hu.narrow .hu-board{bottom:auto;width:auto;border-radius:calc(var(--u)*6);overflow:hidden;left:calc(var(--u)*12);right:calc(var(--u)*12);top:calc(var(--u)*52);max-width:none;max-height:calc(100% - var(--u)*72)}
 .hu.narrow .hu-body{--pad:calc(var(--u)*18);--top:calc(var(--u)*18)}
 .hu.narrow .hu-pappe{--top:0px}
 .hu.narrow .hu-pappe ul{grid-template-columns:repeat(2,minmax(0,1fr))}
@@ -706,7 +684,7 @@ const NARROW = `
 .hu.narrow .hu-frisch:not(.oben,[hidden]) ~ dl p{display:none}
 .hu.narrow .hu-raum{left:calc(var(--u)*22);right:calc(var(--u)*22);bottom:auto;top:calc(var(--u)*22)}
 /* Flaches Fenster: Die Schrift ist hier größer als ihr Kasten vorsieht, also bekommen die Tafeln mehr Breite */
-.hu.flach .hu-board{max-width:max(calc(var(--u)*var(--b)),560px)}
+.hu.flach .hu-board{width:min(max(calc(var(--u)*var(--b)),560px),calc(100% - var(--u)*560))}
 .hu.flach .hu-arten{gap:calc(var(--u)*8)}
 .hu.flach .hu-karten :is(canvas,.hu-leer){aspect-ratio:9/5;object-fit:contain}
 .hu.flach .hu-pappe{--min:12px}.hu.flach .hu-pappe ul{grid-template-columns:1fr 1fr}
@@ -793,5 +771,39 @@ const VOTES = `
 .hu.narrow .wahl .hu-schein :is(h3,dl,.hu-frisch){display:none}
 .hu.narrow .wahl .hu-schein .hu-namen{margin-top:0}
 `;
+/* -------------------------------------------------------- Admin-Tafel */
+const ADMIN = `
+.hu-oben{display:flex;align-items:center;justify-content:space-between;gap:calc(var(--u)*18);margin-bottom:calc(var(--u)*10)}
+.hu-oben p{margin:0;text-wrap:balance}.hu-oben .hu-knopf{flex:none}
+.hu-admin .hu-zeile{grid-template-columns:calc(var(--u)*165) minmax(0,1fr) auto}
+.hu-admin .hu-zeile > .hu-wahl{grid-column:2/-1}
+.hu-admin .hu-zeile:has(> .hu-reihe,> .viele){margin-bottom:calc(var(--u)*14)}
+/* Karten und Spielarten: gleich breite Felder, so viele wie nebeneinander passen */
+.hu-admin .viele{display:grid;grid-template-columns:repeat(auto-fill,minmax(calc(var(--u)*175),1fr))}
+.hu-admin .hu-zeile:has(> .viele) > .hu-l{align-self:start;padding-top:calc(var(--u)*7)}
+.hu-admin .hu-zeile small{margin-top:0}
+.hu-admin .hu-zeile > .hu-sagen{grid-column:2/-1;flex-wrap:nowrap}.hu-sagen .hu-feld{flex:1;width:0;min-width:0}
+.hu-admin .anders .hu-wahl [aria-checked=true]{background:var(--gelb);color:var(--dunkel)} /* anders als normal */
+.hu-los .hu-knopf{padding-inline:calc(var(--u)*54)}
+.hu-leute{display:grid;grid-template-columns:minmax(0,1fr) auto auto auto;gap:calc(var(--u)*4) calc(var(--u)*16);margin:calc(var(--u)*12) 0 0;padding:0;list-style:none}
+.hu-leute li{display:grid;grid-column:1/-1;grid-template-columns:subgrid;align-items:center;padding:calc(var(--u)*5) calc(var(--u)*8) calc(var(--u)*5) calc(var(--u)*12);background:#fff}
+.hu-leute li > span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hu-leute b{font-weight:800}.hu-leute small{margin-left:.35em;font-size:max(13px,calc(var(--u)*18));color:var(--matt)}
+.hu-leute .hol{grid-column:2}.hu-leute .raus{grid-column:4;min-width:6.6em;text-align:center}
+.hu-leute .hu-knopf{padding:calc(var(--u)*5) calc(var(--u)*14)}
+.hu-leute .raus.rot{background:#c93119;color:#fff}
+.hu-leute label{grid-column:3;display:flex;align-items:center;gap:calc(var(--u)*9);cursor:pointer}
+.hu-leute .hu-schalter{flex:none}
+.hu.narrow .hu-admin .hu-zeile{grid-template-columns:1fr auto}
+.hu.narrow .hu-admin .hu-zeile > :nth-child(2){grid-column:1/-1}
+/* Neben drei Knöpfen bliebe vom Namen nichts übrig: dann steht er darüber. Zählt nach der Tafel, nicht nach dem Fenster */
+.hu-admin{container-type:inline-size}
+@container (max-width:31em){
+.hu-leute li{row-gap:calc(var(--u)*6);padding-block:calc(var(--u)*8)}
+.hu-leute li > span{grid-column:1/-1}
+.hu-leute{grid-template-columns:auto 1fr auto}
+.hu-leute .hol{grid-column:1}.hu-leute label{grid-column:2}.hu-leute .raus{grid-column:3}
+}
+`;
 
-export const CSS = BASE + STACK + BOARD + HUD + TABLE + STAMPS + STICKERS + NARROW + VOTES;
+export const CSS = BASE + STACK + BOARD + HUD + TABLE + STAMPS + STICKERS + NARROW + VOTES + ADMIN;

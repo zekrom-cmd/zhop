@@ -34,7 +34,8 @@ async function part(name, fn) {
 /* ------------------------------------------------------- Spiel und Broker */
 // Die Kopie liegt in einem Unterordner, wie auf GitHub Pages
 const TOP = mkdtempSync(join(tmpdir(), 'hops-direkt-')), DIR = join(TOP, 'zhop');
-const CODE = lay(PACK ?? ROOT, DIR);
+const { x, y, d: KEY } = await crypto.subtle.exportKey('jwk', (await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign', 'verify'])).privateKey); // Schlüssel nur für diesen Lauf
+const CODE = lay(PACK ?? ROOT, DIR, { x, y });
 const site = await serve(0, TOP), SITE = `http://localhost:${site.address().port}/`, HOME = SITE + 'zhop/';
 let main = await broker();
 const direct = { brokers: [main.url], ice: [] };
@@ -50,7 +51,7 @@ async function open(name, { at = HOME, hash = '', conf = direct, deaf, pad = fal
   await ctx.addInitScript(before, setup(name, conf, settings, deaf));
   if (pad) await ctx.addInitScript(gamepad);
   // Dass /rooms fehlt, ein Broker weg ist, eine Leitung nicht zustande kommt und jemand die alte Version hat, gehört hier dazu
-  const note = (kind, text) => { if (!/ReadPixels|GPU stall|favicon|\/rooms|WebSocket connection to|WebSocket is closed before|Start fehlgeschlagen: Error: (Die Vermittlung|Eure Router|Abgebrochen|Das Spiel hat ein Update|Der Gastgeber hat noch die alte)/.test(text)) log.push(`${name}, ${kind}: ${text.slice(0, 300)}`); };
+  const note = (kind, text) => { if (!/ReadPixels|GPU stall|favicon|\/rooms|WebSocket connection to|WebSocket is closed before|Start fehlgeschlagen: Error: (Der Admin hat dich|Die Vermittlung|Eure Router|Abgebrochen|Das Spiel hat ein Update|Der Gastgeber hat noch die alte)/.test(text)) log.push(`${name}, ${kind}: ${text.slice(0, 300)}`); };
   page.on('pageerror', (e) => note('Ausnahme', String(e.stack ?? e)));
   page.on('console', (m) => { if (m.type() === 'error' || m.type() === 'warning') note(m.type(), `${m.text()} ${m.location()?.url ?? ''}`); });
   page.on('request', (r) => (r.url().startsWith(SITE) ? files : asked).add(r.url()));
@@ -267,6 +268,48 @@ const shift = (host, map, rules = 'ffa') => host.room().evaluate(async ([map, ru
 }, [map, rules]);
 // Diese Karte kommt bei w erst nach ms an
 const slow = (w, map, ms) => w.page.route(new RegExp(`/maps/${map}\\.js`), async (r) => { await sleep(ms); await r.continue().catch(() => {}); });
+// Die Admin-Tafel in einem Fenster bedienen
+const P = (w) => w.page.keyboard.press('KeyP');
+function desk(w) {
+  w.page.setDefaultTimeout(8000);
+  const board = w.page.locator('.hu-admin'), rule = (g, v) => board.getByRole('radiogroup', { name: g, exact: true }).getByRole('radio', { name: v, exact: true }).click();
+  return { board, rule, click: (t) => board.getByText(t, { exact: true }).filter({ visible: true }).first().click(), tab: (name) => board.getByRole('tab', { name }).click() };
+}
+await part('Admin gegen Bots', async () => {
+  const Z = await open('Zoe', { bots: 3 }); await Z.ev(() => { HOPS.play({ mode: 'solo', map: 'kranplatz', rules: 'ffa' }); }); await mode([Z], 'game', 20000); await P(Z); await sleep(300);
+  ok((await Z.info()).mode === 'game' && await Z.page.locator('.hu-admin').count() === 0, 'Ohne Schlüssel macht P auch gegen Bots nichts'); await Z.close();
+  const A = await open('Anna', { bots: 3, hash: `#admin=${KEY}` }), { board, rule, click, tab } = desk(A);
+  await A.ev(() => { HOPS.play({ mode: 'solo', map: 'kranplatz', rules: 'ffa' }); }); await mode([A], 'game', 20000); await P(A);
+  ok(await until(() => board.isVisible(), 3000) && (await A.info()).mode === 'pause', 'Gegen Bots: P macht Pause und die Tafel auf');
+  await rule('Tempo', 'Irre'); await rule('Leben', '200'); ok(await until(() => A.ev(() => HOPS.world.pace === 2 && HOPS.me.hp === 200), 2000), 'Regeln gelten sofort'); await A.shot('admin-1-bots');
+  await tab('Mitspieler'); await board.getByLabel('Wie viele Bots').fill('6'); ok(await until(() => A.ev(() => HOPS.G.fighters.length === 7), 3000), 'Sechs statt drei Bots'); await P(A); ok(await mode([A], 'game', 3000), 'P geht zurück ins Spiel');
+  await P(A); await tab('Karte'); await rule('Karte', 'Bahnhof'); await click('Los'); ok(await until(() => A.ev(() => HOPS.map.id === 'bahnhof' && HOPS.mode === 'game' && HOPS.world.pace === 2), 15000), 'Andere Karte, die Regeln bleiben');
+  await P(A); await tab('Runde'); await click('Beenden'); ok(await mode([A], 'end', 15000), 'Beenden führt zur Endtafel'); await A.ev(() => HOPS.leave()); await mode([A], 'menu');
+  ok(await A.ev(() => HOPS.world.pace === 1), 'Im Menü ist alles wieder normal');
+});
+await part('Admin online', async () => {
+  const A = await open('Anna', { hash: `#admin=${KEY}` }), { board, rule, click, tab } = desk(A);
+  ok(await A.ev(() => location.hash === ''), 'Der Schlüssel ist sofort aus der Adresse weg'); await A.reload(); // er bleibt im Browser
+  const code = await A.create(), B = await open('Bodo', { hash: `#${code}` }), C = await open('Cleo', { hash: `#${code}` }), list = [A, B, C]; await B.enter(); await C.enter(); await together(list);
+  ok(await until(() => A.ev(() => HOPS.world.pace === 1 && HOPS.G.admin?.boss === 'me'), 3000), 'Online fängt es normal an, Anna ist Admin');
+  await P(B); await sleep(300); ok((await B.info()).mode === 'game' && await B.page.locator('.hu-admin').count() === 0, 'Bei Bodo macht P nichts'); await B.page.keyboard.press('Escape'); await mode([B], 'pause'); ok(await B.page.locator('.hu-box').filter({ visible: true, hasText: /^Admin$/ }).count() === 0, 'und in seiner Pause steht kein Admin'); await B.ev(() => HOPS.resume());
+  await B.ev(() => { T.ev.length = 0; }); await P(A); await until(() => board.isVisible()); const t = Date.now(); await rule('Schwerkraft', 'Mond'); const all = (fn) => until(async () => (await Promise.all(list.map((w) => w.ev(fn)))).every(Boolean), 3000);
+  ok(await all(() => HOPS.world.pull === 0.3), 'Schwerkraft: Mond gilt bei allen dreien', `nach ${Date.now() - t} ms`); await rule('Tempo', 'Schnell'); await rule('Leben', '200'); ok(await all(() => HOPS.world.pace === 1.4 && HOPS.me.hp === 200), 'Tempo und Leben auch');
+  ok(await B.ev(() => T.ev.some(([type, d]) => type === 'call' && /Mond/.test(d.big))), 'und Bodo liest, was Anna verstellt hat'); await A.shot('admin-2-online'); await B.shot('admin-3-bodo');
+  // Ein Stück laufen und springen: Bei allen dieselben Gesetze, also glaubt das Match die Bewegung und die Bilder passen
+  await B.ev(() => T.run(true)); await sleep(3000); await B.ev(() => T.run(false)); let gap; ok(await until(async () => (gap = far((await A.sees('Bodo')).at, (await B.info()).me.at)) < 0.1, 4000), 'Nach Mondsprüngen sieht Anna Bodo am richtigen Ort', `${(gap * 100).toFixed(1)} cm`);
+  await tab('Mitspieler'); await A.shot('admin-4-leute'); await board.getByRole('button', { name: 'Bodo herholen' }).click(); ok(await until(async () => { const [a, b] = [(await A.info()).me, (await B.info()).me]; return far(a.at, b.at) < 6; }, 3000), 'Bodo steht neben Anna');
+  await board.getByLabel('Wie viele Bots').fill('2'); ok(await until(async () => (await C.info()).all.length === 5, 4000), 'Zwei Bots dazu, Cleo sieht sie');
+  await tab('Runde'); await board.locator('.hu-feld').fill('Hallo pp P'); await board.locator('.hu-feld').press('Enter'); ok(await until(() => C.ev(() => T.ev.some(([type, d]) => type === 'call' && d.big === 'Hallo pp P')), 2000) && (await A.info()).mode === 'pause', 'Ansage kommt an, und P im Textfeld schließt nichts');
+  await tab('Mitspieler'); await board.getByLabel('Wie viele Bots').fill('0'); await until(async () => (await C.info()).all.length === 3, 4000);
+  await tab('Karte'); await rule('Karte', 'Freibad'); await rule('Spielart', 'Waffenleiter'); await click('Los'); ok(await until(async () => (await Promise.all(list.map(place2))).every((x) => x === 'freibad leiter') && await mode([B, C], 'game', 1), 15000), 'Alle ziehen mitten in der Runde um, Bodo und Cleo spielen gleich weiter');
+  ok(await until(() => A.ev(() => HOPS.map.id === 'freibad' && HOPS.G.admin?.boss === 'me'), 9000) && await board.isVisible() && (await A.info()).mode === 'pause', 'Annas Tafel bleibt dabei offen'); ok(await all(() => HOPS.world.pull === 0.3 && HOPS.G.rules.hp === 200), 'Die Regeln ziehen mit');
+  await tab('Mitspieler'); const kick = board.getByRole('button', { name: /^Cleo .*rauswerfen/ }); await kick.click(); await sleep(400); await kick.click(); ok(await mode([C], 'menu', 4000), 'Cleo fliegt raus', (await C.info()).error);
+  await sleep(300); await C.ev((room) => { HOPS.play({ mode: 'online', room }); }, code); await sleep(2500); ok((await A.info()).all.every((f) => f.name !== 'Cleo'), 'und kommt nicht wieder rein', (await C.info()).error);
+  // Als Gast im Raum von jemand anderem geht es auch, und wer den Raum hat, kommt trotzdem nicht ran
+  await A.ev(() => HOPS.leave()); ok(await until(() => B.room() && B.ev(() => HOPS.G.online && HOPS.world.pull === 1), 12000) && await B.ev(() => !HOPS.G.admin?.boss), 'Anna geht: Bodo hat den Raum, aber kein Admin, und alles ist normal');
+  ok(await A.enterBy(code) && await until(() => A.ev(() => HOPS.G.admin?.boss === 'me'), 4000), 'Anna kommt als Gast zurück und ist wieder Admin'); await P(A); await tab('Regeln'); await rule('Schwerkraft', 'Mond'); ok(await until(() => B.ev(() => HOPS.world.pull === 0.3), 3000), 'und stellt bei Bodo um');
+});
 await part('Umzug', async () => {
   const A = await open('Anna'), code = await A.create(), B = await open('Bodo', { hash: `#${code}` }), list = [A, B]; await B.enter(); await together(list);
   const modes = (w) => w.ev(() => T.modes.join()), fresh = () => Promise.all(list.map((w) => w.ev(() => { T.ev.length = T.modes.length = 0; })));

@@ -3,6 +3,7 @@ import { M, newState, step, speedOf, push } from './move.js';
 import { LEVELS, newFlow, trick, flowStep } from './flow.js';
 import { createMode } from './modes.js';
 import { settle } from './hit.js';
+import { createLaw } from './admin.js';
 import { len2, len3 } from './math.js';
 
 // Zusatzpunkte: Wer krasses Movement zeigt, bekommt mehr.
@@ -35,6 +36,7 @@ export function createGame({ map, world, bus, weapons, rules = 'ffa', rng = Math
     byId.set(id, f);
     f.allow = f.errand = null;
     mode.join?.(f);
+    f.twist = G.law.twist;
     return f;
   };
   G.clear = () => { fighters.length = 0; byId.clear(); };
@@ -139,7 +141,7 @@ export function createGame({ map, world, bus, weapons, rules = 'ffa', rng = Math
   G.damage = (h) => {
     const f = byId.get(h.to);
     if (!f || !f.alive || G.match.phase !== 'play') return;
-    if (G.time < f.protect && h.from !== h.to) return;
+    if (f.god || (G.time < f.protect && h.from !== h.to)) return; // god: unverwundbar, siehe js/admin.js
     if (!G.authority(f, h)) return;
     const dmg = Math.round(h.dmg);
     f.hp -= dmg; f.hitT = G.time;
@@ -193,6 +195,7 @@ export function createGame({ map, world, bus, weapons, rules = 'ffa', rng = Math
       if (G.match.left <= 0) { G.match.left = 0; G.finish(); }
     }
     const play = G.match.phase === 'play';
+    if (G.law.on) G.law.tick();
     for (const f of fighters) {
       f.prev.x = f.s.x; f.prev.y = f.s.y; f.prev.z = f.s.z;
       if (f.kind === 'net') { settle(f.s, dt, world, true); continue; }
@@ -241,8 +244,12 @@ export function createGame({ map, world, bus, weapons, rules = 'ffa', rng = Math
     if (want < 0 || f.allow.includes(want)) return want;
     return f.kind === 'me' ? f.allow[(f.allow.indexOf(f.slot) + 1) % f.allow.length] : -1;
   }
-  const ctx = { world, fighters, emit: bus.emit, rng, get time() { return G.time; } };
+  // Was die Waffen melden. Die Sonderschicht hängt sich mit ctx.emit = … davor, das Admin-Panel noch eins weiter vorn.
+  let raw = bus.emit;
+  const bent = (type, e) => G.law.emit(type, e, raw);
+  const ctx = { world, fighters, get emit() { return G.law.on ? bent : raw; }, set emit(fn) { raw = fn; }, rng, get time() { return G.time; } };
   G.ctx = ctx;
+  G.law = createLaw(G, weapons?.WEAPONS ?? []); // was das Admin-Panel verstellt, siehe js/admin.js
 
   function triggers(f) {
     const s = f.s;
