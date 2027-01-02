@@ -1432,7 +1432,7 @@ ok('back ohne Tafel macht im Menü nichts', (await nav('back')).r === false);
 await box('Optionen').click(); a = await nav('tabR', 'tabR'); ok('tabR wechselt den Reiter', a.name === 'Controller' && await ring() && await board.getByText('PlayStation').count() === 0 && await board.getByText('ist da').count() === 1, a.name);
 await nav('down'); const was = await S('padSens'); a = await nav('right'); ok('Schieber: rechts stellt höher', await S('padSens') > was && a.r === true, `${was} ${await S('padSens')}`);
 await nav('left'); ok('links wieder zurück', await S('padSens') === was);
-await nav('down', 'down', 'down', 'down', 'ok'); ok('Schalter mit ok', await S('padInvert') === true, (await at()).name);
+await nav('down', 'down', 'down', 'down', 'down', 'ok'); ok('Schalter mit ok', await S('padInvert') === true, (await at()).name);
 /* Knöpfe belegen */
 { const cell = (row, i) => board.locator('.hu-taste', { hasText: row }).first().locator('button').nth(i), press = (c) => page.evaluate(async (c) => { const { PAD } = await import('/js/pad.js'); PAD.grab?.(c); return !!PAD.grab; }, c), says = () => board.locator('.hu-meldung').textContent();
   await cell('Springen', 1).click(); ok('Feld wartet auf einen Knopf', await cell('Springen', 1).textContent() === 'Knopf drücken'); await page.keyboard.press('KeyJ'); ok('Eine Taste zählt nicht', /Tastatur/.test(await says()) && await cell('Springen', 1).textContent() === 'Knopf drücken');

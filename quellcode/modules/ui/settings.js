@@ -4,8 +4,8 @@ import { PAD_KEYS } from '../../js/pad.js';
 
 export const DEFAULTS = {
   name: '', map: 'kranplatz', rules: 'ffa' /* Spielart */, slot: 0, skin: 0, sticker: '' /* Motiv, leer = jedes Mal ein anderer */, mode: 'solo', bots: 7, difficulty: 'chillig' /* gegen Normal kommt am Anfang keiner an */,
-  sens: 1.6 /* wie in CS: 0,022 Grad pro Punkt */, adsSens: 1 /* Faktor beim Zielen */, invert: false,
-  padSens: 1 /* 1 = 220 Grad pro Sekunde */, padInvert: false, padAim: 1 /* Zielhilfe, 0 = aus */, padRumble: 1 /* Vibration, 0 = aus */, padDead: 0.1 /* so weit darf der Stick von selbst wandern */,
+  sens: 1.6 /* wie in CS: 0,022 Grad pro Punkt */, adsSens: 1 /* Faktor beim Zielen */, scopeSens: 1 /* Faktor im Zielfernrohr, statt adsSens */, invert: false,
+  padSens: 1 /* 1 = 220 Grad pro Sekunde */, padScope: 1 /* Faktor im Zielfernrohr */, padInvert: false, padAim: 1 /* Zielhilfe, 0 = aus */, padRumble: 1 /* Vibration, 0 = aus */, padDead: 0.1 /* so weit darf der Stick von selbst wandern */,
   fov: 105 /* waagerecht bei 16:9 */, quality: 'mittel', shake: 1, fps: false,
   volume: 0.7 /* alles zusammen */, music: 0.5, voice: 1 /* der Ansager, so laut ist er abgemischt. Bei beiden heißt 0 aus */,
   hudSize: 1, feed: true, numbers: true, tips: true, flashes: true, strafe: false /* Strafe-Hilfe unter dem Fadenkreuz */,
@@ -23,8 +23,8 @@ export const DEFAULTS = {
 export const RANGES = {
   slot: { min: 0, max: 4, step: 1 }, skin: { min: 0, max: 63, step: 1 }, mode: ['solo', 'online'],
   bots: { min: 0, max: 15, step: 1 }, difficulty: ['chillig', 'normal', 'schwitzer', 'gottlos', 'auto'],
-  sens: { min: 0.1, max: 10, step: 0.01 }, adsSens: { min: 0.1, max: 2, step: 0.01 },
-  padSens: { min: 0.2, max: 3, step: 0.05 }, padAim: { min: 0, max: 1, step: 0.05 }, padRumble: { min: 0, max: 1, step: 0.05 }, padDead: { min: 0.02, max: 0.4, step: 0.01 },
+  sens: { min: 0.1, max: 10, step: 0.01 }, adsSens: { min: 0.1, max: 2, step: 0.01 }, scopeSens: { min: 0.1, max: 2, step: 0.01 },
+  padSens: { min: 0.2, max: 3, step: 0.05 }, padScope: { min: 0.1, max: 2, step: 0.05 }, padAim: { min: 0, max: 1, step: 0.05 }, padRumble: { min: 0, max: 1, step: 0.05 }, padDead: { min: 0.02, max: 0.4, step: 0.01 },
   fov: { min: 70, max: 120, step: 1 }, quality: ['niedrig', 'mittel', 'hoch'], shake: { min: 0, max: 1, step: 0.05 },
   volume: { min: 0, max: 1, step: 0.05 }, music: { min: 0, max: 1, step: 0.05 }, voice: { min: 0, max: 1, step: 0.05 },
   hudSize: { min: 0.7, max: 1.4, step: 0.05 },
@@ -34,7 +34,7 @@ export const RANGES = {
 };
 
 const GROUPS = {
-  maus: ['sens', 'adsSens', 'invert'], tasten: ['keys'], pad: ['padSens', 'padInvert', 'padAim', 'padRumble', 'padDead', 'padKeys'], bild: ['fov', 'quality', 'shake', 'fps'], ton: ['volume', 'music', 'voice'],
+  maus: ['sens', 'adsSens', 'scopeSens', 'invert'], tasten: ['keys'], pad: ['padSens', 'padScope', 'padInvert', 'padAim', 'padRumble', 'padDead', 'padKeys'], bild: ['fov', 'quality', 'shake', 'fps'], ton: ['volume', 'music', 'voice'],
   hud: ['hudSize', 'feed', 'numbers', 'tips', 'flashes', 'strafe'], fadenkreuz: ['crosshair'],
 };
 
@@ -93,6 +93,8 @@ export function loadSettings(storage) {
   // Das erste Übergangsmenü hat unter 'hops' gespeichert. Wer dort schon etwas eingestellt hat, behält es, und die Bots von damals auch.
   const old = read('hops', storage);
   if (!Object.keys(saved).length && Object.keys(old).length) { const { sens, fov, volume, bots } = old; saved = { sens, fov, volume, bots, difficulty: 'normal' }; }
+  // Bis zum 2.1.2027 galt adsSens auch im Zielfernrohr. Wer daran gedreht hat, soll dort nichts merken
+  if (isNum(saved.adsSens)) { saved.scopeSens ??= saved.adsSens; saved.padScope ??= saved.adsSens; }
   const s = fill({ ...DEFAULTS, keys: {}, padKeys: {} }, RANGES, saved);
   s.name = cleanName(s.name) || randomName();
   s.map ||= DEFAULTS.map;

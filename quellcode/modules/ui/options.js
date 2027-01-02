@@ -63,7 +63,7 @@ export function controls(cx) {
       return h('div', 'hu-zeile', lab, w);
     },
   };
-  const resetOne = (path) => { const [obj, key, group] = at(path); const old = structuredClone(S); resetSettings(S, { sens: 'maus', adsSens: 'maus', padSens: 'pad', padInvert: 'pad', padAim: 'pad', padRumble: 'pad', padDead: 'pad', padKeys: 'pad', fov: 'bild', shake: 'bild', volume: 'ton', music: 'ton', voice: 'ton', hudSize: 'hud', crosshair: 'fadenkreuz' }[group]); const v = obj[key]; restore(S, old); at(path)[0][key] = v; };
+  const resetOne = (path) => { const [obj, key, group] = at(path); const old = structuredClone(S); resetSettings(S, { sens: 'maus', adsSens: 'maus', scopeSens: 'maus', padScope: 'pad', padSens: 'pad', padInvert: 'pad', padAim: 'pad', padRumble: 'pad', padDead: 'pad', padKeys: 'pad', fov: 'bild', shake: 'bild', volume: 'ton', music: 'ton', voice: 'ton', hudSize: 'hud', crosshair: 'fadenkreuz' }[group]); const v = obj[key]; restore(S, old); at(path)[0][key] = v; };
   return C;
 }
 function restore(to, from) { for (const k in from) if (from[k] && typeof from[k] === 'object' && !Array.isArray(from[k])) restore(to[k], from[k]); else to[k] = from[k]; }
@@ -119,6 +119,7 @@ export function createOptions(cx) {
     maus: (C) => [
       C.slide('Empfindlichkeit', 'sens', null, { type: true, log: true, note: (v) => `Gleicher Wert wie in CS2 und Valve-Spielen. Volle Drehung: ${num(cm360(v), 1)} cm bei 800 DPI` }),
       C.slide('Beim Zielen', 'adsSens', pct, { note: () => 'Faktor, wenn du durchs Visier schaust' }),
+      C.slide('Im Zielfernrohr', 'scopeSens', pct, { note: () => 'Nur mit dem Scharfschützengewehr. Niedriger heißt ruhiger' }),
       C.toggle('Maus umkehren', 'invert', 'Maus nach vorn schaut nach unten'),
     ],
     bild: (C) => [
@@ -215,6 +216,7 @@ export function createOptions(cx) {
     stop = () => { if (wait) end(); };
     return [state,
       C.slide('Empfindlichkeit', 'padSens', (v) => num(v, 2), { note: (v) => `Stick ganz am Rand: ${num(220 * v)} Grad pro Sekunde` }),
+      C.slide('Im Zielfernrohr', 'padScope', pct, { note: () => 'Nur mit dem Scharfschützengewehr. Niedriger heißt ruhiger' }),
       C.slide('Zielhilfe', 'padAim', loud, { note: () => 'Bremst den Blick am Gegner ab und zieht ein Stück mit. Gilt nur mit Controller' }),
       C.slide('Vibration', 'padRumble', loud),
       C.slide('Totzone', 'padDead', pct, { note: () => 'Höher stellen, wenn sich der Blick von selbst dreht' }),

@@ -307,11 +307,11 @@ test('cm360: Mausweg pro Drehung wie in den üblichen CS-Rechnern', () => {
 /* ---------------------------------------------------------- Zurücksetzen */
 test('resetSettings: Setzt genau eine Gruppe im selben Objekt zurück', () => {
   const groups = {
-    maus: ['sens', 'adsSens', 'invert'], tasten: ['keys'], pad: ['padSens', 'padInvert', 'padAim', 'padRumble', 'padDead', 'padKeys'], bild: ['fov', 'quality', 'shake', 'fps'], ton: ['volume', 'music', 'voice'],
+    maus: ['sens', 'adsSens', 'scopeSens', 'invert'], tasten: ['keys'], pad: ['padSens', 'padScope', 'padInvert', 'padAim', 'padRumble', 'padDead', 'padKeys'], bild: ['fov', 'quality', 'shake', 'fps'], ton: ['volume', 'music', 'voice'],
     hud: ['hudSize', 'feed', 'numbers', 'tips', 'flashes', 'strafe'], fadenkreuz: ['crosshair'],
   };
   const changed = () => ({
-    name: 'Digga', map: 'hafen', slot: 2, skin: 3, mode: 'online', bots: 3, difficulty: 'schwer', sens: 3, adsSens: 0.5, invert: true, padSens: 2, padInvert: true, padAim: 0.5, padRumble: 0, padDead: 0.2,
+    name: 'Digga', map: 'hafen', slot: 2, skin: 3, mode: 'online', bots: 3, difficulty: 'schwer', sens: 3, adsSens: 0.5, scopeSens: 0.4, invert: true, padSens: 2, padScope: 0.3, padInvert: true, padAim: 0.5, padRumble: 0, padDead: 0.2,
     fov: 90, quality: 'hoch', shake: 0.5, fps: true, volume: 0.1, music: 0.9, voice: 0.2, hudSize: 1.2, feed: false, numbers: false, tips: false, flashes: false, strafe: true,
     crosshair: { ...DEFAULTS.crosshair, style: 'kreis', size: 3 }, keys: { ...structuredClone(DEFAULTS.keys), jump: ['KeyX'], hook: [] },
     padKeys: { ...structuredClone(DEFAULTS.padKeys), jump: ['Pad0'], next: ['Pad5'], hook: [] },
@@ -335,6 +335,11 @@ test('padKeys: Gespeichertes bleibt, Kaputtes fällt auf die Vorgabe zurück, ke
   const k = loadSettings(holding({ padKeys: { jump: ['Pad99', 'KeyW', 'Pad5', 'Pad0', 'Pad2'], hook: 7, quatsch: ['Pad1'], fire: ['Pad99'] } })).padKeys, all = Object.values(k).flat();
   assert.deepEqual(k.jump, ['Pad5', 'Pad0']); assert.deepEqual(k.fire, ['Pad7']); assert.deepEqual(k.hook, [], 'sein Knopf ist vergeben'); assert.ok(!k.quatsch); assert.deepEqual(k.pause, ['Pad9']);
   const p = loadSettings(holding({ padKeys: { pause: [], jump: ['Pad9'] } })).padKeys; assert.deepEqual(p.pause, ['Pad9'], 'die Pause ist nie leer'); assert.ok(!p.jump.includes('Pad9')); assert.equal(new Set(all).size, all.length);
+});
+
+test('Zielfernrohr: eigener Faktor für Maus und Controller, alte Stände behalten ihr Gefühl', () => {
+  const of = (saved) => { const s = loadSettings(holding(saved)); return [s.adsSens, s.scopeSens, s.padScope]; };
+  assert.deepEqual(of({}), [1, 1, 1]); assert.deepEqual(of({ adsSens: 0.6 }), [0.6, 0.6, 0.6]); assert.deepEqual(of({ adsSens: 0.6, scopeSens: 1.2, padScope: 0.4 }), [0.6, 1.2, 0.4]);
 });
 
 test('Aufkleber: ohne Wahl wechselt er von selbst, eine Wahl bleibt gespeichert', () => {

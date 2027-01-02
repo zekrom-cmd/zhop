@@ -102,7 +102,7 @@ Xbox, PlayStation und alles andere, was der Browser als `standard` meldet. `crea
 - **Nach dem Abpfiff** zählt ein Stick im Menü erst, wenn er einmal los war. Sonst rutscht, wer noch läuft, auf der Endtafel von „Nochmal“ auf „Menü“.
 - **`PAD.on`** = zuletzt kam etwas vom Controller. Danach richten sich Knopfnamen, Zielhilfe und Vibration, jeder Wechsel kommt als Ereignis `device` `{ pad, there, kind }`. Eine Taste, ein Klick oder eine deutliche Mausbewegung schaltet zurück.
 - **Zielhilfe** (`createAssist`): Bremst den Blick an einem sichtbaren Gegner auf gut die Hälfte und geht ein Stück mit ihm mit, solange ein Stick bewegt wird. Springt nie auf ein Ziel. Für Maus und Tastatur ist sie immer aus.
-- **Menü:** `ui.nav(was)` und `ui.scroll(px)`, siehe `modules/ui/README.md`. Einstellungen: `padSens`, `padAim`, `padRumble`, `padDead`, `padInvert`, `padKeys`.
+- **Menü:** `ui.nav(was)` und `ui.scroll(px)`, siehe `modules/ui/README.md`. Einstellungen: `padSens`, `padScope` (Faktor im Zielfernrohr, für die Maus `scopeSens`), `padAim`, `padRumble`, `padDead`, `padInvert`, `padKeys`.
 - Tests: `node test/pad.test.mjs` (ohne Browser), `node test/pad.mjs menue` und `node test/pad.mjs hand` (ganzes Spiel mit nachgemachtem Controller, je rund 80 s).
 
 ## Schwung: `js/flow.js`
