@@ -29,7 +29,7 @@ export const DEEDS = [
   { id: 'hook', group: 'Kills', name: 'Am Haken', text: '3 Kills am Greifhaken', need: 3, ...killWith('hook') },
   { id: 'surf', group: 'Kills', name: 'Surfkurs', text: '3 Kills beim Surfen', need: 3, ...killWith('surf') },
   { id: 'water', group: 'Kills', name: 'Seenotrettung', text: 'Ein Kill beim Springen übers Wasser', need: 1, ...killWith('water') },
-  { id: 'noscope', group: 'Kills', name: 'Aus dem Bauch', text: '3 Kills mit dem Lotsen ohne Zielfernrohr', need: 3, ...killWith('noscope') },
+  { id: 'noscope', group: 'Kills', name: 'Aus dem Bauch', text: '3 Kills mit dem Lotsen ohne Zielfernrohr, „Nur Sniper“ zählt nicht', need: 3, ...killWith('noscope') },
   { id: 'direct', group: 'Kills', name: 'Einschreiben', text: '3 Volltreffer mit der Silvesterrakete', need: 3, ...killWith('direct') },
   { id: 'back', group: 'Kills', name: 'Klempner von hinten', text: 'Ein Kill mit der Rohrzange von hinten', need: 1, ...killWith('back') },
   { id: 'triplemult', group: 'Kills', name: 'Dreifach hält besser', text: 'Ein Kill mit dreifachen Punkten', need: 1, kill: (d) => d.mult >= 3 && 1 },
@@ -39,7 +39,7 @@ export const DEEDS = [
   { id: 'parcellast', group: 'Spielarten', name: 'Auf den letzten Drücker', text: 'Ein Eilpaket abliefern, keine 2 Sekunden, bevor es platzt', need: 1, parcel: (d) => d.left < 2 && 1 },
   { id: 'robber', group: 'Spielarten', name: 'Postraub', text: '3 Gegner erwischen, die ein Eilpaket tragen', need: 3, ...killWith('parcel') },
   { id: 'ladder', group: 'Spielarten', name: 'Karriereleiter', text: 'Eine Waffenleiter gewinnen', need: 1, end: (R) => R.rules === 'leiter' && R.place === 1 && R.count >= 4 && 1 },
-  { id: 'lotse', group: 'Spielarten', name: 'Lotsenpatent', text: '10 Kills in einer Runde „Nur Lotse“', need: 10, kill: (d, C) => C.rules === 'lotse' && C.kills },
+  { id: 'lotse', group: 'Spielarten', name: 'Lotsenpatent', text: '10 Kills in einer Runde „Nur Sniper“', need: 10, kill: (d, C) => C.rules === 'lotse' && C.kills },
   // Parcours
   { id: 'course', group: 'Parcours', name: 'Angekommen', text: 'Einen Parcours bis ins Ziel schaffen', need: 1, course: () => 1 },
   { id: 'clean', group: 'Parcours', name: 'Ohne Netz', text: 'Einen Parcours ohne Sturz schaffen', need: 1, course: (d, C) => C.falls === 0 && 1 },

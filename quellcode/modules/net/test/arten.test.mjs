@@ -1,4 +1,4 @@
-// Prüft Waffenleiter, Eilpaket, Nur Lotse und Heiße Kartoffel online. Start: node --test modules/net/test/arten.test.mjs
+// Prüft Waffenleiter, Eilpaket, Nur Sniper und Heiße Kartoffel online. Start: node --test modules/net/test/arten.test.mjs
 // Echte Clients an einem echten Match, Zeit und Netz sind künstlich. Bei jedem Bild vom Match muss jeder Client genau das wissen, was das Match beim Abschicken wusste.
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -311,15 +311,36 @@ check('Eilpaket: Platzen, Wasser, und wenn der Träger stirbt, geht, schläft od
   T.run(1500); assert.deepEqual([d.G.match.phase, box(d).state, box(d).by, d.me.parcels], ['play', 'wait', null, 0]);
 });
 
-/* --------------------------------------------------------------- Nur Lotse */
-check('Nur Lotse: jeder startet damit, und andere Waffen zählen nicht', () => {
+/* -------------------------------------------------------------- Nur Sniper */
+check('Nur Sniper: jeder startet damit, und andere Waffen zählen nicht', () => {
   const T = new Table('lotse', { end: 1 }), [a, b] = ['Anna', 'Bert'].map((n) => T.join(n));
-  const armed = () => { for (const p of [a, b]) for (const f of p.G.fighters) assert.deepEqual([f.allow, f.slot], [[SNIPER, MELEE], SNIPER]); };
+  const armed = () => { for (const p of [a, b]) for (const f of p.G.fighters) assert.deepEqual([f.allow, f.slot, f.exact], [[SNIPER, MELEE], SNIPER, true]); };
   T.run(1500); armed();
   a.me.slot = AR; T.run(50); assert.equal(a.me.slot, SNIPER);
   assert.deepEqual([T.hit(a, b, AR, { dead: false }), T.fighter(b).hp], ['slot', 100]);
   assert.equal(T.hit(a, b, SNIPER, { dead: false }), 'ok'); assert.equal(b.me.alive, false);
   T.G.finish(); T.run(2000); assert.deepEqual([a.G.match.phase, a.me.score], ['play', 0]); armed();
+});
+
+check('Nur Sniper: Wer ohne Zielfernrohr auf ihn hält, trifft mit jedem Schuss, und das Match glaubt es. Frei für alle bleibt das ein Glücksschuss', () => {
+  const duel = (rules) => {
+    const T = new Table(rules, { end: 1 }), [a, b] = ['Anna', 'Bert'].map((n) => T.join(n)), R = { shots: 0, hits: 0, ads: 0 };
+    T.run(1500); T.put(a, 0, 0); T.put(b, -25, -30); T.run(300);
+    const V = T.match.verdicts, was = V.ok ?? 0;
+    b.pilot = (time, { s }) => ({ ...IDLE, f: 1, yaw: toward(s, { x: -25 + 50 * (Math.floor(time / 4) % 2), z: -30 }), jump: true, jumpTap: s.ground }); // hüpft quer vor ihr hin und her
+    a.pilot = (time, { s }, G) => {
+      const o = G.byId.get(b.id), v = o.view, d = Math.hypot(v.x - s.x, v.z - s.z), on = o.alive && o.protect < G.time;
+      return { ...IDLE, slot: a.me.slot === SNIPER ? -1 : SNIPER, yaw: toward(s, v), pitch: Math.atan2(v.y + 1 - s.y - M.eye, d), fire: on && Math.floor(time * 20) % 2 > 0, fireTap: on && Math.floor(time * 20) % 2 > 0, reload: a.me.w.ammo[SNIPER] < 2 };
+    };
+    a.bus.on('shot', (d) => { if (d.id === 'me' && d.slot === SNIPER) { R.shots++; R.ads = Math.max(R.ads, a.me.ads); } });
+    a.bus.on('hit', (d) => { if (d.from === 'me') { R.hits++; R.tags = [...(R.tags ?? []), ...d.tags]; } });
+    T.run(40000);
+    return { ...R, ok: (V.ok ?? 0) - was, all: Object.values(V).reduce((x, y) => x + y, 0) - was, kills: T.fighter(a).kills };
+  };
+  const only = duel('lotse'), all = duel('ffa');
+  assert.ok(only.shots >= 8 && only.ads === 0, JSON.stringify(only));
+  assert.ok(only.hits === only.shots && only.ok === only.all && only.kills === only.hits && !only.tags.includes('noscope'), JSON.stringify(only));
+  assert.ok(all.shots >= 8 && all.hits < all.shots * 0.3, JSON.stringify(all));
 });
 
 /* ---------------------------------------------------------- Heiße Kartoffel */

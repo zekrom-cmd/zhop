@@ -73,7 +73,10 @@ export class Match {
   // Alles, was an Karte und Spielart hängt. set = { mapId, map, world, nav } wie aus maps.js
   lay({ map, mapId = map.id, world, nav }, rules) {
     const { rng } = this, bus = this.bus = createBus();
-    this.map = map; this.mapId = mapId; this.world = world ?? new World(map.solids, map.water?.y);
+    this.map = map; this.mapId = mapId;
+    // Die gebaute Karte teilen sich alle Räume. Tempo, Schwerkraft und Sprung stellt das Admin-Panel aber an der Welt um, deshalb hat jeder Raum seine eigene flache Kopie.
+    // Aus einer leeren World, nicht aus einem leeren Objekt: So rechnet sie genauso schnell wie das Original, sonst kostet jeder Takt ein Sechstel mehr.
+    this.world = world ? Object.assign(new World([]), world) : new World(map.solids, map.water?.y);
     this.top = (map.max?.[1] ?? 1900) + HIGH;
     this.hit = null;            // der Treffer, der gerade verrechnet wird
     bus.on('hit', (h) => { this.hit = h; });

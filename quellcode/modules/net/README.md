@@ -71,7 +71,7 @@ Neue Kampfkarten aus `modules/maps` sind von selbst dabei.
 | `node modules/net/test/lab/chaos.mjs` | Dauertest: Leitungen reißen und stauen sich, Rechner hängen, Tabs liegen im Hintergrund, und danach muss jeder Client wieder zum Match passen. `1-200` dahinter nimmt andere Seeds, eine einzelne Zahl erzählt genau diesen Lauf | 20 bis 45 s |
 
 ## Stand
-Online laufen Frei für alle, Waffenleiter, Eilpaket, Nur Lotse, Heiße Kartoffel und Sonderschicht, mit Schwung, Haken, Streaks, Aufklebern, Rangliste, Ping, Rundenwechsel, Umbenennen, Abstimmen über die nächste Runde und Wiederkommen nach einem Abriss. Auch nach dem Neuladen der Seite sind die Punkte noch da.
+Online laufen Frei für alle, Waffenleiter, Eilpaket, Nur Sniper, Heiße Kartoffel und Sonderschicht, mit Schwung, Haken, Streaks, Aufklebern, Rangliste, Ping, Rundenwechsel, Umbenennen, Abstimmen über die nächste Runde und Wiederkommen nach einem Abriss. Auch nach dem Neuladen der Seite sind die Punkte noch da.
 Scheibenjagd und Parcours spielt man allein.
 
 Für offene Runden mit Fremden fehlt noch etwas: Das Match prüft Tempo, Höhe, Feuerrate, Schaden und freie Sicht, aber wer selbst am Code dreht, kann immer noch besser zielen als alle anderen. Und eine Person kann beliebig viele Räume aufmachen.

@@ -463,7 +463,7 @@ ok('Online geht nur eine Spielart mit, die es dort gibt, gemerkt bleibt die eige
 
 // Steht das Fach „Spielart“ nicht da, sagt „Mit Freunden“, was dort gilt
 const tells = []; for (const set of ['{"mode":"online","rules":"lotse"}', '{"mode":"online","rules":"ffa"}', '{"mode":"online","rules":"scheiben"}', '{"mode":"solo","rules":"lotse"}', '{"mode":"solo","map":"kaikante","rules":"lotse"}', '{"mode":"solo","map":"kaikante","rules":"ffa"}']) { await load(`state=menu&gl=0&case=ready&set=${set}`); tells.push(`${(await inBox(pals)).split(' | ')[0]}${await shows('^Spielart') ? ' +' : ''}`); }
-ok('„Mit Freunden“ nennt die Spielart, wenn man sie sonst nirgends sieht', tells.join(' / ') === 'Nur Lotse / Eigener Raum / Eigener Raum / Eigener Raum + / Auf Kranplatz / Auf Kranplatz', tells.join(' / '));
+ok('„Mit Freunden“ nennt die Spielart, wenn man sie sonst nirgends sieht', tells.join(' / ') === 'Nur Sniper / Eigener Raum / Eigener Raum / Eigener Raum + / Auf Kranplatz / Auf Kranplatz', tells.join(' / '));
 
 // Ein Raumlink, aber Online ist nicht da
 await page.evaluate(() => localStorage.clear()); await load('state=menu&gl=0&freeze=1&b=1#K7QXM'); const early = await inBox(big); await ahead(0.4); const missing = await inBox(big);
@@ -1055,7 +1055,7 @@ await hit(same); await heard(); ok('und noch mal drücken schickt nichts', await
 await hit(tile('Freibad')); await heard(); ok('Wer danach etwas anderes wählt, hat nicht mehr „dasselbe“', await same.getAttribute('aria-pressed') === 'false');
 // Name und Stimme kommen sich nicht in die Quere
 const field = page.locator('.hu-ende').getByLabel('Dein Name', { exact: true }); await hit(field); await K.press('Control+a'); await K.type('Han'); await page.evaluate(() => { demo.vote('b1', { map: 'freibad' }); return demo.step(0.1); }); await K.type('na');
-ok('Stimmen stören beim Tippen nicht', await field.inputValue() === 'Hanna' && await field.evaluate((e) => document.activeElement === e)); await clear(); await hit(tile('Nur Lotse')); await heard(); ok('Vom Namen direkt auf eine Stimme: beides gilt', await S('name') === 'Hanna' && await sent() === '[{"rules":"lotse"}]', await sent());
+ok('Stimmen stören beim Tippen nicht', await field.inputValue() === 'Hanna' && await field.evaluate((e) => document.activeElement === e)); await clear(); await hit(tile('Nur Sniper')); await heard(); ok('Vom Namen direkt auf eine Stimme: beides gilt', await S('name') === 'Hanna' && await sent() === '[{"rules":"lotse"}]', await sent());
 await page.evaluate(() => { const f = demo.foes()[1]; f.name = '<img src=x onerror=alert(1)>'; demo.bus.emit('rename', { id: f.id, name: f.name, was: '' }); demo.vote('b1', { rules: 'paket' }); return demo.step(0.1); }); ok('Fremde Namen bleiben Text', await page.locator('.hu-stimmen img').count() === 0 && (await sheet()).Eilpaket.label.includes('<img src=x'), (await sheet()).Eilpaket.label);
 
 /* Das Ergebnis */

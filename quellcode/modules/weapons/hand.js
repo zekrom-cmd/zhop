@@ -146,7 +146,8 @@ export function createHand({ camera, sun = [0.5, 0.7, 0.4], light = LIGHT, world
     stow = cur < 0 ? 0 : pull * DROP;
     gear.to[0] = 1.95; gear.tune(0.28 / Math.max(stow, 0.03), 0.999); // steht nach stow Sekunden bei 1
   }
-  function play(l, t) { line = l; span = Math.max(t, 0.05); clock = skip = 0; A.tick = A.pump = 0; } // Reste einer abgebrochenen Vorführung
+  const held = { open: 0, pump: 0 }; // So weit standen Lauf und Vorderschaft offen, als Nachladen oder ein Schuss die Vorführung unterbrach
+  function play(l, t) { held.open = looking ? A.open : 0; held.pump = looking ? A.pump : 0; line = l; span = Math.max(t, 0.05); clock = skip = 0; A.tick = 0; }
 
   /* ----------------------------------------------------------------- Lage */
   // Dreht die Waffe um einen Punkt im Waffenraum, der Punkt selbst bleibt stehen. Beim Zielen wandert er ins Visier.
@@ -379,7 +380,9 @@ export function createHand({ camera, sun = [0.5, 0.7, 0.4], light = LIGHT, world
           const p = line.path ? way : stage(solo && line.solo || line.pose, mid), k = line.path ? 0 : 1;
           for (let i = 0; i < 6; i++) pose.to[i] = p[i + k];
           gripL = line.left ? stage(line.left, Math.max(u, skip))[1] : gripL; gripR = line.right && !solo ? stage(line.right, u)[1] : gripR;
-          line.parts(A, u);
+          A.open = A.pump = 0; line.parts(A, u);
+          if (held.open > A.open) A.open = held.open; else held.open = 0; // bleibt offen, bis das Nachladen ihn selbst aufklappt
+          if (held.pump > 0.01) A.pump = Math.max(A.pump, held.pump = damp(held.pump, 0, 26, dt)); // gleitet nach vorn
         } else { loading = false; if (l !== m.line.look) calm(); }
       }
       if (!line) solo = rope;

@@ -6,7 +6,7 @@
 //   died(f, k)           f ist weg, k = wer es war oder null
 //   tick(dt)             einmal pro Tick, solange die Runde läuft
 //   input(f, inp)        vor jedem Schritt, darf an der Eingabe drehen
-// Was andere lesen: f.allow = erlaubte Waffen (null = alle), f.errand = { x,y,z, must } = wohin ein Bot soll (must: koste es, was es wolle),
+// Was andere lesen: f.allow = erlaubte Waffen (null = alle), f.exact = das Scharfschützengewehr trifft auch aus der Hüfte genau (modules/weapons/logic.js), f.errand = { x,y,z, must } = wohin ein Bot soll (must: koste es, was es wolle),
 // G.mode.hud(f) = { title, text, left?, part?, at? } für die Zeile unter der Uhr, G.mode.parcel und G.mode.goal für js/parcel.js, G.mode.potatoes für js/potato.js.
 import { LEVELS, trick } from './flow.js';
 import { M, push, speedOf } from './move.js';
@@ -27,7 +27,7 @@ export const MODES = [
   { id: 'ffa', name: 'Frei für alle', text: 'Jeder gegen jeden, die meisten Punkte gewinnen.' },
   { id: 'leiter', name: 'Waffenleiter', text: 'Punkte bringen dir die nächste Waffe. Wer am Ende mit der Rohrzange trifft, gewinnt sofort.', intro: 'Wer zuerst mit allen fünf Waffen durch ist, gewinnt.' },
   { id: 'paket', name: 'Eilpaket', text: `Schnapp dir das Paket und bring es zum Ring. Nach ${PARCEL.time} Sekunden platzt es, je schneller du bist, desto mehr Punkte.`, intro: 'Bring das Paket zum Ring, bevor es platzt.' },
-  { id: 'lotse', name: 'Nur Lotse', text: 'Alle haben nur das Scharfschützengewehr. Ein Treffer, ein Kill.', intro: 'Nur Scharfschützengewehre: Ein Treffer, ein Kill.' },
+  { id: 'lotse', name: 'Nur Sniper', text: 'Alle haben nur das Scharfschützengewehr, und es trifft auch ohne Zielfernrohr genau. Ein Treffer, ein Kill.', intro: 'Trifft auch ohne Zielfernrohr genau. Ein Treffer, ein Kill.' },
   { id: 'kartoffel', name: 'Heiße Kartoffel', text: 'Fangen mit Zünder: Wer die Kartoffel hat, rempelt den Nächsten an und ist sie los. Geht sie bei dir hoch, bekommen alle anderen Punkte.', intro: 'Werd sie los, bevor sie hochgeht.' },
   { id: 'sonder', name: 'Sonderschicht', text: 'Jede Runde andere Regeln: riesige Köpfe, endlos Raketen, halbe Portionen. Was gilt, erfährst du beim Start.', intro: 'In dieser Runde gilt:' },
   // solo: ohne Bots und ohne Rundenuhr
@@ -55,7 +55,7 @@ export function createMode(id, G, { rng = Math.random, weapons = null, settings 
   function lotse() {
     return {
       hint: () => (scoped ? '' : `${keyName(settings, 'ads')}: Zielfernrohr`),
-      join(f) { f.allow = [SNIPER, MELEE]; f.slot = SNIPER; },
+      join(f) { f.allow = [SNIPER, MELEE]; f.slot = SNIPER; f.exact = true; },
       tick() { if (!scoped) scoped = fighters.some((f) => f.kind === 'me' && f.ads > 0.9); },
     };
   }

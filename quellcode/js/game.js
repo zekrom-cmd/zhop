@@ -34,7 +34,7 @@ export function createGame({ map, world, bus, weapons, rules = 'ffa', rng = Math
     };
     fighters.push(f);
     byId.set(id, f);
-    f.allow = f.errand = null;
+    f.allow = f.errand = null; f.exact = false;
     mode.join?.(f);
     f.twist = G.law.twist;
     return f;
@@ -331,7 +331,7 @@ export function createGame({ map, world, bus, weapons, rules = 'ffa', rng = Math
   };
   G.restart = (time = G.rules.time) => {
     G.match = { phase: 'play', left: time, first: false, timed: time > 0 };
-    for (const f of fighters) { f.score = f.kills = f.deaths = f.streak = f.best = f.top = 0; f.nemesis = null; f.stats = newStats(); f.flow = newFlow(); f.alive = false; f.deadT = -99; f.allow = f.errand = null; if (f.w) f.w.rockets = []; mode.join?.(f); }
+    for (const f of fighters) { f.score = f.kills = f.deaths = f.streak = f.best = f.top = 0; f.nemesis = null; f.stats = newStats(); f.flow = newFlow(); f.alive = false; f.deadT = -99; f.allow = f.errand = null; f.exact = false; if (f.w) f.w.rockets = []; mode.join?.(f); }
     mode.start?.();
     // Du stehst sofort, die Bots steigen einer nach dem anderen ein. Sonst stehst du beim Start allen auf einmal vor der Flinte. Ohne dich (Menü) sind gleich alle da.
     const me = fighters.some((f) => f.kind === 'me');

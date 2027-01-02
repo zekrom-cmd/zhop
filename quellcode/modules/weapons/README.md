@@ -15,7 +15,7 @@
 |---|---|---|---|---|---|---|---|
 | 0 | `ar` | Niethammer (Sturmgewehr) | 21 | ×1,65 | 0,091 | 32 | Rückstoßmuster zum Lernen, erste Schüsse genau |
 | 1 | `shotgun` | Kutter (Schrotflinte) | 10 × 12,5 | ×1,3 | 0,78 | 6 | lädt Patrone für Patrone, ein Klick bricht ab und schießt, schiebt dich mit 6 m/s nach hinten |
-| 2 | `sniper` | Lotse (Scharfschützengewehr) | 100 | ×2 | 1,12 | 5 | nur im Zielfernrohr genau (`ads` > 0,88), aus der Hüfte 10,5° Streuung |
+| 2 | `sniper` | Lotse (Scharfschützengewehr) | 100 | ×2 | 1,12 | 5 | nur im Zielfernrohr genau (`ads` > 0,88), aus der Hüfte 10,5° Streuung. Mit `f.exact` (Spielart „Nur Sniper“) immer genau, auch online und für Bots |
 | 3 | `rocket` | Silvester (Raketenwerfer) | 100 direkt, 82 bis 14 im Radius 5 m | – | 0,82 | 4 | Feuerwerksrakete mit 46 m/s, Raketensprung mit 13 m/s, 28 % Eigenschaden |
 | 4 | `melee` | Rohrzange (Nahkampf) | 55, von hinten 110 | – | 0,5 | – | Reichweite 2,7 m, 12 % schneller laufen |
 

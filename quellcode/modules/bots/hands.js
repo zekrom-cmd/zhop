@@ -37,7 +37,7 @@ export class Hands {
     this.aim.reset(); this.off = 9; this.headshot = false; this.high = 0;
     // Abzug: Dauerfeuer läuft, abdrücken ab, Stoß bis, Pause bis, daneben seit (Ticks), ruhig im Visier seit (s)
     this.on = false; this.since = -1; this.stop = 0; this.pause = 0; this.lost = 0; this.hold = 0; this.scopeT = 0; this.after = 0;
-    this.settle = r.range(0.75, 1.35); this.quick = false; this.noscope = false; this.far = false; this.hasty = 0;
+    this.settle = r.range(0.75, 1.35); this.quick = false; this.noscope = false; this.hip = false; this.reach = 0; this.far = false; this.hasty = 0;
     this.freeT = 0; this.free = true;                      // Mündung frei?
     this.feetT = 0; this.feet = true;                      // und der Weg vor seine Füße?
     // Waffe: gewünschte, nächste Überlegung, letzter Wechsel, Kombo danach, zuletzt gesehener Stand
@@ -80,6 +80,7 @@ export class Hands {
     this.cheeky = r.chance((b.style.want[MELEE] ?? 0.3) * lerp(0.4, 1.7, b.skill.traits.aim));
     this.hasty = r.chance(K.hasty * (1 - 2 * b.skill.traits.aim)) ? r.range(1.2, 2.4) : 0; // Nur Anfänger drücken schon beim ersten Sniper-Schuss zu früh ab
     this.noscope = r.chance(remap(b.skill.traits.aim, 0.75, 1, 0, 0.4)); this.quick = r.chance(remap(b.skill.traits.aim, 0.7, 1, 0, 0.35));
+    this.reach = lerp(4, 42, b.skill.traits.aim) * r.range(0.75, 1.25);
   }
 
   update(s, out, time, dt) {
@@ -269,7 +270,8 @@ export class Hands {
 
     const d = this.goal.dist, half = this.goal.width / 2, can = time >= (w?.next?.[i] ?? 0) && time >= (w?.ready ?? 0) && (!w?.rel || (this.single && W.shell > 0 && ammo > 0)); // eine Patrone reicht, das Laden bricht der Klick ab
     if (i === AR) { this.far = d > (this.single ? 14 : this.far ? 23 : 28) && b.skill.traits.aim > 0.3 && !this.fast; out.ads = this.far && T.sure && age < 0.5; }
-    if (W.scope) out.ads = T.sure && !(this.noscope && d < 9);
+    // Trifft der Sniper auch aus der Hüfte genau (Spielart „Nur Sniper“), schaut nur noch durchs Zielfernrohr, wem das Ziel zu klein ist. Anfänger fast immer.
+    if (W.scope) { this.hip = me.exact ? d < this.reach - (me.ads > 0.3 ? 5 : 0) : this.noscope && d < 9; out.ads = T.sure && !this.hip; }
     // Verschwindet der Gegner, geht das Dauerfeuer noch einen Moment weiter. Spawnschutz erkennt man am Leuchten.
     const shield = T.f.protect > time && b.skill.traits.sense > 0.25;
     if (!(see || (i === AR && this.on && age < K.suppress)) || shield) { this.on = false; this.since = -1; this.hold = 0; if (this.scopeT && age > 0.4) this.scopeT = 0; return; }
@@ -309,9 +311,12 @@ export class Hands {
   // Zielfernrohr: erst ruhig werden, dann abdrücken. Der Moment ist für den anderen zu sehen und gibt ihm Zeit.
   scope(out, time, dt, d, half, can) {
     const b = this.b, K = b.skill.aim, me = b.me, r = b.rng;
-    if (this.noscope && d < 9) { // aus der Hüfte
-      if (!can || this.off > half * 0.8) this.since = -1; else if (this.since < 0) this.since = time + K.click * r.range(1, 2.5);
-      if (this.since >= 0 && time >= this.since) { out.fire = out.fireTap = true; this.since = -1; }
+    if (this.hip) { // aus der Hüfte. Trifft das genau, hält er gröber drauf und drückt auch mal zu früh ab, ohne Vergrößerung verreißt der Klick doppelt so weit
+      const E = me.exact;
+      if (!can || this.off > half * (E ? this.hasty || K.tol * 1.3 : 0.8)) this.since = -1; else if (this.since < 0) this.since = time + K.click * r.range(1, 2.5);
+      if (!(this.since >= 0 && time >= this.since)) return;
+      out.fire = out.fireTap = true; this.since = -1;
+      if (E) { out.yaw += r.gauss(0, K.yank * 2); out.pitch += r.gauss(0, K.yank * 1.4); this.hasty = r.chance(K.hasty) ? r.range(1.2, 2.4) : 0; }
       return;
     }
     if (!(me.ads > 0.9)) { this.hold = 0; this.scopeT = time; return; }

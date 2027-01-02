@@ -118,8 +118,9 @@ also auch für den Server geeignet. Farbe in Effekten und HUD ist Gold (`0xffc02
 Neue Tricks bekommen einen Wert in `GAIN`, Test: `node test/flow.test.mjs`.
 
 ## Spielarten: `js/modes.js`
-`MODES` = `ffa` Frei für alle, `leiter` Waffenleiter, `paket` Eilpaket, `lotse` Nur Lotse, `kartoffel` Heiße Kartoffel, `sonder` Sonderschicht, `scheiben` Scheibenjagd. Starten: `ui.onPlay({ rules: 'paket', ... })`, im Test `HOPS.play({ rules: 'paket' })`.
+`MODES` = `ffa` Frei für alle, `leiter` Waffenleiter, `paket` Eilpaket, `lotse` Nur Sniper (`f.exact`: trifft auch aus der Hüfte genau), `kartoffel` Heiße Kartoffel, `sonder` Sonderschicht, `scheiben` Scheibenjagd. Starten: `ui.onPlay({ rules: 'paket', ... })`, im Test `HOPS.play({ rules: 'paket' })`.
 Reine Regeln, laufen in `createGame({ ..., rules })` mit und damit auch auf dem Server. In Parcours-Maps gilt immer `ffa`. Test: `node test/modes.test.mjs`.
+- `f.exact` = das Scharfschützengewehr trifft auch aus der Hüfte genau (nur in `lotse`). Setzt jede Seite selbst in `join`, online geht dafür nichts über die Leitung.
 - `f.allow` = erlaubte Waffen als Liste von Slots (`null` = alle). Der Hauptcode filtert `inp.slot` selbst, HUD und Bots sollen sich danach richten. Auf Übungskarten setzt `js/game.js` die Liste je Station.
 - `f.errand` = `{ x, y, z, must }` oder `null`: dorthin soll ein Bot laufen. `must: true` heißt, das geht vor Kämpfen (er trägt das Paket zum Ring), sonst ist es ein Vorschlag.
 - `ui.update(dt, d)` bekommt `d.rules` und `d.goal` = `{ title, text, left? /* s */, part? /* 0..1 */, at? /* {x,y,z} in der Welt */, hot? }` oder `null` für die Zeile unter der Uhr und die Zielmarke.

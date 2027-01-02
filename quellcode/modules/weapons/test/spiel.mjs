@@ -206,6 +206,22 @@ const PARTS = {
       const still = shots.filter((s) => s.way < 20);
       T.ok('Pumpen und Repetieren bei jedem Schuss', !still.length, `${still.length} von ${shots.length} Schüssen ohne Bewegung${still.length ? ` (Weg in mm: ${shots.map((s) => `${T.W[s.slot].id} ${s.way.toFixed(0)}`).join(', ')})` : ''}`);
     });
+    await g.test(() => {
+      // Wer „Waffe inspizieren“ selbst belegt hat, kann mit angebrochenem Magazin anschauen und mittendrin nachladen. Der offene Lauf und der Vorderschaft dürfen dann nicht in einem Bild zuschnappen
+      const H = HOPS, K = H.weaponView.hand, keys = H.settings.keys, jump = [], seen = [], off = H.bus.on('*', (e, type) => { if (e.id === 'me' && (type === 'inspect' || type === 'reload')) seen.push(type); });
+      H.settings.keys = { ...keys, inspect: ['KeyI'] }; H.input.bind();
+      let n = 0, open = 0;
+      for (const [s, part, most, unit] of [[1, 'pump', 50, 'mm'], [3, 'frame', 16, 'Grad']]) for (const at of [0.5, 0.6, 0.7, 0.77, 0.8, 0.83, 0.86]) {
+        T.fresh(s); H.me.w.ammo[s]--; seen.length = 0; T.key('KeyI'); T.run(at * 2.4);
+        const m = K.models[s], o = m.parts[part], r = m.rest[part], way = () => (unit === 'mm' ? o.position.distanceTo(r.p) * 1000 : o.quaternion.angleTo(r.q) * 180 / Math.PI);
+        let last = way(), far = 0;
+        if (last > most) open++;
+        T.key('KeyR'); for (let i = 0; i < 40; i++) { T.step(1 / 60); const w = way(); far = Math.max(far, Math.abs(w - last)); last = w; }
+        n++; if (seen[0] !== 'inspect' || seen[1] !== 'reload') jump.push([`nicht ausgelöst (${seen})`, T.W[s].id]); else if (far > most) jump.push([`${part} springt ${far.toFixed(0)} ${unit} in einem Bild`, `${T.W[s].id} bei ${at}`]);
+      }
+      H.settings.keys = keys; H.input.bind(); off?.();
+      T.none('Nachladen mitten im Anschauen: Nichts schnappt in einem Bild zu', open < 4 ? [...jump, ['zu selten offen erwischt', open]] : jump, n);
+    });
     await close(g);
   },
 

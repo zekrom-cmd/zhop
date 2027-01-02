@@ -193,6 +193,30 @@ await part('Zu zweit', async () => {
   ok(await A.enterBy(code) && await together([A, B]) && hosts([A, B])[0] === B, 'Anna kommt als Gast zurück', `vom Klick bis zum Spiel ${(await A.info()).took} ms`);
 });
 
+// Anna hält ohne Zielfernrohr auf Bodo, der vor ihr hin und her läuft. Jeder Schuss muss sitzen, und beide Fenster müssen dasselbe glauben
+await part('Nur Sniper', async () => {
+  const A = await open('Anna', { rules: 'lotse' }), code = await A.create(), B = await open('Bodo', { hash: `#${code}` });
+  ok(await B.enter() && await together([A, B]) && (await Promise.all([A, B].map((w) => w.ev(() => `${HOPS.G.mode.name} ${HOPS.G.fighters.every((f) => f.exact && f.slot === 2)}`)))).join() === 'Nur Sniper true,Nur Sniper true', 'Beide spielen „Nur Sniper“, jeder hat das Scharfschützengewehr in der Hand');
+  for (const [S, Z] of [[A, B], [B, A]]) {
+    await place(A, [S, -18, 0.02, 0, EAST], [Z, 10, 0.02, 0, WEST]); // 28 m freie Gasse
+    await Z.ev(() => { const z0 = HOPS.me.s.z; let way = 1; T.pilot = (i) => { const { z } = HOPS.me.s; if (z > z0 + 3) way = -1; else if (z < z0 - 1) way = 1; return { ...i, yaw: HOPS.input.yaw = way > 0 ? Math.PI : 0, f: 1 }; }; });
+    const was = { k: (await S.info()).me.s[1], d: (await Z.info()).me.s[2] }, id = (await S.sees(Z.name)).id;
+    const r = await S.ev((id) => new Promise((done) => {
+      const R = { shots: 0, hits: 0, ads: 0, spread: 1 }, t0 = performance.now(), f = HOPS.G.byId.get(id), a = HOPS.bus.on('shot', (d) => { if (d.id === 'me') R.shots++; }), b = HOPS.bus.on('hit', (d) => { if (d.from === 'me') { R.hits++; R.tags = d.tags.join(); R.far = Math.round(d.dist); } }); let n = 0;
+      T.pilot = (i) => {
+        T.look(id); R.ads = Math.max(R.ads, HOPS.me.ads); R.spread = HOPS.logic.hudInfo(HOPS.me, HOPS.G.time).spread;
+        if (R.shots || performance.now() - t0 > 8000) { if (++n > 20) { T.pilot = null; a?.(); b?.(); done(R); } return { ...i, fire: false }; }
+        const fire = f.alive && performance.now() - t0 > 700;
+        return { ...i, yaw: HOPS.input.yaw, pitch: HOPS.input.pitch, exact: fire, fire, fireTap: fire, ads: false };
+      };
+    }), id);
+    const both = await until(async () => { const i = (await S.info()).me.s[1] - was.k, k = (await Z.info()).me.s[2] - was.d; return i === 1 && k === 1; }, 4000);
+    ok(r.shots === 1 && r.hits === 1 && r.ads === 0 && r.spread === 0 && both, `${S.name} schießt aus der Hüfte auf ${Z.name}: Ein Schuss, ein Kill, bei beiden`, r);
+    if (S === A) await A.shot('1b-nur-sniper');
+    await Z.ev(() => { T.pilot = null; }); await until(async () => (await Z.info()).me.alive, 6000);
+  }
+});
+
 await part('Zu dritt', async () => {
   const A = await open('Anna'), code = await A.create(), [B, C] = await Promise.all(['Bodo', 'Cleo'].map((n) => open(n, { hash: `#${code}` })));
   await Promise.all([B.enter(), C.enter()]);
@@ -223,7 +247,15 @@ const whistle = async (host, list, sec = 60) => {
 };
 const mode = (list, want, ms = 8000) => until(async () => (await Promise.all(list.map((w) => w.ev(() => HOPS.mode)))).every((m) => m === want), ms);
 const votes = (w) => w.ev(() => T.ev.filter(([type]) => type === 'votes').at(-1)?.[1]);
-const vote = (w, v) => w.ev((v) => { HOPS.ui.onVote(v); }, v);
+// Der Stimmzettel auf der Endtafel, mit echten Klicks. hold und tap: Knöpfe am nachgemachten Controller (open mit pad: true)
+const hold = (W, i, on) => W.ev(([i, on]) => { GP.buttons[i] = { pressed: on, value: +on }; const end = T.n + 3; return new Promise((r) => { const t = setInterval(() => { if (T.n >= end) { clearInterval(t); r(); } }, 5); }); }, [i, on]);
+const tap = async (W, i) => { await hold(W, i, true); await hold(W, i, false); };
+const tile = (W, n) => W.page.locator('.hu-stimmen [role=radio]').filter({ has: W.page.getByText(n, { exact: true }) });
+const sheet = (W) => W.ev(() => [...document.querySelectorAll('.hu-stimmen [role=radio]')].filter((e) => e.querySelector('.hu-stapel i') || e.getAttribute('aria-checked') === 'true' || e.querySelector('.hu-stempel')).map((e) => `${e.querySelector('b').textContent}${e.getAttribute('aria-checked') === 'true' ? ' ich' : ''} ${e.querySelector('u').textContent}${e.querySelector('.hu-stempel')?.textContent ?? ''}`).join(', '));
+const clock = (W) => W.ev(() => document.querySelector('.hu-stimmen header span').innerText);
+const focus = (W) => W.ev(() => document.activeElement.getAttribute('aria-label') || document.activeElement.textContent || document.activeElement.tagName);
+const TILE = { ffa: 'Frei für alle', leiter: 'Waffenleiter', freibad: 'Freibad', bahnhof: 'Bahnhof', gipfel: 'Gipfelstation', kranplatz: 'Kranplatz', nacht: 'Kranplatz bei Nacht' };
+const vote = async (w, { map, rules }) => { for (const id of [rules, map]) if (id) await tile(w, TILE[id]).click(); };
 const place2 = (w) => w.ev(() => `${HOPS.map.id} ${HOPS.G.mode.id}`);
 // Alle spielen dort, sehen genau einander, und bei keinem war die Leitung weg
 const moved = (list, want, ms = 15000) => until(async () => {
@@ -302,7 +334,7 @@ await part('Admin online', async () => {
   await board.getByLabel('Wie viele Bots').fill('2'); ok(await until(async () => (await C.info()).all.length === 5, 4000), 'Zwei Bots dazu, Cleo sieht sie');
   await tab('Runde'); await board.locator('.hu-feld').fill('Hallo pp P'); await board.locator('.hu-feld').press('Enter'); ok(await until(() => C.ev(() => T.ev.some(([type, d]) => type === 'call' && d.big === 'Hallo pp P')), 2000) && (await A.info()).mode === 'pause', 'Ansage kommt an, und P im Textfeld schließt nichts');
   await tab('Mitspieler'); await board.getByLabel('Wie viele Bots').fill('0'); await until(async () => (await C.info()).all.length === 3, 4000);
-  await tab('Karte'); await rule('Karte', 'Freibad'); await rule('Spielart', 'Waffenleiter'); await click('Los'); ok(await until(async () => (await Promise.all(list.map(place2))).every((x) => x === 'freibad leiter') && await mode([B, C], 'game', 1), 15000), 'Alle ziehen mitten in der Runde um, Bodo und Cleo spielen gleich weiter');
+  await tab('Karte'); await rule('Karte', 'Freibad'); await rule('Spielart', 'Waffenleiter'); await click('Los'); ok(await until(async () => (await Promise.all(list.map(place2))).every((x) => x === 'freibad leiter') && await mode([B, C], 'game', 1), 30000), 'Alle ziehen mitten in der Runde um, Bodo und Cleo spielen gleich weiter');
   ok(await until(() => A.ev(() => HOPS.map.id === 'freibad' && HOPS.G.admin?.boss === 'me'), 9000) && await board.isVisible() && (await A.info()).mode === 'pause', 'Annas Tafel bleibt dabei offen'); ok(await all(() => HOPS.world.pull === 0.3 && HOPS.G.rules.hp === 200), 'Die Regeln ziehen mit');
   await tab('Mitspieler'); const kick = board.getByRole('button', { name: /^Cleo .*rauswerfen/ }); await kick.click(); await sleep(400); await kick.click(); ok(await mode([C], 'menu', 4000), 'Cleo fliegt raus', (await C.info()).error);
   await sleep(300); await C.ev((room) => { HOPS.play({ mode: 'online', room }); }, code); await sleep(2500); ok((await A.info()).all.every((f) => f.name !== 'Cleo'), 'und kommt nicht wieder rein', (await C.info()).error);
@@ -340,6 +372,36 @@ await part('Umzug', async () => {
   ok(await until(() => B.room(), 9000) && await together([B]) && await place2(B) === 'kinderzimmer paket', 'Anna geht mitten in der Abstimmung: Bodo hat den Raum und spielt weiter', (await B.info()).net);
 });
 
+/* ------------------------------------------------- Endtafel: echte Klicks auf den Stimmzettel, Bodo nur mit Controller (vom Menü-Thread) */
+await part('Endtafel', async () => {
+  const A = await open('Anna'), code = await A.create(), B = await open('Bodo', { hash: `#${code}`, pad: true }); await B.enter(); await together([A, B]);
+  await A.page.setViewportSize({ width: 1280, height: 720 }); await B.page.setViewportSize({ width: 900, height: 500 });
+  await whistle(A, [A, B], 30); ok(await mode([A, B], 'end'), 'Abpfiff: Beide stehen vor der Endtafel');
+  await sleep(1500); ok(await A.page.locator('.hu-stimmen').isVisible() && await B.page.locator('.hu-stimmen').isVisible(), 'Der Stimmzettel steht bei beiden', await clock(A)); await A.shot('e1-anna-leer'); await B.shot('e1-bodo-leer');
+  ok(await A.page.locator('.hu-stimmen canvas').count() === 8 && !await A.page.locator('.hu-gleich').isVisible(), 'Acht Karten mit Bild, „Nächste Runde in …“ ist weg', await A.page.locator('.hu-stimmen canvas').count());
+  await tile(A, 'Freibad').click(); await tile(A, 'Waffenleiter').click();
+  ok(await until(async () => /Waffenleiter 1, Freibad 1/.test(await sheet(B)) && /Waffenleiter ich 1, Freibad ich 1/.test(await sheet(A)), 3000), 'Anna klickt, beide sehen ihre Stimmen', `${await sheet(A)} | ${await sheet(B)} | ${await clock(A)} | ${await clock(B)}`);
+  await A.page.locator('.hu-stimmen button', { hasText: 'Nochmal dasselbe' }).click(); ok(await until(async () => /Frei für alle 1, Kranplatz 1/.test(await sheet(B)), 3000), '„Nochmal dasselbe“ stimmt für beides', await sheet(B));
+  await tile(A, 'Freibad').click(); await tile(A, 'Waffenleiter').click(); await until(async () => /Waffenleiter 1, Freibad 1/.test(await sheet(B)), 3000);
+  // Bodo hat nur den Controller in der Hand
+  await tap(B, 2); await sleep(900); await tap(B, 0); ok(/^Frei für alle/.test(await focus(B)), 'Bodo drückt A und steht auf dem Stimmzettel', await focus(B)); ok(!/ich/.test(await sheet(B)), 'abgestimmt hat er damit noch nicht', await sheet(B));
+  await tap(B, 15); ok(/^Waffenleiter/.test(await focus(B)), 'Steuerkreuz rechts: Waffenleiter', await focus(B)); await tap(B, 0); ok(await until(async () => /Waffenleiter ich 2/.test(await sheet(B)) && /Waffenleiter ich 2/.test(await sheet(A)), 3000), 'A stimmt ab, Anna sieht es', await sheet(A));
+  await A.shot('e2-anna-stimmen'); await B.shot('e2-bodo-stimmen');
+  for (let i = 0; i < 6 && !/^Freibad/.test(await focus(B)); i++) await tap(B, i < 2 ? 13 : 15); ok(/^Freibad/.test(await focus(B)), 'weiter runter zu den Karten', await focus(B)); await tap(B, 0);
+  ok(await until(async () => /Alle fertig/.test(await clock(A)), 3000), 'Alle fertig, es geht schneller', await clock(A));
+  ok(await until(async () => /Gewählt/.test(await sheet(A)), 6000), 'Das Ergebnis steht da', `${await sheet(A)} | ${await clock(A)}`); await sleep(700); await A.shot('e3-anna-ergebnis'); await B.shot('e3-bodo-ergebnis'); ok(/lädt/.test(await clock(B)), 'und was gerade lädt', await clock(B));
+  ok(await moved([A, B], ['freibad leiter']), 'Beide spielen im Freibad mit der Waffenleiter weiter', await A.ev(() => T.modes.join())); ok(!await A.page.locator('.hu-stimmen').isVisible() && await A.ev(() => document.activeElement === document.body), 'Die Tafel ist weg, nichts hat mehr den Fokus');
+  // Noch eine Runde: Name und Stimme, diesmal ist sich keiner einig
+  await whistle(A, [A, B], 30); await mode([A, B], 'end'); await sleep(900); const field = A.page.locator('.hu-namen input').filter({ visible: true }).first(); await field.click(); await field.fill('Annika'); await tile(A, 'Gipfelstation').click(); A.name = 'Annika';
+  ok(await until(async () => (await B.sees('Annika')) && /Gipfelstation 1/.test(await sheet(B)), 3000), 'Vom Namensfeld direkt auf eine Karte: Name und Stimme kommen an', `${(await B.info()).all.map((f) => f.name)} ${await sheet(B)}`);
+  await tile(A, 'Frei für alle').click(); await tile(B, 'Bahnhof').click(); await tile(B, 'Heiße Kartoffel').click(); ok(await until(async () => /Ausgelost/.test(await sheet(A)), 9000), 'Gleichstand: Es wird gelost', await sheet(A)); await sleep(500); await A.shot('e4-anna-gelost');
+  const a = await sheet(A), b = await sheet(B), won = (s) => s.split(', ').filter((t) => /Ausgelost/.test(t)).map((t) => t.replace(/ ich| \d.*/g, '')).join(); ok(won(a) === won(b), 'bei beiden steht dasselbe', `${won(a)} | ${won(b)}`);
+  ok(await moved([A, B], ['bahnhof ffa', 'gipfel ffa', 'bahnhof kartoffel', 'gipfel kartoffel']), 'und dort landen beide', await place2(A));
+  // Anna geht mitten in der Abstimmung über den Knopf auf der Tafel
+  await whistle(A, [A, B], 30); await mode([A, B], 'end'); await sleep(1200); await tile(B, 'Freibad').click(); await sleep(300); await A.page.locator('.hu-reihe button', { hasText: 'Menü' }).click(); ok(await mode([A], 'menu', 3000) && !await A.page.locator('.hu-stimmen').isVisible(), 'Anna geht über „Menü“, bei ihr ist der Stimmzettel weg');
+  ok(await until(() => B.room(), 9000) && await together([B]), 'Bodo spielt weiter', (await B.info()).net); ok(!await B.page.locator('.hu-stimmen').isVisible(), 'auch bei ihm ist keiner mehr offen');
+});
+
 await part('Gleichzeitig', async () => {
   for (const [code, names] of [['ZWEI2', ['Anna', 'Bodo']], ['DREI3', ['Anna', 'Bodo', 'Cleo']]]) {
     const list = await Promise.all(names.map((n) => open(n, { hash: `#${code}` }))), t = Date.now();
@@ -374,8 +436,8 @@ await part('Broker', async () => {
   ok(far(p, (await A.sees('Bodo')).at) > 2 && [await A.info(), await B.info()].every((i) => !/lost|gone/.test(i.net)), 'Broker fällt aus: Das Spiel läuft weiter');
   const C = await open('Cleo', { hash: `#${code}` }); await C.box('Raum ').click();
   const e = await until(async () => (await C.info()).error, 12000); ok(/Vermittlung antwortet nicht/.test(e ?? ''), 'Wer jetzt dazu will, liest, woran es liegt', e); await C.shot('2-broker-weg');
-  main = await broker({ port }); const t = Date.now();
-  ok(await until(() => main.lines.size === 1, 20000), 'Broker wieder da: Der Gastgeber meldet sich von selbst zurück', `nach ${Date.now() - t} ms`);
+  main = await broker({ port }); const t = Date.now(); // er fragt in immer längeren Abständen nach, höchstens alle 30 s (LAST in client/mqtt.js)
+  ok(await until(() => main.lines.size === 1, 35000), 'Broker wieder da: Der Gastgeber meldet sich von selbst zurück', `nach ${Date.now() - t} ms`);
   ok(await C.enter() && await together([A, B, C]) && hosts([A, B, C])[0] === A, 'und Cleo kommt dazu');
   await Promise.all(windows.splice(0).map((w) => w.close()));
 

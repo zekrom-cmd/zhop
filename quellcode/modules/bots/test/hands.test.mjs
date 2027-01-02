@@ -122,7 +122,7 @@ test('Das Sturmgewehr macht nicht alle Kills', () => {
   assert.ok(n[0] < all * 0.75 && n[1] > all * 0.05 && n[2] > all * 0.05 && n[3] > all * 0.02, `Kills Sturm/Schrot/Sniper/Rakete/Zange ${n}`);
 });
 
-test('Nur Lotse: normal trifft nicht jeden Schuss, und wer quer läuft, wird seltener getroffen', () => {
+test('Nur Sniper: normal trifft nicht jeden Schuss, und wer quer läuft, wird seltener getroffen', () => {
   const n = { quer: [0, 0], sonst: [0, 0] }, near = []; // Treffer, Schüsse; dazu, wie weit die Fehlschüsse am Ziel vorbeigehen
   for (let seed = 1; seed <= 6; seed++) {
     const A = createArena({ map, nav, seed, levels: Array(8).fill('normal'), rules: 'lotse' }); let last = null, miss = null;

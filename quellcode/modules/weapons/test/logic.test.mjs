@@ -559,8 +559,8 @@ test('Rakete: Wer seitlich in ihre Bahn läuft, wird getroffen', () => {
 
 /* ------------------------------------------------------------------ Lotse */
 // Trefferquote gegen ein stehendes Ziel, gezielt auf die Körpermitte, über alle Richtungen gemittelt
-function rate(slot, dist, { ads = 0, set = {}, n = 1500 } = {}) {
-  const world = new World([floor()]), rng = rngOf(5), a = fighter('a', 0, 0, 0), b = fighter('b', 0, 0, 0);
+function rate(slot, dist, { ads = 0, set = {}, n = 1500, exact = false } = {}) {
+  const world = new World([floor()]), rng = rngOf(5), a = Object.assign(fighter('a', 0, 0, 0), { exact }), b = fighter('b', 0, 0, 0);
   let hits = 0;
   Object.assign(a.s, { ground: true }, set);
   for (let k = 0; k < n; k++) {
@@ -584,6 +584,24 @@ test('Sniper aus der Hüfte ist ein Glücksschuss, im Zielfernrohr punktgenau', 
   const s = spreadOf(a);
   a.w.fly = 1;
   assert.equal(spreadOf(a), s, 'fliegen hilft ihm nicht');
+});
+
+test('„Nur Sniper“ (f.exact): aus der Hüfte so genau wie im Zielfernrohr, auch im Flug und mitten im Hochnehmen', () => {
+  for (const dist of [3, 30, 120]) for (const ads of [0, 0.4, 1]) for (const ground of [true, false]) assert.equal(rate(2, dist, { exact: true, ads, set: { ground }, n: 100 }), 1, `${dist} m, ads ${ads}, ${ground ? 'am Boden' : 'im Flug'}`);
+  const a = Object.assign(fighter('a', 0, 0, 0), { slot: 2, exact: true });
+  for (const v of [0, 0.3, 0.88, 1]) { a.ads = v; assert.equal(spreadOf(a), 0); assert.equal(hudInfo(a, 1).spread, 0, 'das Fadenkreuz steht eng'); }
+  for (const slot of [0, 1]) { const s = spreadOf(Object.assign(a, { slot, ads: 0, exact: false })); assert.ok(s > 0); assert.equal(spreadOf(Object.assign(a, { exact: true })), s, 'die anderen Waffen streuen weiter'); }
+});
+
+test('„Nur Sniper“: Der Klick wartet nicht aufs Zielfernrohr, und ein Noscope ist nichts Besonderes', () => {
+  for (const [exact, ads, when, tags] of [[true, true, 0.1, ['longshot']], [true, false, 0.1, ['longshot']], [false, true, 0.88 * WEAPONS[2].adsTime, ['longshot']]]) {
+    const a = Object.assign(fighter('a', 0, 0, 0), { slot: 2, exact }), b = fighter('b', 0, 0, -60);
+    const log = sim([floor()], [a, b], { a: (t, i) => ({ ads, fire: i === at(0.1), fireTap: i === at(0.1), pitch: -0.006 }) }, 1);
+    assert.equal(of(log, 'shot').length, 1); near(of(log, 'shot')[0].when, when, 0.02, `Schuss, exact ${exact}, ads ${ads}`);
+    assert.deepEqual(of(log, 'hit').map((e) => e.tags), [tags]);
+  }
+  const a = Object.assign(fighter('a', 0, 0, 0), { slot: 2 }), b = fighter('b', 0, 0, -2);
+  assert.deepEqual(of(sim([floor()], [a, b], { a: (t, i) => ({ fire: i === 0, fireTap: i === 0, pitch: -0.3 }) }, 0.5), 'hit').map((e) => e.tags), [['noscope']], 'sonst zählt er weiter');
 });
 
 test('Rückstoß kommt vollständig zurück', () => {

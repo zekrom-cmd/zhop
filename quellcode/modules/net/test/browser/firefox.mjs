@@ -45,6 +45,13 @@ async function open(kind, name, hash = '') {
       if (!at) throw new Error(`${name} hat keinen Knopf „${text}“`);
       await page.mouse.click(...at); return W.inside();
     },
+    async tile(text) {
+      const at = await until(() => W.ev((text) => { const b = [...document.querySelectorAll('.hu-stimmen [role=radio]')].find((b) => b.offsetParent && b.querySelector('b').textContent === text); b?.scrollIntoView({ block: 'center' }); const r = b?.getBoundingClientRect(); return r && [r.x + r.width / 2, r.y + r.height / 2]; }, text), 3000);
+      if (!at) throw new Error(`${name} findet „${text}“ nicht auf dem Stimmzettel`);
+      await page.mouse.click(...at);
+    },
+    // Wie whistle in direkt.mjs: Die Runde ist gleich vorbei
+    whistle: () => page.workers().find((w) => /server\/tab\.js/.test(w.url())).evaluate(() => { room.match.G.match.left = 0.05; }),
     // took steht erst fest, wenn das erste Bild gerechnet ist
     inside: () => until(async () => { const i = await W.info(); return i.mode === 'game' && i.online && i.took > 0 && i; }, 20000),
   };
@@ -69,6 +76,13 @@ async function duel(k1, k2) {
     ok(far(sa.at, ma.at) < 0.1 && far(sb.at, mb.at) < 0.1, 'und zwar am richtigen Ort', `Ping ${mb.ping} ms`);
     await B.ev(([id, n]) => T.fire(id, n), [sa.id, 2]); await sleep(600); await A.ev(([id, n]) => T.fire(id, n), [sb.id, 1]); await sleep(600);
     const hp = [(await A.info()).me.hp, (await B.sees('Anna')).hp, (await B.info()).me.hp, (await A.sees('Bodo')).hp]; ok(hp.join() === '58,58,79,79', 'Treffer zählen in beide Richtungen', hp.join(', '));
+    // Abstimmen mit echten Klicks. Abpfeifen geht nur, wenn der Raum in Chrome läuft, an den Worker von Firefox kommt man von außen nicht heran
+    if (k1 === 'Chrome') {
+      await A.whistle(); const end = (w) => until(() => w.ev(() => HOPS.mode === 'end' && !!document.querySelector('.hu-stimmen [role=radio]')?.offsetParent), 9000); await end(A); ok(await end(B), 'Nach der Runde steht auch bei Bodo der Stimmzettel'); await sleep(1500); // bis die Tafel steht, vorher zählt kein Klick
+      for (const w of [A, B]) for (const name of ['Waffenleiter', 'Freibad']) await w.tile(name);
+      const there = (w) => until(async () => await w.ev(() => `${HOPS.mode} ${HOPS.map.id} ${HOPS.G.mode.id}`) === 'game freibad leiter', 20000, 200);
+      ok(await there(A) && await there(B) && await together(A, B), 'Beide stimmen für Freibad und Waffenleiter und spielen dort zusammen weiter'); await sleep(1500);
+    }
     await B.ev(() => T.run(true)); const t0 = await B.ev(() => T.traffic()); await sleep(3000); const t1 = await B.ev(() => T.traffic()), rate = (t1.states - t0.states) / (t1.t - t0.t) * 1000;
     ok(rate > 50 && await A.hosts() && !await B.hosts(), 'Der Raum läuft bei Anna und schickt flüssig', `${rate.toFixed(0)} Bilder pro Sekunde`);
     const t = Date.now(); await A.ev(() => HOPS.leave());

@@ -28,7 +28,7 @@ const inputs = bots.update(dt, fighters, time);      // Map id -> inp (Format au
   Kämpfer mit `kind: 'bot'`, die `createBots` noch nicht kennt, übernimmt es von selbst (`f.difficulty`, sonst die Vorgabe).
 - `time` ist die Uhr, in der auch `f.protect` läuft. Fehlt sie, zählen die Bots `dt` zusammen. Springt sie (neue Runde), fangen alle sauber neu an.
 - Von Gegnern liest es nur `id`, `alive`, `yaw`, `pitch`, `s.x,y,z,vx,vy,vz,h,ground,sliding` und, falls vorhanden, `protect`, `hp`, `slot`. Vom eigenen Kämpfer alles.
-- Spielarten: Steht in `f.allow` eine Liste von Slots, nehmen die Bots nur diese Waffen. `f.errand = { x, y, z, must }` schickt sie irgendwohin, mit `must` geht das vor Kämpfen. Beides darf fehlen.
+- Spielarten: Steht in `f.allow` eine Liste von Slots, nehmen die Bots nur diese Waffen. `f.errand = { x, y, z, must }` schickt sie irgendwohin, mit `must` geht das vor Kämpfen. Trifft der Sniper mit `f.exact` auch aus der Hüfte genau („Nur Sniper“), schießen gute Bots bis rund 40 m ohne Zielfernrohr, Anfänger fast nie (`reach` in `hands.js`). Alles drei darf fehlen.
 - Rundenende: Meldet der Bus `match` mit `phase: 'end'`, hören alle auf zu kämpfen und hüpfen, drehen und ducken sich im Takt. Wer hinten liegt, schmollt. Mit `phase: 'play'` geht es weiter.
 
 ## Online: Plätze auffüllen

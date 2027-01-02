@@ -726,6 +726,12 @@ check('Admin: Karte mitten in der Runde. Lädt sie nicht, läuft die Runde weite
   assert.deepEqual([T.match.mapId, T.G.match.phase, T.match.round, b.of('welcome').length], ['platte', 'play', 1, 1]); agree(T);
   a.say(['admin', { do: 'again' }]); T.run(100); assert.equal(T.match.round, 2);
 });
+check('Admin: Was in einem Raum verstellt ist, gilt nicht im Nachbarraum auf derselben Karte', async () => {
+  const [T, a] = poll(['Anna', 'Bert']), [U] = poll(['Cleo', 'Dora']), now = ({ match: { world } }) => [world.pace, world.pull, world.leap]; await unlock(T, a);
+  a.say(['admin', { do: 'set', rules: { pace: 2, pull: 0.3, leap: 4 } }]); T.run(100); assert.deepEqual([now(T), now(U)], [[2, 0.3, 2], [1, 1, 1]]);
+  poll(['Emil', 'Fritz']); assert.deepEqual(now(T), [2, 0.3, 2], 'auch ein neuer Raum stellt nichts zurück');
+  assert.equal(T.match.world.node, U.match.world.node, 'gebaut ist die Karte trotzdem nur einmal');
+});
 check('Admin: Rauswerfen gilt, bis der Raum zu ist. Geht der Admin, wird alles wieder normal', async () => {
   const [T, a, b, c] = poll(['Anna', 'Bert', 'Cleo']), { token } = c.w; await unlock(T, b); b.say(['admin', { do: 'kick', id: b.id }], ['admin', { do: 'kick', id: c.id }], ['admin', { do: 'set', rules: { pace: 2 } }], ['admin', { do: 'god', id: a.id, on: true }]); T.run(100);
   assert.deepEqual([b.why, c.why, T.match.humans, T.match.world.pace, a.f.god], [null, 'kicked', 2, 2, true]); const d = T.open(); d.hello('Cleo', { token }); T.run(50); assert.equal(d.why, 'kicked');

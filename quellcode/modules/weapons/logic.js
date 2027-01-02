@@ -90,10 +90,10 @@ const mix = (a, b, t) => a + (b - a) * t;
 const bound = (x, a, b) => (x < a ? a : x > b ? b : x);
 
 // Aktuelle Streuung als halber Öffnungswinkel in Radiant (fürs Fadenkreuz). Tempo macht nie ungenauer, wer fliegt, trifft aus der Hüfte sogar besser.
-// Nur das Zielfernrohrgewehr hat davon nichts: Aus der Hüfte ist es immer ein Glücksschuss.
+// Nur das Zielfernrohrgewehr hat davon nichts: Aus der Hüfte ist es immer ein Glücksschuss. Außer die Spielart sagt mit f.exact etwas anderes (js/modes.js).
 export function spreadOf(f) {
   const W = WEAPONS[f.slot], a = f.ads ?? 0;
-  if (W.scope) return a > SCOPED ? 0 : W.spread * (1 - a * 0.6);
+  if (W.scope) return f.exact || a > SCOPED ? 0 : W.spread * (1 - a * 0.6);
   return mix(W.spread * (1 - STEADY * f.w.fly), W.spreadAds, a) + f.w.bloom * mix(1, 0.4, a);
 }
 
@@ -202,7 +202,7 @@ export function tick(f, inp, dt, ctx) {
 
   if (!want || !able(w, W, time)) return;
   // Wer gerade anlegt, meint den Schuss durchs Fernrohr: Er wartet die höchstens 0,17 s, bis es genau ist
-  if (W.scope && inp.ads && f.ads <= SCOPED) w.tapT = time + BUFFER;
+  if (W.scope && inp.ads && f.ads <= SCOPED && !f.exact) w.tapT = time + BUFFER;
   else shoot(f, inp, W, dt, ctx);
 }
 
@@ -328,7 +328,7 @@ function bullets(f, W, ox, oy, oz, A, ctx) {
   emit('shot', { id: f.id, slot: f.slot, ox: fix(ox), oy: fix(oy), oz: fix(oz), rays });
   for (const h of hits.values()) {
     const tags = [];
-    if (W.scope && f.ads < 0.5) tags.push('noscope');
+    if (W.scope && f.ads < 0.5 && !f.exact) tags.push('noscope'); // trifft er sowieso genau, ist das nichts Besonderes
     if (h.dist > 45) tags.push('longshot');
     const k = W.knock * h.n;
     hit(f, f.slot, h.to, h.dmg, h.head, h, h.dist, h.dx * k, Math.max(0, h.dy * k) + k * 0.12, h.dz * k, tags, ctx);

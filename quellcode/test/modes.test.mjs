@@ -120,13 +120,16 @@ for (const { id, name, intro } of MODES) {
   ok(me.step === 0 && me.score === 0 && me.allow.join() === '0,4' && G.match.phase === 'play', 'Neue Runde fängt unten an');
   ok(G.mode.hud(me).title === 'Noch 500 Punkte bis Schrotflinte' && G.mode.hud(me).text === 'Stufe 1 von 5', 'Zeile fürs HUD', JSON.stringify(G.mode.hud(me)));
 }
-/* ---- Nur Lotse, mit echter Waffenlogik */
+/* ---- Nur Sniper, mit echter Waffenlogik */
 {
   const { G, me, b, run } = setup('lotse', { weapons: logic });
   ok(me.slot === 2 && b.slot === 2 && me.allow.join() === '2,4', 'Alle starten mit dem Lotsen');
   run(0.005, { slot: 0 }); ok(me.slot === 4, 'Andere Waffentaste nimmt die Zange', me.slot);
   run(0.005, { slot: 0 }); ok(me.slot === 2, 'Und wieder zurück', me.slot);
   G.tick(M.tick, new Map([['b1', { f: 0, r: 0, yaw: 0, pitch: 0, slot: 1 }]])); ok(b.slot === 2, 'Bots bleiben beim Lotsen');
+  ok([me, b].every((f) => logic.spreadOf(f) === 0 && logic.hudInfo(f, G.time).spread === 0), 'Er trifft auch ohne Zielfernrohr genau, und das Fadenkreuz steht eng');
+  G.restart(); ok([me, b].every((f) => f.exact && logic.spreadOf(f) === 0), 'In der nächsten Runde auch');
+  const ffa = setup('ffa', { weapons: logic }).me; ffa.slot = 2; ok(!ffa.exact && logic.spreadOf(ffa) > 0.1, 'In den anderen Spielarten bleibt es ein Glücksschuss');
 }
 /* ---- Eilpaket */
 {
@@ -442,12 +445,12 @@ for (const [name, file] of [['Kranplatz', '../js/map.js'], ['Freibad', '../modul
   ok(done.length > 15 && !gone && far > 40 && done.every((d) => d.rest && d.foot && d.off < 3), `${name}: ${done.length} Pakete liegen sauber`, `kürzester Weg ${far.toFixed(0)} m`);
   ok(!bare.size && new Set(map.rings.map((p) => p.from)).size >= 7, `${name}: Der Ring liegt immer ganz auf ebenem, freiem Boden`, bare.size ? [...bare].join(' | ') : `${map.rings.length} Plätze`);
   if (name !== 'Kranplatz') continue;
-  // Nur Lotse mit echten Bots: Schießt überhaupt jemand?
+  // Nur Sniper mit echten Bots: Schießt überhaupt jemand?
   const { createBots } = await import('../modules/bots/index.js'), bus2 = createBus(), g = createGame({ map, world, bus: bus2, weapons: logic, rules: 'lotse' }), bots = createBots({ map, world, weapons: logic.WEAPONS, difficulty: 'schwitzer' });
   let shots = 0; bus2.on('shot', (d) => { shots += d.slot === 2; });
   for (let i = 0; i < 7; i++) g.add({ ...bots.add({ difficulty: 'schwitzer' }), kind: 'bot' });
   g.restart(); for (let i = 0; i < 128 * 25; i++) g.tick(M.tick, bots.update(M.tick, g.fighters, g.time) ?? none);
-  ok(shots > 5, 'Nur Lotse: Die Bots schießen auch', `${shots} Schüsse in 25 s`);
+  ok(shots > 5, 'Nur Sniper: Die Bots schießen auch', `${shots} Schüsse in 25 s`);
 }
 console.log(bad ? `\n${bad} Fehler` : '\nalles grün');
 process.exit(bad ? 1 : 0);
