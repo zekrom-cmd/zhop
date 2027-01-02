@@ -1433,8 +1433,17 @@ await box('Optionen').click(); a = await nav('tabR', 'tabR'); ok('tabR wechselt 
 await nav('down'); const was = await S('padSens'); a = await nav('right'); ok('Schieber: rechts stellt höher', await S('padSens') > was && a.r === true, `${was} ${await S('padSens')}`);
 await nav('left'); ok('links wieder zurück', await S('padSens') === was);
 await nav('down', 'down', 'down', 'down', 'ok'); ok('Schalter mit ok', await S('padInvert') === true, (await at()).name);
+/* Knöpfe belegen */
+{ const cell = (row, i) => board.locator('.hu-taste', { hasText: row }).first().locator('button').nth(i), press = (c) => page.evaluate(async (c) => { const { PAD } = await import('/js/pad.js'); PAD.grab?.(c); return !!PAD.grab; }, c), says = () => board.locator('.hu-meldung').textContent();
+  await cell('Springen', 1).click(); ok('Feld wartet auf einen Knopf', await cell('Springen', 1).textContent() === 'Knopf drücken'); await page.keyboard.press('KeyJ'); ok('Eine Taste zählt nicht', /Tastatur/.test(await says()) && await cell('Springen', 1).textContent() === 'Knopf drücken');
+  await page.keyboard.press('Escape'); ok('Esc bricht ab', await cell('Springen', 1).textContent() === 'A' && await press('Pad3') === false);
+  await device(true); await cell('Nächste Waffe', 0).click(); await press('Pad5'); ok('RB auf Nächste Waffe, der Haken bekommt Y', (await S('padKeys')).next[0] === 'Pad5' && (await S('padKeys')).hook.join() === 'Pad3' && /Getauscht.*Greifhaken.*Y/.test(await says()), await says());
+  await device(true); ok('Die Hilfe im Menü nennt die neuen', /Y Greifhaken/.test(await keys()) && /RB Waffen/.test(await keys()), await keys());
+  await cell('Aufkleber', 0).click(); await page.keyboard.press('Delete'); ok('Entf macht leer', (await S('padKeys')).sticker.length === 0 && await cell('Aufkleber', 0).textContent() === '');
+  await cell('Pause', 0).click(); await page.keyboard.press('Delete'); ok('Die Pause bleibt nie ohne Knopf', /braucht/.test(await says()) && (await S('padKeys')).pause.join() === 'Pad9'); await press('Pad8'); ok('umlegen geht', (await S('padKeys')).pause.join() === 'Pad8' && (await S('padKeys')).scores.join() === 'Pad9', await says());
+  await cell('Zielen', 0).click(); await board.locator('.hu-l').first().click(); ok('Daneben geklickt: doch nicht', await cell('Zielen', 0).textContent() === 'LT' && await press('Pad3') === false); await device(true); }
 ok('Rollen geht auch ohne Fokus', await page.evaluate(() => demo.ui.scroll(5000) && demo.ui.scroll(-5000) && document.querySelector('.hu-body').scrollTop === 0));
-await board.getByRole('button', { name: 'Zurücksetzen' }).click(); ok('Zurücksetzen nimmt die Vorgaben', await S('padInvert') === false && await S('padSens') === DEFAULTS.padSens);
+await board.getByRole('button', { name: 'Zurücksetzen' }).click(); ok('Zurücksetzen nimmt die Vorgaben', await S('padInvert') === false && await S('padSens') === DEFAULTS.padSens && JSON.stringify(await S('padKeys')) === JSON.stringify(DEFAULTS.padKeys));
 await device(false, { there: false }); ok('Ohne Controller steht da, was zu tun ist', await board.getByText('drück irgendeinen Knopf').count() === 1); await nav('tabL', 'back');
 ok('Mit Maus und Tastatur steht alles wie vorher da', await keys() === plain && await page.evaluate(() => !document.querySelector('.hu').classList.contains('pad')), await keys());
 /* Pause */

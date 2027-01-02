@@ -8,6 +8,8 @@ import { M, speedOf } from './move.js';
 import { createGame, RULES, TAGS } from './game.js';
 import { MODES } from './modes.js';
 import { createInput } from './input.js';
+import { PAD, padSkip, createPad } from './pad.js';
+import { createAssist } from './pad-aim.js';
 import { createBus } from './bus.js';
 import { createView } from './view.js';
 import { createFx } from './fx.js';
@@ -111,7 +113,23 @@ let grabbed = false; // Gab der Browser die Maus schon einmal her? Dann ist sein
 document.addEventListener('pointerlockchange', () => { grabbed = true; }, { once: true });
 // Die Maus holen wir trotzdem sofort: Fünf Sekunden nach dem Klick erlaubt es der Browser nicht mehr, bei langsamem Internet begänne die Runde dann mit der Pause
 const grab = async () => { for (const how of [{ unadjustedMovement: true }, undefined]) try { return await canvas.requestPointerLock?.(how); } catch (e) { if (e?.name !== 'NotSupportedError') return; } };
-ui.onPlay = (o) => new Promise((go) => { grab(); early = (start) => go(start?.({ mode: o.mode, room: o.room })); /* der Rest steht in settings, dort vielleicht schon neuer */ }); ui.onLeave = () => { early?.(); early = null; document.exitPointerLock?.(); }; ui.onFullscreen = fullscreen;
+ui.onPlay = (o) => new Promise((go) => { if (!PAD.on) grab(); early = (start) => go(start?.({ mode: o.mode, room: o.room })); /* der Rest steht in settings, dort vielleicht schon neuer */ }); ui.onLeave = () => { early?.(); early = null; document.exitPointerLock?.(); }; ui.onFullscreen = fullscreen;
+// Controller: wird in jedem Bild zuerst gelesen, beim Laden schon fürs Menü
+let controls = null;
+const assist = createAssist(), prey = [];
+const pad = createPad({
+  bus, settings, input: () => controls, mode: () => mode, pause: () => pause(), nav: (what) => guard('ui.nav', () => ui.nav?.(what)), scroll: (px) => guard('ui.scroll', () => ui.scroll?.(px)),
+  skip: (what) => { if (!film.on) skipReplay(); else if (what !== 'ok') film.onEnd(); },
+  press: (code) => { if (code === padSkip()) coach.pass(); },
+  aim: (dt, look, move) => {
+    if (!me?.alive || !world || waiting || over) return null;
+    prey.length = 0;
+    for (const f of G.fighters) if (f !== me && f.alive && !(f.protect > G.time)) prey.push({ id: f.id, x: f.view.x, y: f.view.y + f.s.h * 0.55, z: f.view.z, r: 0.6, h: f.s.h * 0.5 });
+    (G.mode?.discs?.up ?? []).forEach((T) => { prey.push({ id: `${T.x} ${T.y} ${T.z}`, x: T.x, y: T.y, z: T.z, r: 0.7, h: 0.7 }); });
+    return assist.step(dt, { x: me.view.x, y: me.view.y + me.view.eye, z: me.view.z, yaw: controls.yaw, pitch: controls.pitch, list: prey, sees: (...a) => world.sees(...a), look: look.m, move: move.m, k: settings.padAim ?? 1 });
+  },
+});
+requestAnimationFrame(function early() { if (globalThis.HOPS) return; pad.tick(1 / 60); requestAnimationFrame(early); });
 let fell = null; // Duell-Datei, die ins Menü fällt, bevor js/duell.js zuhört. Sonst öffnet der Browser sie anstelle des Spiels
 const catchFile = (e) => { if (!e.dataTransfer?.types.includes('Files')) return; e.preventDefault(); if (e.type === 'drop') fell = [...e.dataTransfer.files]; };
 for (const type of ['dragover', 'drop']) addEventListener(type, catchFile);
@@ -155,6 +173,9 @@ const input = createInput(canvas, {
   },
 });
 if (grabbed) input.everLocked = true;
+controls = input;
+let mute = false; // Runde mit dem Controller begonnen, bevor je geklickt wurde: Dann lässt der Browser den Ton noch nicht zu
+for (const type of ['pointerdown', 'keydown']) addEventListener(type, () => { if (mute) { mute = false; guard('sound', () => sound.unlock()); } });
 
 const duell = createDuell({ bus, settings, maps: MAPS, input, game: () => ({ busy, map, ghost }), pause, start: (rival) => { if (G?.online) leave(); play({ rival }); } });
 for (const type of ['dragover', 'drop']) removeEventListener(type, catchFile);
@@ -265,6 +286,7 @@ async function play({ mode: kind, online = kind === 'online', room = '', rival =
     return;
   } finally { busy = ''; }
   if (!await locked && input.denied) noMouse();
+  if (PAD.on && navigator.userActivation?.hasBeenActive === false) { mute = true; tips.say('Kein Ton? Klick einmal ins Spiel, danach geht alles mit dem Controller.', 7); }
 }
 function setMode(m, keep = false) { // keep: Die Oberfläche bleibt dahinter stehen, wie sie ist
   if (m !== 'replay') film.stop();
@@ -363,7 +385,8 @@ function apply(key) {
   if (!key || key === 'quality') stage.setQuality({ low: 'niedrig', medium: 'mittel', high: 'hoch' }[settings.quality] ?? settings.quality ?? 'mittel');
   if (!key || key === 'volume') guard('sound', () => sound.setVolume(settings.volume ?? 0.7));
   if (!key || key === 'voice') guard('voice', () => sound.setVolume(settings.voice ?? 1, 'ansage')); // der Hafen-Ansager
-  if (!key || key === 'keys') input.bind();
+  if (!key || key === 'keys' || key === 'padKeys') input.bind();
+  if (key === 'padKeys') bus.emit('device', { pad: PAD.on, there: PAD.there, kind: PAD.kind }); // ein Tipp, der gerade dasteht, nennt den neuen Knopf
   if (!key || key === 'fps') stats.on = !!settings.fps || params.has('fps');
 }
 
@@ -403,7 +426,7 @@ function ticks(dt) {
   for (let i = 1; i <= n; i++) {
     const inputs = (bots && guard('bots.update', () => bots.update(M.tick, G.fighters, G.time))) || new Map();
     if (me) {
-      const inp = input.take(me.slot);
+      const inp = input.take(me.slot, 5, !me.s.ground);
       if (mode !== 'game' || waiting || over) Object.assign(inp, { f: 0, r: 0, jump: false, jumpTap: false, fire: false, fireTap: false, slide: false, hook: false, hookTap: false, sticker: false });
       // Drehung über die Ticks eines Bildes verteilen, dann fühlen sich Air-Strafes bei 60 Bildern an wie bei 240. Schuss und Haken gehen genau dorthin, wo du beim Drücken hingeschaut hast.
       if (!inp.exact) { inp.yaw = lastYaw + wrap(inp.yaw - lastYaw) * (i / n); inp.pitch = lerp(lastPitch, inp.pitch, i / n); }
@@ -480,10 +503,11 @@ function deathCamera(dt) {
 }
 
 function advance(dt) {
+  pad.tick(dt);
   if (!G) return;
   dt = film.pace(dt, show?.done);
   // Nach Esc gibt der Browser die Maus erst nach gut einer Sekunde wieder her. So lange steht die Welt still.
-  waiting = mode === 'game' && !input.locked && !input.soft && !params.has('hand');
+  waiting = mode === 'game' && !input.locked && !input.soft && !input.free && !params.has('hand');
   if (waiting && !input.trying) pause(); // Fang gescheitert oder schon wieder weg: nicht ohne Maus herumstehen
   const still = !G.online && (mode === 'pause' || waiting);
   input.drift(dt);
@@ -630,5 +654,5 @@ progress(1);
 $('#boot').classList.add('weg');
 setTimeout(() => $('#boot')?.remove(), 600);
 
-globalThis.HOPS = { film, duell, tips, coach, radar, sticker, life, silvester, stage, scene, camera, input, bus, view, fx, ui, sound, music, chars, weaponView, settings, logic, MAPS, advance, play, pause, resume, leave, respawn, fullscreen, speedOf, get G() { return G; }, get ghost() { return ghost; }, deeds, get me() { return me; }, get mode() { return mode; }, get show() { return show; }, rec, get world() { return world; }, get map() { return map; }, get bots() { return bots; } };
+globalThis.HOPS = { film, duell, tips, coach, pad, assist, radar, sticker, life, silvester, stage, scene, camera, input, bus, view, fx, ui, sound, music, chars, weaponView, settings, logic, MAPS, advance, play, pause, resume, leave, respawn, fullscreen, speedOf, get G() { return G; }, get ghost() { return ghost; }, deeds, get me() { return me; }, get mode() { return mode; }, get show() { return show; }, rec, get world() { return world; }, get map() { return map; }, get bots() { return bots; } };
 if (!params.has('hand')) requestAnimationFrame((t) => { last = t; frame(t); });

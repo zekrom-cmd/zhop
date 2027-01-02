@@ -1,5 +1,6 @@
 // Tastatur und Maus. Ein Tastendruck geht nie verloren, auch wenn er zwischen zwei Ticks liegt.
 import { clamp } from './math.js';
+import { PAD, PAD_KEYS, steer } from './pad.js';
 
 export const KEYS = {
   forward: ['KeyW', 'ArrowUp'], back: ['KeyS', 'ArrowDown'], left: ['KeyA', 'ArrowLeft'], right: ['KeyD', 'ArrowRight'],
@@ -13,15 +14,17 @@ export function createInput(target, { settings = {}, onLock, onKey, onSticky, on
   const keys = new Set(); let active = false; // keys = was die Finger halten, auch in der Pause: Wer W drückt und dann „Weiter“ klickt, läuft sofort los
   const early = document.pointerLockElement === target; // Beim frühen Klick im Menü hat js/main.js die Maus schon geholt, die Meldung dazu kam vor uns
   const I = { yaw: 0, pitch: 0, locked: early, soft: false, denied: false, everLocked: early, trying: false, zoom: 1, moved: 0, shifts: 0, down,
+    free: false, stick: null, // Controller: free = spielt ohne Mausfang, stick = linker Stick aus js/pad.js
     get active() { return active; }, set active(on) { if (on && !active) for (const c of keys) down.add(c); active = on; } };
   let map = new Map(), seen = null, mute = false; // mute = gehaltene Feuertaste zählt erst wieder, wenn sie neu gedrückt wird
 
   // Belegung kann sich im Menü jederzeit ändern
   const bind = () => {
-    const keys = { ...KEYS, ...settings.keys }, sig = JSON.stringify(keys);
+    const keys = { ...KEYS, ...settings.keys }, pad = { ...PAD_KEYS, ...settings.padKeys }, sig = JSON.stringify([keys, pad]);
     if (sig === seen) return;
     seen = sig; map = new Map();
     for (const [act, list] of Object.entries(keys)) for (const code of [list].flat()) if (code) map.set(code, [...(map.get(code) ?? []), act]);
+    for (const [act, list] of Object.entries(pad)) for (const code of list) map.set(code, [act]);
   };
   bind();
   const held = (act) => { for (const c of down) if (map.get(c)?.includes(act)) return true; return false; };
@@ -34,6 +37,11 @@ export function createInput(target, { settings = {}, onLock, onKey, onSticky, on
   I.mute = () => { mute = true; taps.fire = 0; aim.hook.yaw = I.yaw; aim.hook.pitch = I.pitch; }; // E noch vor dem Einstieg gedrückt: Der Haken fliegt in die neue Blickrichtung
   I.held = held; I.bind = bind; I.uses = (code) => map.has(code);
   I.clear = () => { down.clear(); for (const k in taps) taps[k] = 0; };
+
+  // Vom Controller, siehe js/pad.js. Was beim Drücken von „Weiter“ noch gehalten wird, zählt erst beim nächsten Druck
+  I.padDown = (code) => { if (active) press(code); };
+  I.padUp = (code) => { down.delete(code); };
+  I.look = (yaw, pitch) => { I.yaw += yaw; I.pitch = clamp(I.pitch + pitch, -1.553, 1.553); I.moved += Math.hypot(yaw, pitch) * 500; };
 
   const typing = (e) => (e.target instanceof HTMLInputElement && e.target.type !== 'range') || e.target instanceof HTMLSelectElement || e.target?.isContentEditable;
   addEventListener('keydown', (e) => {
@@ -61,6 +69,7 @@ export function createInput(target, { settings = {}, onLock, onKey, onSticky, on
   // Ohne Fang beendet Esc nur das Vollbild, die Seite bekommt keine Taste davon mit
   document.addEventListener('fullscreenchange', () => { if (I.soft && !document.fullscreenElement) { I.clear(); keys.clear(); onAway?.(); } });
   addEventListener('mousedown', (e) => {
+    if (I.active && I.free && !I.locked && !I.soft && !I.trying) { e.preventDefault(); I.lock(); return; } // Runde mit dem Controller begonnen, jetzt kommt die Maus dazu
     if (!I.active || !(I.locked || I.soft)) return;
     e.preventDefault(); // nimmt dem Rahmen auch den Fokus, ohne den hier keine Taste mehr ankommt
     if (!document.hasFocus()) focus();
@@ -107,7 +116,7 @@ export function createInput(target, { settings = {}, onLock, onKey, onSticky, on
   document.addEventListener('pointerlockchange', () => {
     I.locked = document.pointerLockElement === target;
     if (!I.locked && keeping) return; // kommt gleich wieder
-    if (I.locked) { I.soft = I.denied = I.trying = leaving = false; I.everLocked = true; } else {
+    if (I.locked) { I.free = I.soft = I.denied = I.trying = leaving = false; I.everLocked = true; } else {
       I.clear();
       if (!leaving) { stop(); keys.clear(); } // Nach so einem Esc meldet Chrome das Loslassen der übrigen Tasten nicht mehr, W würde ewig weiterlaufen
       leaving = false;
@@ -120,11 +129,12 @@ export function createInput(target, { settings = {}, onLock, onKey, onSticky, on
   let wanting = 0, want = false, raw = true; // raw: Rohe Mausdaten gibt es unter Linux nicht. Der Fehlversuch kostet dort die Erlaubnis, ohne Klick wieder zu fangen.
   let leaving = false; // Wir lassen selbst los, die Meldung dazu kommt etwas später
   let keeping = false; // Das Vollbild geht gerade aus, der Fang soll bleiben
-  const stop = () => { wanting++; want = I.soft = I.trying = false; }; // auch wenn Esc nur bei Chrome ankam: dann nicht gleich wieder fangen
+  const stop = () => { wanting++; want = I.soft = I.trying = I.free = false; }; // auch wenn Esc nur bei Chrome ankam: dann nicht gleich wieder fangen
   const free = () => { if (document.pointerLockElement) { leaving = true; document.exitPointerLock(); } };
   // Der Fang kann erst durchgehen, wenn schon jemand Esc gedrückt hat: dann sofort wieder loslassen
   const got = () => { if (document.pointerLockElement !== target) return false; if (!want) free(); else if (I.locked) I.trying = false; return true; }; // war sie schon gefangen, meldet Chrome nichts mehr
   I.lock = async () => {
+    if (PAD.on) { I.free = true; return true; } // Er braucht den Fang nicht, und in Safari ginge er schief: Dort zählt ein Knopf am Controller nicht als Klick
     const id = ++wanting; want = I.trying = true;
     const click = I.denied || navigator.userActivation?.isActive !== false; // Ohne Klick (Firefox zählt das Ablegen einer Datei nicht) sagt ein Nein nichts darüber, ob der Fang hier geht
     const gap = I.everLocked ? 60 : 230; // ging es schon einmal, liegt es nur an dieser Sperre: dicht nachfragen, die Welt steht so lange still
@@ -155,7 +165,7 @@ export function createInput(target, { settings = {}, onLock, onKey, onSticky, on
   addEventListener('mousemove', (e) => { out = 0; ex = pull(e.clientX, innerWidth); ey = pull(e.clientY, innerHeight); });
   document.documentElement.addEventListener('mouseleave', () => { out = 1e-3; });
   I.drift = (dt) => {
-    if (!I.soft || !I.active) return;
+    if (!I.soft || !I.active || PAD.on) return;
     if (out && (out += dt) > 1.5) return;
     I.yaw -= ex * Math.abs(ex) * 3.6 * dt * I.zoom;
     I.pitch = clamp(I.pitch - ey * Math.abs(ey) * 1.8 * dt * I.zoom * (settings.invert ? -1 : 1), -1.553, 1.553);
@@ -172,7 +182,7 @@ export function createInput(target, { settings = {}, onLock, onKey, onSticky, on
 
   // Eingabe für einen Tick
   let lastSlot = 0, prevSlot = 0;
-  I.take = (slot = 0, slots = 5) => {
+  I.take = (slot = 0, slots = 5, air = false) => {
     const tap = (n) => { if (!taps[n]) return 0; const k = taps[n]; taps[n] = 0; return k; };
     if (slot !== lastSlot) { prevSlot = lastSlot; lastSlot = slot; }
     let want = -1;
@@ -182,8 +192,10 @@ export function createInput(target, { settings = {}, onLock, onKey, onSticky, on
     if (tap('last')) want = prevSlot;
     if (mute && (taps.fire || !held('fire'))) mute = false;
     const fireTap = tap('fire') > 0, hookTap = tap('hook') > 0, at = fireTap ? aim.fire : hookTap ? aim.hook : I;
+    let f = (held('forward') ? 1 : 0) - (held('back') ? 1 : 0), r = (held('right') ? 1 : 0) - (held('left') ? 1 : 0);
+    if (!f && !r && I.stick?.m) ({ f, r } = steer(I.stick, air));
     return {
-      f: (held('forward') ? 1 : 0) - (held('back') ? 1 : 0), r: (held('right') ? 1 : 0) - (held('left') ? 1 : 0),
+      f, r,
       yaw: at.yaw, pitch: at.pitch, exact: at !== I,
       jump: held('jump'), jumpTap: tap('jump') > 0, slide: held('slide'), hook: held('hook'), hookTap,
       fire: (held('fire') && !mute) || fireTap, fireTap, ads: held('ads'), reload: held('reload') || tap('reload') > 0, sticker: tap('sticker') > 0, slot: want,

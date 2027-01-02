@@ -264,6 +264,7 @@ export function createUI({ root, bus, settings, maps = [], weapons = [], skins =
     return resume();
   };
   ui.scroll = (px) => nav.scroll(px);
+  PAD.keys = settings.padKeys;
   const device = () => { el.classList.toggle('pad', PAD.on); cx.onDevice?.(); menu.refresh(); };
   bus.on('device', device); device();
 

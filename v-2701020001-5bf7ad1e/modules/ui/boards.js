@@ -6,7 +6,8 @@ import { h, button, text, on, css, num, times, clock, still, fit } from './dom.j
 import { kind, SCHOOL } from './menu.js';
 import { ICONS, gun, setGun } from './icons.js';
 import { byRank, kmh, ticks } from './hud.js';
-import { label } from './keys.js';
+import { capOf } from './keys.js';
+import { PAD } from '../../js/pad.js';
 
 // Was in manchen Spielarten mehr zählt als Kills und deshalb in der Tabelle an ihrer Stelle steht
 const COUNTS = { leiter: ['Stufe', (f) => `${(f.step ?? 0) + 1} von ${LADDER.steps.length}`], paket: ['Pakete', (f) => String(f.parcels ?? 0)], kartoffel: ['Untergejubelt', (f) => String(f.kills)] };
@@ -103,7 +104,7 @@ export function createDeath(cx) {
     update(dt, d) {
       const left = d.respawn ?? 0;
       css(bar, 'transform', `scaleX(${Math.min(1, Math.max(0, 1 - left / RULES.respawn)).toFixed(3)})`);
-      const caps = ['fire', 'jump'].map((a) => cx.settings.keys[a]?.[0]).filter(Boolean).map((c) => (c === 'Mouse0' ? 'Klick' : label(c, true)));
+      const caps = ['fire', 'jump'].map((a) => (!PAD.on && cx.settings.keys[a]?.[0] === 'Mouse0' ? 'Klick' : capOf(cx.settings, a, true))).filter(Boolean);
       text(tip, caps.length && left < RULES.respawn - 0.7 ? `${caps.join(' oder ')}: sofort weiter` : 'Gleich geht es weiter');
     },
   };
@@ -230,8 +231,8 @@ export function createEnd(cx) {
       offer(d);
       if (!soon.hidden) count();
       if (armed) { if (!hands.down.size) hands.early = false; return; }
-      hands.idle += dt;
-      const held = hands.down.size > 0 && hands.idle < STUCK;
+      hands.idle = PAD.held ? 0 : hands.idle + dt; // der Controller meldet keine Ereignisse, dafür stimmt PAD.held immer
+      const held = PAD.held || (hands.down.size > 0 && hands.idle < STUCK);
       css(row, '--q', held || calm ? '0' : Math.min(1, hands.idle / QUIET).toFixed(2));
       if (!held && hands.idle >= QUIET) arm(true);
     },

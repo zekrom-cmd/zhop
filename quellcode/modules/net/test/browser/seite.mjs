@@ -1,4 +1,4 @@
-// Was die Browserprüfungen gemeinsam haben. before und driver laufen in der Seite, kennen hier also nichts außer dem, was man ihnen mitgibt.
+// Was die Browserprüfungen gemeinsam haben. before, gamepad und driver laufen in der Seite, kennen hier also nichts außer dem, was man ihnen mitgibt.
 import { cpSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -24,6 +24,11 @@ export function before([settings, conf, deaf]) {
     get localDescription() { return bare(super.localDescription); }
     setRemoteDescription(d) { return super.setRemoteDescription(bare(d)); }
   };
+}
+// Ein Controller aus Papier. Knöpfe und Sticks stellt der Test in GP, buzz zählt, wie oft er rütteln sollte.
+export function gamepad() {
+  const gp = globalThis.GP = { index: 0, id: 'Xbox Wireless Controller (STANDARD GAMEPAD Vendor: 045e Product: 0b13)', mapping: 'standard', connected: true, axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })), buzz: 0, vibrationActuator: { playEffect: async () => { gp.buzz++; } } };
+  navigator.getGamepads = () => [gp, null, null, null];
 }
 // Eigene Bildschleife: rechnet 60 mal pro Sekunde, zeichnet nur jedes zwölfte Bild. Schreibt mit, was passiert.
 export function driver() {

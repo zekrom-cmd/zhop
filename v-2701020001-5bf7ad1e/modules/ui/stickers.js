@@ -1,7 +1,7 @@
 // Aufkleber: welchen man im Spiel mit der Taste an die Wand klatscht. Gezeichnet sind sie in js/sticker-art.js, geklebt wird in js/sticker.js.
 import { MOTIFS, FONTS } from '../../js/sticker-art.js';
 import { h, button } from './dom.js';
-import { label } from './keys.js';
+import { capOf } from './keys.js';
 import { arrows, tabStop } from './options.js';
 
 // So heißt ein Motiv im Menü. Kein Wort über sieben Buchstaben, sonst wird es neben dem Aufkleber zu klein
@@ -61,7 +61,7 @@ export function createStickers(cx, list = MOTIFS) {
     // Zeile auf dem Zettel im Spiel, wenn ein Stempel einen Aufkleber mitbringt. Wer fest gewählt hat, klebt weiter seinen, der neue liegt dann im Menü.
     line(deed) {
       if (!list.some((m) => m.deed === deed.id)) return null;
-      const key = K.choice() ? '' : label(S.keys?.sticker?.[0], true);
+      const key = K.choice() ? '' : capOf(S, 'sticker', true);
       return h('small', 'neu', key ? [h('kbd', '', key), ' Neuer Aufkleber'] : 'Neuer Aufkleber im Menü');
     },
     // Was vorne auf dem Container klebt
@@ -74,7 +74,7 @@ export function createStickers(cx, list = MOTIFS) {
       box.kleber = now; box.querySelector('.hu-klebt')?.remove(); box.append(el);
     },
     fill(body, pick) {
-      const now = K.choice(), key = label(S.keys?.sticker?.[0]), wall = h('div'), left = locked(list, deeds);
+      const now = K.choice(), key = capOf(S, 'sticker'), wall = h('div'), left = locked(list, deeds);
       wall.setAttribute('role', 'radiogroup'); wall.setAttribute('aria-label', 'Aufkleber'); arrows(wall);
       const add = (m, ...kids) => {
         const b = button(`hu-kleber${m ? '' : ' alle'}`, '', () => { S.sticker = m?.id ?? ''; for (const o of wall.children) o.setAttribute('aria-checked', String(o === b)); tabStop(wall); pick(); });

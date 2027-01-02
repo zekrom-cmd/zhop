@@ -2,11 +2,14 @@
 // Gezählt wird immer und alles, auch ohne Tipp und in der Fahrschule: Was du schon kannst, muss dir keiner mehr erklären.
 import { KEYS } from './input.js';
 import { speedOf } from './move.js';
+import { PAD, padCap } from './pad.js';
 
 const NAMES = { Space: 'Leertaste', ShiftLeft: 'Shift', ShiftRight: 'Shift', Mouse0: 'Linke Maustaste', Mouse1: 'Mausrad', Mouse2: 'Rechte Maustaste', Mouse3: 'Daumentaste', Mouse4: 'Daumentaste', AltLeft: 'Alt', Tab: 'Tab', WheelUp: 'Mausrad', WheelDown: 'Mausrad' };
-export const keyName = (settings, act) => nameOf([settings.keys?.[act] ?? KEYS[act]].flat().find(Boolean) ?? '?');
+export const keyName = (settings, act) => (PAD.on && padCap(act)) || nameOf([settings.keys?.[act] ?? KEYS[act]].flat().find(Boolean) ?? '?');
 let other = (c) => c.replace(/^(Key|Digit|Numpad|Arrow)/, '');
 const nameOf = (c) => NAMES[c] ?? other(c);
+// Mit dem Controller gibt es keine Maus
+export const forPad = (text) => (PAD.on ? text.replace('Mit der Maus', 'Mit dem rechten Stick').replaceAll('mit der Maus', 'mit dem rechten Stick').replaceAll('die Maus', 'den rechten Stick').replaceAll(' Maus nach', ' rechter Stick nach') : text);
 export const useLabels = (fn) => { other = fn; }; // das Menü kennt die echte Tastatur: Auf einer deutschen sitzt Y auf KeyZ
 
 // need: so oft muss es klappen, solange der Tipp steht. Ohne Tipp einmal öfter, einmal kann Zufall sein.
@@ -106,12 +109,13 @@ export function createTips({ bus, settings }) {
 
   /* --------------------------------------------------------------- Anzeigen */
   // {jump} wird zu der Taste, die gerade eingestellt ist
-  const fill = (text) => el.replaceChildren(...text.split(/(\{\w+\})/).filter(Boolean).map((x) => Object.assign(document.createElement(x[0] === '{' ? 'kbd' : 'span'), { textContent: x[0] === '{' ? keyName(settings, x.slice(1, -1)) : x })));
+  const fill = (text) => el.replaceChildren(...forPad(text).split(/(\{\w+\})/).filter(Boolean).map((x) => Object.assign(document.createElement(x[0] === '{' ? 'kbd' : 'span'), { textContent: x[0] === '{' ? keyName(settings, x.slice(1, -1)) : x })));
   function paint(text, cls = 'an') {
     if (text && text !== on) fill(text);
     on = text;
     if (el.className !== (text ? cls : '')) el.className = text ? cls : '';
   }
+  bus.on('device', () => { on = null; }); // andere Knopfnamen: Der Satz wird neu geschrieben
   // Kurze Nachricht außer der Reihe, zum Beispiel nach einer Windows-Abfrage
   T.say = (text, sec = 9) => { note = { text, sec }; };
   T.update = (dt, f, playing) => {

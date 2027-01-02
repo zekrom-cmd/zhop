@@ -1,6 +1,6 @@
 // Tasten: Aktionen, Beschriftung, Belegung. Baut kein DOM und läuft deshalb auch in Node.
 // Ein Code meint die Stelle auf der Tastatur, nicht das Zeichen: KeyboardEvent.code, dazu 'Mouse0' bis 'Mouse4', 'WheelUp', 'WheelDown'.
-import { PAD, padCap } from '../../js/pad.js';
+import { PAD, PAD_KEYS, padCap } from '../../js/pad.js';
 
 export const ACTIONS = [
   { id: 'forward', name: 'Vorwärts', group: 'Bewegen' },
@@ -119,7 +119,7 @@ export const capOf = ({ keys }, act, short = false) => (PAD.on ? padCap(act) : l
 export function hints({ keys }) {
   if (PAD.on) {
     return [['Laufen', 'Linker Stick'], ['Hüpfen', padCap('jump')], ['Sliden', padCap('slide')], ['Greifhaken', padCap('hook')], ['Schießen', padCap('fire'), true], ['Zielen', padCap('ads'), true],
-      ['Waffen', padCap('next')], ['Nachladen', padCap('reload')], ['Aufkleber', padCap('sticker'), true]].map(([what, cap, spare]) => [what, [cap], ...(spare ? [true] : [])]);
+      ['Waffen', padCap('next')], ['Nachladen', padCap('reload')], ['Aufkleber', padCap('sticker'), true]].filter(([, cap]) => cap).map(([what, cap, spare]) => [what, [cap], ...(spare ? [true] : [])]);
   }
   const caps = (...ids) => {
     const codes = ids.map((id) => keys[id]?.[0]).filter(Boolean), names = codes.map((c) => label(c, true)), row = codes.join();
@@ -156,18 +156,39 @@ export function check(code, action) {
 
 // Legt code auf Platz 0 oder 1 der Aktion. Lag er woanders, verschwindet er dort, taken sagt wo.
 export function bind(settings, action, index, code) {
-  const { keys } = settings, error = ACTIONS.some((a) => a.id === action) ? check(code, action) : 'Diese Aktion gibt es nicht.';
+  const error = ACTIONS.some((a) => a.id === action) ? check(code, action) : 'Diese Aktion gibt es nicht.';
   if (error) return { ok: false, error, taken: null };
+  return { ok: true, error: null, taken: put(settings.keys, action, index, code).taken };
+}
+function put(keys, action, index, code) {
   let taken = null;
-  for (const { id } of ACTIONS) {
+  for (const id in keys) {
     const at = id === action ? -1 : keys[id].indexOf(code);
     if (at >= 0) { keys[id].splice(at, 1); taken ??= id; }
   }
-  const list = keys[action], at = list.indexOf(code), i = index > 0 ? 1 : 0;
+  const list = keys[action], at = list.indexOf(code), i = index > 0 ? 1 : 0, old = at < 0 ? list[i] ?? null : null;
   if (at < 0) list[Math.min(i, list.length)] = code;
   else if (list.length > 1) [list[at], list[i]] = [list[i], code]; // liegt schon hier: Plätze tauschen
-  return { ok: true, error: null, taken };
+  return { taken, old };
 }
+
+/* -------------------------------------------------- Belegung am Controller */
+// null oder ein Satz, warum der Knopf nicht geht. 32 Knöpfe sind mehr, als ein Browser meldet.
+export function checkPad(code) {
+  return typeof code === 'string' && /^Pad(\d|[12]\d|3[01])$/.test(code) ? null : 'Diesen Knopf kennt das Spiel nicht.';
+}
+// Wie bind(), nur tauscht es: Ginge die andere Aktion leer aus, bekommt sie den Knopf, der hier lag (swapped). Ein Controller hat zu wenige, um welche zu verschenken.
+export function bindPad({ padKeys }, action, index, code) {
+  const error = padKeys[action] ? checkPad(code) : 'Diese Aktion gibt es nicht.';
+  if (error) return { ok: false, error, taken: null, swapped: null };
+  // Ohne Pause käme keiner mehr aus der Runde
+  if (padKeys.pause.join() === code && action !== 'pause' && !padKeys[action][index > 0 ? 1 : 0]) return { ok: false, error: 'Auf dem Knopf liegt die Pause, und die braucht einen. Leg sie erst auf einen anderen.', taken: null, swapped: null };
+  const { taken, old } = put(padKeys, action, index, code), swap = taken && old && !padKeys[taken].length;
+  if (swap) padKeys[taken].push(old);
+  return { ok: true, error: null, taken, swapped: swap ? old : null };
+}
+// Aktionen, die am Controller gerade fehlen. Waffe 1 bis 5 zählen nicht, die liegen dort von Haus aus nirgends.
+export const missingPad = ({ padKeys }) => Object.keys(PAD_KEYS).filter((id) => PAD_KEYS[id].length && !padKeys[id].length);
 
 // Leert einen Platz und gibt den Code zurück, der dort lag
 export function unbind(settings, action, index) {

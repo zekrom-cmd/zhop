@@ -95,13 +95,14 @@ An Stationen mit `strafe: true` ist der Balken auch ohne die Option da, solange 
 ## Controller: `js/pad.js`, `js/pad-aim.js`
 
 Xbox, PlayStation und alles andere, was der Browser als `standard` meldet. `createPad()` liest ihn am Anfang von `advance(dt)` (`HOPS.pad.tick(dt)`), beim Laden in einer eigenen kleinen Schleife, damit das Menü schon geht.
-- **Knöpfe** werden zu Tasten `Pad0` bis `Pad15` und gehen durch dieselbe Tabelle wie Tastatur und Maus (`PAD_KEYS`). Danach weiß das Spiel nicht mehr, woher sie kamen. Der allererste Druck weckt den Controller nur.
+- **Knöpfe** werden zu Tasten `Pad0`, `Pad1` ... und gehen durch dieselbe Tabelle wie Tastatur und Maus. Vorgabe ist `PAD_KEYS`, umgelegt wird in den Optionen (`settings.padKeys`, je Aktion höchstens zwei). Auch die Pause (`pause`), nur leer werden darf sie nicht. Fest bleiben die Sticks und die Bedienung im Menü (`NAV`). Danach weiß das Spiel nicht mehr, woher sie kamen. Der allererste Druck weckt den Controller nur.
 - **Linker Stick** wird in `input.take()` zu `f` und `r`: am Boden stufenlos, in der Luft wie Tasten (`steer`), weil `js/move.js` dort W, W+D und nur D unterscheidet. **Rechter Stick** dreht `input.yaw` und `input.pitch` wie die Maus.
+- **Neu belegen:** Solange `PAD.grab` eine Funktion ist, bekommt sie den nächsten Knopf und das Menü hört weg. Gelesen werden alle Knöpfe, die der Browser meldet. Die Paddles vom DualSense Edge gehören nicht dazu: Chrome und Firefox melden 18 Knöpfe ohne sie, ein Paddle kommt als der Knopf an, den das Profil im Controller ihm gibt.
 - **Mausfang:** Mit dem Controller spielt man ohne (`input.free`), ein Klick mitten in der Runde holt die Maus dazu. Chrome, Edge und Firefox ab 155 zählen einen Knopf laut ihren Quellen wie einen Klick, Ton und Vollbild sollten dort also gehen. Safari nicht. Mit einem echten Controller ist das noch nicht ausprobiert.
 - **Nach dem Abpfiff** zählt ein Stick im Menü erst, wenn er einmal los war. Sonst rutscht, wer noch läuft, auf der Endtafel von „Nochmal“ auf „Menü“.
 - **`PAD.on`** = zuletzt kam etwas vom Controller. Danach richten sich Knopfnamen, Zielhilfe und Vibration, jeder Wechsel kommt als Ereignis `device` `{ pad, there, kind }`. Eine Taste, ein Klick oder eine deutliche Mausbewegung schaltet zurück.
 - **Zielhilfe** (`createAssist`): Bremst den Blick an einem sichtbaren Gegner auf gut die Hälfte und geht ein Stück mit ihm mit, solange ein Stick bewegt wird. Springt nie auf ein Ziel. Für Maus und Tastatur ist sie immer aus.
-- **Menü:** `ui.nav(was)` und `ui.scroll(px)`, siehe `modules/ui/README.md`. Einstellungen: `padSens`, `padAim`, `padRumble`, `padDead`, `padInvert`.
+- **Menü:** `ui.nav(was)` und `ui.scroll(px)`, siehe `modules/ui/README.md`. Einstellungen: `padSens`, `padAim`, `padRumble`, `padDead`, `padInvert`, `padKeys`.
 - Tests: `node test/pad.test.mjs` (ohne Browser), `node test/pad.mjs menue` und `node test/pad.mjs hand` (ganzes Spiel mit nachgemachtem Controller, je rund 80 s).
 
 ## Schwung: `js/flow.js`

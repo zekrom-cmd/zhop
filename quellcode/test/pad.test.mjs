@@ -2,7 +2,7 @@
 let bad = 0;
 const ok = (name, good, info = '') => { if (!good) bad++; console.log(good ? 'ok  ' : 'FAIL', name, info); };
 const on = {}; globalThis.addEventListener = (t, fn) => (on[t] ??= []).push(fn); globalThis.document = { hidden: false };
-const { PAD, PAD_KEYS, stick, steer, turn, createPad } = await import('../js/pad.js'), { createAssist } = await import('../js/pad-aim.js'), { createBus } = await import('../js/bus.js');
+const { PAD, PAD_KEYS, padName, padCap, padSkip, stick, steer, turn, createPad } = await import('../js/pad.js'), { createAssist } = await import('../js/pad-aim.js'), { createBus } = await import('../js/bus.js');
 const near = (a, b, e = 0.02) => Math.abs(a - b) < e;
 
 /* Sticks */
@@ -57,6 +57,14 @@ function room() {
   R.gp.axes[2] = 0.6; R.run(6); ok('Ein deutlicher Stick übernimmt wieder', PAD.on && R.I.yaw < 0 && R.I.stick.m > 0); }
 { const R = room(); R.list = () => { throw new Error('verboten'); }; R.run(); ok('Verbietet der Rahmen den Controller, läuft alles weiter', !PAD.there);
   const S = room(); S.gp.id = 'DualSense Wireless Controller (STANDARD GAMEPAD Vendor: 054c Product: 0ce6)'; S.tap(0); ok('PlayStation wird erkannt', PAD.kind === 'ps'); }
+{ const R = room(), got = []; R.gp.id = 'DualSense Edge Wireless Controller (STANDARD GAMEPAD Vendor: 054c Product: 0df2)'; R.gp.buttons = Array.from({ length: 18 }, () => ({ pressed: false, value: 0 }));
+  PAD.grab = (c) => { got.push(c); PAD.grab = null; }; const a = R.tap(0); ok('Neu belegen: Schon der allererste Druck zählt, auch ✕, und bedient nichts', got.join() === 'Pad0' && !/ok/.test(a) && PAD.kind === 'ps', a);
+  PAD.grab = (c) => { got.push(c); PAD.grab = null; }; const b = R.tap(1); ok('○ geht nicht zurück', got.at(-1) === 'Pad1' && !/back/.test(b), b);
+  PAD.grab = (c) => { got.push(c); PAD.grab = null; }; R.set(13, 1); const c = R.run(60); R.set(13, 0); R.run(); ok('Steuerkreuz gehalten: Das Menü wandert nicht los, danach schon', got.at(-1) === 'Pad13' && !/down/.test(c) && /down/.test(R.tap(13)), c);
+  PAD.grab = () => {}; R.gp.axes[1] = 1; const d = R.run(40); R.gp.axes[1] = 0; PAD.grab = null; R.run(); ok('Der Stick wandert dabei nicht', !/down/.test(d), d);
+  R.mode = 'game'; ok('Auch das Touchpad kommt im Spiel als Knopf an', /\+Pad17.*-Pad17/.test(R.tap(17)));
+  ok('Namen: ✕, ○, Steuerkreuz, Touchpad, Unbekanntes', ['Pad0', 'Pad1', 'Pad12', 'Pad17', 'Pad20'].map((x) => padName(x, 'ps')).join() === '✕,○,Steuerkreuz hoch,Touchpad,Knopf 21');
+  PAD.keys = { ...PAD_KEYS, jump: ['Pad0'], scores: ['Pad17'], pause: ['Pad8'] }; R.mode = 'game'; R.run(); ok('Pause liegt jetzt auf Create: pausiert, spielt weiter, Options im Spiel nicht mehr', !/pause/.test(R.tap(9)) && /pause/.test(R.tap(8)) && /start/.test(R.tap(8)) && /start/.test(R.tap(9))); ok('Aufschrift und Auslassen folgen der Belegung', padCap('jump', 'ps') === '✕' && padSkip() === 'Pad17'); PAD.keys = null; ok('sonst gilt die Vorgabe', padCap('jump', 'ps') === 'L1' && padSkip() === 'Pad8'); }
 { const codes = Object.values(PAD_KEYS).flat(); ok('Kein Knopf doppelt belegt', new Set(codes).size === codes.length); }
 Object.assign(PAD, { on: false, there: false });
 console.log(bad ? `\n${bad} Fehler` : '\nalles grün'); process.exit(bad ? 1 : 0);

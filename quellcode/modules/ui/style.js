@@ -592,8 +592,6 @@ const STICKERS = `
 .hu-kleber[aria-checked=true]{border-color:var(--weiss)}
 .hu-kleber[aria-checked=true]::after{content:"Ausgewählt";position:absolute;left:calc(var(--u)*-4);top:calc(var(--u)*-4);padding:calc(var(--u)*1) calc(var(--u)*10);background:var(--weiss);font-weight:700;transform:translateY(-50%)}
 .hu-body p:has(> kbd){text-wrap:balance}
-.hu-taste > b{justify-self:start;padding:calc(var(--u)*3) calc(var(--u)*12);background:#fff;box-shadow:inset 0 calc(var(--u)*-3) 0 var(--beton)}
-.hu-knoepfe .hu-taste{grid-template-columns:minmax(calc(var(--u)*150),1fr) 2fr}
 /* Mit dem Controller muss der Rahmen immer zu sehen sein, nicht nur, wenn der Browser es für richtig hält */
 .pad button.hu-box:focus{--out:calc(var(--u)*12);z-index:41!important}
 .pad button.hu-box:focus .hu-front{outline:calc(var(--u)*6) solid var(--dunkel);outline-offset:calc(var(--u)*-9)}

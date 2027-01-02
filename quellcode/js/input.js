@@ -20,11 +20,11 @@ export function createInput(target, { settings = {}, onLock, onKey, onSticky, on
 
   // Belegung kann sich im Menü jederzeit ändern
   const bind = () => {
-    const keys = { ...KEYS, ...settings.keys }, sig = JSON.stringify(keys);
+    const keys = { ...KEYS, ...settings.keys }, pad = { ...PAD_KEYS, ...settings.padKeys }, sig = JSON.stringify([keys, pad]);
     if (sig === seen) return;
     seen = sig; map = new Map();
     for (const [act, list] of Object.entries(keys)) for (const code of [list].flat()) if (code) map.set(code, [...(map.get(code) ?? []), act]);
-    for (const [act, list] of Object.entries(PAD_KEYS)) for (const code of list) map.set(code, [act]);
+    for (const [act, list] of Object.entries(pad)) for (const code of list) map.set(code, [act]);
   };
   bind();
   const held = (act) => { for (const c of down) if (map.get(c)?.includes(act)) return true; return false; };

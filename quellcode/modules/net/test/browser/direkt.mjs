@@ -12,7 +12,7 @@ import { fileURLToPath } from 'node:url';
 import { serve } from '../../../../tools/serve.mjs';
 import { broker } from '../lab/broker.mjs';
 import { peerserver } from '../lab/peerserver.mjs';
-import { before, driver, lay } from './seite.mjs';
+import { before, driver, gamepad, lay } from './seite.mjs';
 
 const require = createRequire(import.meta.url), { chromium } = require(existsSync('/opt/node-tools/node_modules/playwright') ? '/opt/node-tools/node_modules/playwright' : 'playwright');
 const CHROME = '/usr/bin/google-chrome', ROOT = fileURLToPath(new URL('../../../../', import.meta.url));
@@ -45,9 +45,10 @@ const browser = await chromium.launch({ executablePath: CHROME, headless: true, 
 const windows = [], log = [];
 const setup = (name, conf, more, deaf = false) => [JSON.stringify({ name, quality: 'niedrig', bots: 0, ...more }), conf, deaf];
 
-async function open(name, { at = HOME, hash = '', conf = direct, deaf, ...settings } = {}) {
+async function open(name, { at = HOME, hash = '', conf = direct, deaf, pad = false, ...settings } = {}) {
   const ctx = await browser.newContext({ viewport: { width: 640, height: 360 } }), page = await ctx.newPage(), asked = new Set(), files = new Set();
   await ctx.addInitScript(before, setup(name, conf, settings, deaf));
+  if (pad) await ctx.addInitScript(gamepad);
   // Dass /rooms fehlt, ein Broker weg ist, eine Leitung nicht zustande kommt und jemand die alte Version hat, gehört hier dazu
   const note = (kind, text) => { if (!/ReadPixels|GPU stall|favicon|\/rooms|WebSocket connection to|WebSocket is closed before|Start fehlgeschlagen: Error: (Die Vermittlung|Eure Router|Abgebrochen|Das Spiel hat ein Update|Der Gastgeber hat noch die alte)/.test(text)) log.push(`${name}, ${kind}: ${text.slice(0, 300)}`); };
   page.on('pageerror', (e) => note('Ausnahme', String(e.stack ?? e)));
@@ -134,6 +135,39 @@ if (PACK) await part('Paket', async () => {
   ok(await until(() => page.locator('.hu-box').filter({ visible: true, hasText: 'Raum ABCDE' }).count(), 8000), 'Wer einen Einladungslink öffnet, sieht den Raum im Menü'); await sleep(4000);
   ok(!asked.length && !await page.evaluate(() => LINES), 'Vor dem Klick geht nichts nach außen', asked);
   ok(lost.every((p) => p === '/favicon.ico'), 'Keine Datei fehlt, und niemand fragt nach einem Server', lost);
+});
+
+// Beide spielen nur mit dem Controller. Gewartet wird auf Bilder und auf das, was passieren soll, nicht auf die Uhr: Unter Last schafft ein Fenster in 150 ms kein einziges Bild
+await part('Controller', async () => {
+  const LB = 4, RT = 7, MENU = 9;
+  const hold = (W, i, on) => W.ev(([i, on]) => { GP.buttons[i] = { pressed: on, value: +on }; const end = T.n + 3; return new Promise((r) => { const t = setInterval(() => { if (T.n >= end) { clearInterval(t); r(); } }, 5); }); }, [i, on]);
+  const tap = async (W, i) => { await hold(W, i, true); await hold(W, i, false); };
+  const press = async (W, text) => { await W.ev((text) => [...document.querySelectorAll('.hu-box')].find((b) => b.textContent.includes(text) && b.getClientRects().length).focus(), text); await tap(W, 0); };
+  const mode = (W, want) => until(async () => (await W.info()).mode === want, 3000);
+  const A = await open('Anna', { pad: true });
+  await tap(A, 2); await press(A, 'Mit Freunden'); // der erste Druck weckt ihn nur
+  const code = (await A.inside())?.hash.slice(1) ?? '';
+  ok(/^[A-Z0-9]{5}$/.test(code), 'Anna macht mit A einen Raum auf', code);
+  const B = await open('Bodo', { pad: true, hash: `#${code}` });
+  await tap(B, 2); await press(B, 'Raum ');
+  ok(await B.inside() && await together([A, B]), 'Bodo kommt über den Link dazu, auch mit A');
+  ok(await B.ev(() => HOPS.input.free && !document.pointerLockElement), 'Den Mausfang braucht er dafür nicht');
+
+  await place(A, [A, -10, 0.02, 0, EAST], [B, 0, 0.02, 0, WEST]);
+  const from = (await B.info()).me.at; let at, seen;
+  await B.ev(() => { GP.axes[0] = 1; }); await hold(B, LB, true);
+  await until(async () => far(from, (await B.info()).me.at) > 3);
+  await B.ev(() => { GP.axes[0] = 0; }); await hold(B, LB, false);
+  await until(async () => { at = (await B.info()).me.at; await sleep(200); seen = (await A.sees('Bodo')).at; return far(at, (await B.info()).me.at) < 0.01 && far(at, seen) < 0.1; });
+  ok(far(from, at) > 3 && far(at, seen) < 0.1, 'Er läuft mit Stick und LB, Anna sieht ihn am selben Ort', `${far(from, at).toFixed(1)} m gelaufen, ${(far(at, seen) * 100).toFixed(1)} cm daneben`);
+
+  await place(A, [A, -10, 0.02, 0, EAST], [B, 0, 0.02, 0, WEST]);
+  await B.ev((id) => { T.look(id); GP.buzz = 0; }, (await B.sees('Anna')).id);
+  await hold(B, RT, true); await until(async () => (await A.info()).me.hp < 100); await hold(B, RT, false);
+  let hp = []; await until(async () => { hp = [(await A.info()).me.hp, (await B.sees('Anna')).hp]; return hp[0] < 100 && hp[0] === hp[1]; }, 2500);
+  ok(hp[0] < 100 && hp[0] === hp[1], 'Er trifft sie mit RT, beide sehen gleich viel Leben', hp);
+  const buzz = await B.ev(() => GP.buzz); ok(buzz > 0, 'Dabei rüttelt sein Controller', buzz);
+  await tap(B, MENU); ok(await mode(B, 'pause'), 'Die Menütaste macht Pause'); await tap(B, MENU); ok(await mode(B, 'game'), 'und wieder weiter');
 });
 
 await part('Zu zweit', async () => {

@@ -1,9 +1,11 @@
 // Einstellungen und Fortschritt: Vorgaben, Grenzen, Laden, Speichern. Baut kein DOM und wirft nie, auch nicht ohne localStorage.
-import { check } from './keys.js';
+import { check, checkPad } from './keys.js';
+import { PAD_KEYS } from '../../js/pad.js';
 
 export const DEFAULTS = {
   name: '', map: 'kranplatz', rules: 'ffa' /* Spielart */, slot: 0, skin: 0, sticker: '' /* Motiv, leer = jedes Mal ein anderer */, mode: 'solo', bots: 7, difficulty: 'chillig' /* gegen Normal kommt am Anfang keiner an */,
   sens: 1.6 /* wie in CS: 0,022 Grad pro Punkt */, adsSens: 1 /* Faktor beim Zielen */, invert: false,
+  padSens: 1 /* 1 = 220 Grad pro Sekunde */, padInvert: false, padAim: 1 /* Zielhilfe, 0 = aus */, padRumble: 1 /* Vibration, 0 = aus */, padDead: 0.1 /* so weit darf der Stick von selbst wandern */,
   fov: 105 /* waagerecht bei 16:9 */, quality: 'mittel', shake: 1, fps: false,
   volume: 0.7 /* alles zusammen */, music: 0.5, voice: 1 /* der Ansager, so laut ist er abgemischt. Bei beiden heißt 0 aus */,
   hudSize: 1, feed: true, numbers: true, tips: true, flashes: true, strafe: false /* Strafe-Hilfe unter dem Fadenkreuz */,
@@ -14,6 +16,7 @@ export const DEFAULTS = {
     slot1: ['Digit1'], slot2: ['Digit2'], slot3: ['Digit3'], slot4: ['Digit4'], slot5: ['Digit5'],
     last: ['KeyQ'], next: ['WheelDown'], prev: ['WheelUp'], scores: ['Tab'], sticker: ['KeyT'],
   },
+  padKeys: structuredClone(PAD_KEYS) /* Knöpfe am Controller, 'Pad0' ... wie in js/pad.js */,
 };
 
 // Zahlen: Grenzen und Schritt. Auswahl: erlaubte Werte. Wie viele Figuren es wirklich gibt, weiß nur die Oberfläche.
@@ -21,6 +24,7 @@ export const RANGES = {
   slot: { min: 0, max: 4, step: 1 }, skin: { min: 0, max: 63, step: 1 }, mode: ['solo', 'online'],
   bots: { min: 0, max: 15, step: 1 }, difficulty: ['chillig', 'normal', 'schwitzer', 'gottlos', 'auto'],
   sens: { min: 0.1, max: 10, step: 0.01 }, adsSens: { min: 0.1, max: 2, step: 0.01 },
+  padSens: { min: 0.2, max: 3, step: 0.05 }, padAim: { min: 0, max: 1, step: 0.05 }, padRumble: { min: 0, max: 1, step: 0.05 }, padDead: { min: 0.02, max: 0.4, step: 0.01 },
   fov: { min: 70, max: 120, step: 1 }, quality: ['niedrig', 'mittel', 'hoch'], shake: { min: 0, max: 1, step: 0.05 },
   volume: { min: 0, max: 1, step: 0.05 }, music: { min: 0, max: 1, step: 0.05 }, voice: { min: 0, max: 1, step: 0.05 },
   hudSize: { min: 0.7, max: 1.4, step: 0.05 },
@@ -30,7 +34,7 @@ export const RANGES = {
 };
 
 const GROUPS = {
-  maus: ['sens', 'adsSens', 'invert'], tasten: ['keys'], bild: ['fov', 'quality', 'shake', 'fps'], ton: ['volume', 'music', 'voice'],
+  maus: ['sens', 'adsSens', 'invert'], tasten: ['keys'], pad: ['padSens', 'padInvert', 'padAim', 'padRumble', 'padDead', 'padKeys'], bild: ['fov', 'quality', 'shake', 'fps'], ton: ['volume', 'music', 'voice'],
   hud: ['hudSize', 'feed', 'numbers', 'tips', 'flashes', 'strafe'], fadenkreuz: ['crosshair'],
 };
 
@@ -69,15 +73,16 @@ function fill(defs, ranges, saved) {
 }
 
 // Jede Taste gehört nur einer Aktion. Neue oder kaputte Aktionen bekommen ihre Vorgabe, aber nur mit Tasten, die noch frei sind.
-function fillKeys(saved) {
+function fillKeys(saved, defs = DEFAULTS.keys, check_ = check) {
   const keys = {}, used = new Set();
   const add = (id, list) => {
-    for (const c of list) if (keys[id].length < 2 && !used.has(c) && !check(c, id)) { used.add(c); keys[id].push(c); }
+    for (const c of list) if (keys[id].length < 2 && !used.has(c) && !check_(c, id)) { used.add(c); keys[id].push(c); }
   };
-  for (const id in DEFAULTS.keys) { keys[id] = []; if (Array.isArray(saved[id])) add(id, saved[id]); }
-  for (const id in DEFAULTS.keys) {
+  for (const id in defs) { keys[id] = []; if (Array.isArray(saved[id])) add(id, saved[id]); }
+  if (defs.pause && !keys.pause.length) { for (const id in keys) keys[id] = keys[id].filter((c) => !defs.pause.includes(c)); keys.pause = [...defs.pause]; defs.pause.forEach((c) => used.add(c)); } // ohne Pause käme keiner mehr aus der Runde
+  for (const id in defs) {
     const cleared = Array.isArray(saved[id]) && !saved[id].length; // absichtlich leer geräumt
-    if (!keys[id].length && !cleared) add(id, DEFAULTS.keys[id]);
+    if (!keys[id].length && !cleared) add(id, defs[id]);
   }
   return keys;
 }
@@ -88,11 +93,12 @@ export function loadSettings(storage) {
   // Das erste Übergangsmenü hat unter 'hops' gespeichert. Wer dort schon etwas eingestellt hat, behält es, und die Bots von damals auch.
   const old = read('hops', storage);
   if (!Object.keys(saved).length && Object.keys(old).length) { const { sens, fov, volume, bots } = old; saved = { sens, fov, volume, bots, difficulty: 'normal' }; }
-  const s = fill({ ...DEFAULTS, keys: {} }, RANGES, saved);
+  const s = fill({ ...DEFAULTS, keys: {}, padKeys: {} }, RANGES, saved);
   s.name = cleanName(s.name) || randomName();
   s.map ||= DEFAULTS.map;
   if (!/^#[0-9a-f]{6}$/i.test(s.crosshair.color)) s.crosshair.color = DEFAULTS.crosshair.color;
   s.keys = fillKeys(isObj(saved.keys) ? saved.keys : {});
+  s.padKeys = fillKeys(isObj(saved.padKeys) ? saved.padKeys : {}, DEFAULTS.padKeys, checkPad);
   return s;
 }
 

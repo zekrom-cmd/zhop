@@ -24,14 +24,24 @@ await tap(13); await tap(13); await shot('menue'); const f1 = await ev(() => doc
 ok('Steuerkreuz wandert im Menü', !!f1 && !/Spielen/.test(f1), f1);
 await tap(0); ok('A öffnet eine Tafel', await till(() => !!document.querySelector('.hu-tafel, .hu-board, [class*=hu-body]'), 3000)); await shot('tafel'); await tap(1);
 await ev(() => [...document.querySelectorAll('.hu-box')].find((b) => /Optionen/.test(b.textContent) && b.getClientRects().length).focus()); await tap(0); await tap(5); await tap(5); await shot('optionen');
-ok('RB blättert zum Reiter Controller', await ev(() => document.querySelector('[role=tab][aria-selected=true]')?.textContent) === 'Controller'); await tap(1);
+ok('RB blättert zum Reiter Controller', await ev(() => document.querySelector('[role=tab][aria-selected=true]')?.textContent) === 'Controller'); 
+/* Ein DualSense Edge belegt um: ✕, ○ und die Waffen auf L1 und R1 */
+await ev(() => { GP.id = 'DualSense Edge Wireless Controller (STANDARD GAMEPAD Vendor: 054c Product: 0df2)'; GP.buttons.push({ pressed: false, value: 0 }); });
+const pick = async (what, slot, i) => { await ev(([w, s]) => [...document.querySelectorAll('.hu-taste')].find((r) => r.firstChild.textContent === w).querySelectorAll('button')[s].focus(), [what, slot]); await tap(0); await tap(i); return ev(([w]) => ({ cells: [...[...document.querySelectorAll('.hu-taste')].find((r) => r.firstChild.textContent === w).querySelectorAll('button')].map((b) => b.textContent).join('|'), say: document.querySelector('.hu-meldung').textContent, tab: document.querySelector('[role=tab][aria-selected=true]')?.textContent }), [what]); };
+let r = await pick('Nächste Waffe', 0, 5); ok('R1 wird Nächste Waffe, die Haken-Taste tauscht', /^R1\|/.test(r.cells) && /Greifhaken.*△/.test(r.say) && r.tab === 'Controller', JSON.stringify(r));
+r = await pick('Vorherige Waffe', 0, 4); ok('L1 wird Vorherige Waffe', r.cells === 'L1|', JSON.stringify(r)); await shot('belegen');
+r = await pick('Nachladen', 0, 0); ok('✕ lädt nach', /^✕/.test(r.cells), JSON.stringify(r)); r = await pick('Zielen', 1, 1); ok('○ zielt', r.cells === 'L2|○', JSON.stringify(r));
+r = await pick('Pause', 1, 17); ok('Auch die Pause lässt sich legen, hier zusätzlich aufs Touchpad', r.cells === 'Options|Touchpad' && r.tab === 'Controller', JSON.stringify(r));
+await tap(1); ok('Im Menü bleibt ○ trotzdem Zurück', await ev(() => !document.querySelector('.hu-taste')?.getClientRects().length));
 await ev(() => [...document.querySelectorAll('.hu-box')].find((b) => /Spielen/.test(b.textContent)).focus()); await tap(0);
 ok('A auf „Spielen“ startet die Runde', await till(() => HOPS.mode === 'game'));
 await page.waitForTimeout(600);
 const a = await ev(() => ({ mode: HOPS.mode, free: HOPS.input.free, lock: !!document.pointerLockElement, hint: getComputedStyle(document.querySelector('#nomouse')).display, t: HOPS.G.time }));
 await page.waitForTimeout(700); const t2 = await ev(() => HOPS.G.time);
 ok('Läuft ohne Mausfang und ohne Hinweis', a.mode === 'game' && a.free && !a.lock && a.hint === 'none' && t2 > a.t, JSON.stringify(a)); await shot('spiel');
-await tap(9); ok('Menüknopf: Pause', await mode() === 'pause'); await shot('pause'); await tap(9); ok('Noch mal: weiter', await till(() => HOPS.mode === 'game', 4000));
+{ const slot = () => ev(() => HOPS.me.slot), s0 = await slot(); await tap(5); await page.waitForTimeout(200); const s1 = await slot(); await tap(4); await page.waitForTimeout(200); const s2 = await slot(); ok('Im Spiel wechseln R1 und L1 die Waffe', s1 !== s0 && s2 === s0, [s0, s1, s2].join());
+  await set(1, 1); await frames(); ok('○ zielt im Spiel', await ev(() => HOPS.input.held('ads'))); await set(1, 0); await frames(); }
+await tap(9); ok('Menüknopf: Pause', await mode() === 'pause'); await shot('pause'); await tap(17); ok('Noch mal: weiter', await till(() => HOPS.mode === 'game', 4000));
 await ev(() => { document.elementFromPoint(640, 360); }); await page.mouse.move(600, 300); await page.mouse.move(700, 400); await page.mouse.down(); await page.mouse.up();
 ok('Klick mitten in der Runde holt die Maus', await till(() => !!document.pointerLockElement && HOPS.mode === 'game', 4000));
 await ev(() => { GPON = false; }); await frames(); ok('Controller weg, Maus gefangen: Runde läuft weiter', await mode() === 'game');

@@ -161,8 +161,13 @@ export function createNet({ bus, settings = {}, server, direct, link = wsLink, n
     room = '';
   }
 
-  // Gibt es hier überhaupt einen Server? Das Menü blendet online erst dann ein.
-  const looked = rooms().then(async (list) => { if (!list && !await peers()) return; there = true; if (state === 'off') set('ready'); }).catch((e) => console.warn('Direkte Verbindung geht nicht:', e));
+  // Gibt es hier überhaupt einen Server, oder geht es direkt? Das Menü blendet online erst dann ein.
+  // Ist direkt eingeschaltet und kein Server genannt, hat die Seite keinen. Die Frage danach wäre dann nur ein 404 in der Konsole.
+  const looked = (async () => {
+    const list = (server ?? globalThis.HOPS_SERVER) ? await rooms() ?? await peers() : await peers() ?? await rooms();
+    if (!list) return;
+    there = true; if (state === 'off') set('ready');
+  })().catch((e) => console.warn('Direkte Verbindung geht nicht:', e));
 
   return {
     get state() { return state; }, get room() { return room; }, get link() { return invite(); }, get ping() { return client?.ping ?? 0; }, get client() { return client; },

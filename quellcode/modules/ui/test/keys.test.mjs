@@ -334,6 +334,18 @@ test('Mit dem Controller nennen Hilfe und capOf seine Knöpfe, sonst bleibt alle
   assert.equal(JSON.stringify(hints(s)), before);
 });
 
+test('bindPad: legt jeden Knopf um, tauscht statt eine Aktion leer zu räumen, die Pause geht nie verloren', async () => {
+  const { PAD, PAD_KEYS, padCap } = await import('../../../js/pad.js'), { bindPad, missingPad, hints } = await browser({ language: 'de-DE' }), s = { padKeys: structuredClone(PAD_KEYS) }, k = s.padKeys;
+  assert.deepEqual(bindPad(s, 'next', 0, 'Pad5'), { ok: true, error: null, taken: 'hook', swapped: 'Pad3' }); assert.deepEqual([k.next, k.hook], [['Pad5', 'Pad15'], ['Pad3']]);
+  assert.deepEqual(bindPad(s, 'prev', 0, 'Pad4'), { ok: true, error: null, taken: 'jump', swapped: null }); assert.deepEqual([k.prev, k.jump], [['Pad4'], ['Pad0']], 'Springen hat noch ✕');
+  assert.equal(bindPad(s, 'hook', 0, 'Pad0').swapped, 'Pad3'); assert.equal(bindPad(s, 'reload', 1, 'Pad1').taken, 'slide'); assert.deepEqual([k.hook, k.jump, k.reload, k.slide], [['Pad0'], ['Pad3'], ['Pad2', 'Pad1'], ['Pad11']]);
+  assert.deepEqual(missingPad(s), []); assert.equal(bindPad(s, 'slot1', 0, 'Pad12').swapped, null); assert.deepEqual(missingPad(s), ['sticker']);
+  const before = JSON.stringify(k); assert.match(bindPad(s, 'slot2', 0, 'Pad9').error, /Pause/); assert.ok(bindPad(s, 'jump', 0, 'KeyW').error && bindPad(s, 'quatsch', 0, 'Pad1').error); assert.equal(JSON.stringify(k), before);
+  assert.deepEqual(bindPad(s, 'jump', 0, 'Pad9'), { ok: true, error: null, taken: 'pause', swapped: 'Pad3' }); assert.equal(bindPad(s, 'pause', 0, 'Pad17').ok, true); assert.deepEqual([k.jump, k.pause], [['Pad9'], ['Pad17']], 'auch Options lässt sich umlegen');
+  const was = PAD.keys; Object.assign(PAD, { on: true, kind: 'ps', keys: k });
+  try { assert.equal(padCap('hook'), '✕'); assert.equal(padCap('next'), 'R1'); assert.ok(!hints(s).some(([n]) => n === 'Aufkleber'), 'ohne Knopf keine Hilfe'); } finally { Object.assign(PAD, { on: false, kind: 'xbox', keys: was }); }
+});
+
 test('nearest: nimmt den Nachbarn, zur Seite nur auf gleicher Höhe', async () => {
   const { nearest } = await import('../nav.js'), me = { x: 0, y: 0, w: 100, h: 40 };
   const list = [{ x: 110, y: 0, w: 100, h: 40 }, { x: 0, y: 50, w: 100, h: 40 }, { x: 110, y: 50, w: 100, h: 40 }, { x: 0, y: 100, w: 210, h: 40 }];
