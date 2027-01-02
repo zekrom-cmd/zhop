@@ -115,8 +115,17 @@ export function createOptions(cx) {
     if (body.parentNode) body.parentNode.scrollTop = y;
     page.lastChild.firstChild.focus({ preventScroll: true, focusVisible: cx.byKey });
   });
+  // Der Regler hier gilt nur für die Maus. Wer mit dem Controller spielt, sucht sonst an der falschen Stelle
+  function padHint() {
+    const b = button('hu-knopf blau', 'Zum Controller', () => { cx.sound('click'); open('pad'); bs[2].focus({ preventScroll: true, focusVisible: cx.byKey }); });
+    const row = h('div', 'hu-zeile kurz', h('span', 'hu-l', 'Controller angeschlossen'), b, h('small', '', 'Diese Regler gelten nur für die Maus. Wie schnell der Stick dreht, stellst du beim Controller ein.'));
+    const show = () => { row.hidden = !PAD.there; };
+    cx.onDevice = show; show();
+    return row;
+  }
   const pages = {
     maus: (C) => [
+      padHint(),
       C.slide('Empfindlichkeit', 'sens', null, { type: true, log: true, note: (v) => `Gleicher Wert wie in CS2 und Valve-Spielen. Volle Drehung: ${num(cm360(v), 1)} cm bei 800 DPI` }),
       C.slide('Beim Zielen', 'adsSens', pct, { note: () => 'Faktor, wenn du durchs Visier schaust' }),
       C.slide('Im Zielfernrohr', 'scopeSens', pct, { note: () => 'Nur mit dem Scharfschützengewehr. Niedriger heißt ruhiger' }),

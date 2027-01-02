@@ -52,6 +52,7 @@ export function createInput(target, { settings = {}, onLock, onKey, onSticky, on
       if (!e.repeat) { press(e.code); I.shifts = e.key === 'Shift' ? I.shifts + 1 : 0; } else down.add(e.code);
     }
     if (!e.repeat) onKey?.(e);
+    if (I.active && I.free && !I.locked && !I.soft && !I.trying && !e.repeat && map.has(e.code)) I.lock(); // auch wer zu den Tasten wechselt, bekommt die Maus gefangen. Ein Tastendruck erlaubt das wie ein Klick
   });
   addEventListener('keyup', (e) => {
     down.delete(e.code); keys.delete(e.code);
@@ -99,14 +100,16 @@ export function createInput(target, { settings = {}, onLock, onKey, onSticky, on
   // Riesensprünge, die Chrome unter Windows meldet: Die Teile verraten es, und nur ein riesiges Teil fliegt raus.
   const over = (e, n) => Math.abs(e.movementX) > n || Math.abs(e.movementY) > n, leap = (e) => over(e, 2500);
   const BUTTONS = [['Mouse0', 1], ['Mouse2', 2], ['Mouse1', 4], ['Mouse3', 8], ['Mouse4', 16]];
+  const SUM = globalThis.navigator?.vendor === 'Apple Computer, Inc.'; // Safari zählt nicht zusammen: movementX ist dort nur das letzte Teil. Bei 125 Meldungen je Sekunde fehlte so die Hälfte, bei 1000 fast alles, und je niedriger die Bildrate, desto mehr
   let parts = []; // Teile der letzten großen Bewegung. pointermove kommt immer direkt vor seinem mousemove
-  addEventListener('pointermove', (e) => { parts = I.active && over(e, 400) ? e.getCoalescedEvents?.() ?? [] : []; });
+  addEventListener('pointermove', (e) => { parts = I.active && (SUM || over(e, 400)) ? e.getCoalescedEvents?.() ?? [] : []; });
   addEventListener('mousemove', (e) => {
-    if (!I.active || !(I.locked || I.soft)) return;
+    if (!I.active || !(I.locked || I.soft || (I.free && !PAD.on))) return; // free: Runde mit dem Controller begonnen, jetzt schaut sich die Maus um, noch bevor sie gefangen ist
     // Daneben losgelassen, davon erfährt der Rahmen nichts. Nur ohne Fang: Mit Rohdaten der Maus steht unter Windows in buttons nicht, was gehalten wird.
     if (!I.locked) for (const [c, bit] of BUTTONS) if (!(e.buttons & bit)) down.delete(c);
     let x = e.movementX || 0, y = e.movementY || 0;
-    if (leap(e) || parts.some(leap)) { x = y = 0; for (const p of parts) if (!leap(p)) { x += p.movementX; y += p.movementY; } }
+    if (leap(e) || parts.some(leap) || (SUM && parts.length)) { x = y = 0; for (const p of parts) if (!leap(p)) { x += p.movementX; y += p.movementY; } }
+    parts = [];
     const k = 0.022 * Math.PI / 180 * (settings.sens ?? 1.6) * I.zoom;
     I.yaw -= x * k;
     I.pitch = clamp(I.pitch - y * k * (settings.invert ? -1 : 1), -1.553, 1.553);

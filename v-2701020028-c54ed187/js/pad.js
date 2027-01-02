@@ -1,28 +1,33 @@
-// Controller: liest den Gamepad aus, macht daraus Tasten ('Pad0' bis 'Pad15') und Blickdrehung und lässt ihn vibrieren.
+// Controller: liest den Gamepad aus, macht daraus Tasten ('Pad0', 'Pad1' ...) und Blickdrehung und lässt ihn vibrieren.
 // Der obere Teil baut kein DOM und läuft auch in Node. Die Nummern sind die der Gamepad API (mapping 'standard').
 import { clamp } from './math.js';
 
 // on = zuletzt kam etwas vom Controller (danach richten sich Beschriftungen und Zielhilfe), there = einer ist angeschlossen, held = gerade ist ein Knopf gedrückt
-export const PAD = { on: false, there: false, kind: 'xbox' /* oder 'ps' */, held: false };
+export const PAD = { on: false, there: false, kind: 'xbox' /* oder 'ps' */, held: false,
+  keys: null /* die geltende Belegung, settings.padKeys */, grab: null /* (code) => ...: bekommt den nächsten Knopf, solange neu belegt wird */ };
 
-// Springen und Haken liegen auf den Schultern, Sliden auch auf dem rechten Stick: So bleibt der Daumen beim Hüpfen am Zielen
+// Vorgabe, umstellbar in den Optionen (settings.padKeys). Springen und Haken liegen auf den Schultern, Sliden auch auf dem rechten Stick: So bleibt der Daumen beim Hüpfen am Zielen
 export const PAD_KEYS = {
   jump: ['Pad4', 'Pad0'], slide: ['Pad11', 'Pad1'], hook: ['Pad5'], fire: ['Pad7'], ads: ['Pad6'], reload: ['Pad2'],
-  next: ['Pad3', 'Pad15'], prev: ['Pad14'], last: ['Pad13'], sticker: ['Pad12'], scores: ['Pad8'],
+  next: ['Pad3', 'Pad15'], prev: ['Pad14'], last: ['Pad13'], sticker: ['Pad12'], scores: ['Pad8'], pause: ['Pad9'],
+  slot1: [], slot2: [], slot3: [], slot4: [], slot5: [],
 };
-export const PAD_PAUSE = 'Pad9', PAD_SKIP = 'Pad8'; // PAD_SKIP: in der Fahrschule eine Station auslassen
+const keysOf = (act) => (PAD.keys ?? PAD_KEYS)[act];
+const isPause = (code) => !!keysOf('pause')?.includes(code) || (!keysOf('pause')?.length && code === 'Pad9');
+export const padSkip = () => keysOf('scores')?.[0] ?? 'Pad8'; // in der Fahrschule eine Station auslassen, die Rangliste gibt es dort nicht
 
 const NAMES = {
-  xbox: ['A', 'B', 'X', 'Y', 'LB', 'RB', 'LT', 'RT', 'Ansicht', 'Menü', 'L3', 'R3'],
+  xbox: ['A', 'B', 'X', 'Y', 'LB', 'RB', 'LT', 'RT', 'Ansicht', 'Menü', 'L3', 'R3'], // ab 12 das Steuerkreuz, dann was der Browser sonst noch meldet
   ps: ['✕', '○', '□', '△', 'L1', 'R1', 'L2', 'R2', 'Create', 'Options', 'L3', 'R3'],
 };
 const CROSS = ['Steuerkreuz hoch', 'Steuerkreuz runter', 'Steuerkreuz links', 'Steuerkreuz rechts'], STICK = { forward: 'Stick hoch', back: 'Stick runter', left: 'Stick links', right: 'Stick rechts' };
 export function padName(code, kind = PAD.kind) {
   const n = Number(/^Pad(\d+)$/.exec(code)?.[1] ?? -1);
-  return n > 11 ? CROSS[n - 12] ?? code : NAMES[kind]?.[n] ?? code;
+  if (n < 0) return code;
+  return NAMES[kind]?.[n] ?? CROSS[n - 12] ?? (kind === 'ps' ? { 16: 'PS-Taste', 17: 'Touchpad' }[n] : n === 16 ? 'Xbox-Taste' : null) ?? `Knopf ${n + 1}`;
 }
-// Aufschrift zu einer Aktion, leer wenn sie auf dem Controller nicht liegt (Waffe 1 bis 5)
-export const padCap = (act, kind) => STICK[act] ?? (PAD_KEYS[act] ? padName(PAD_KEYS[act][0], kind) : '');
+// Aufschrift zu einer Aktion, leer wenn sie auf dem Controller nicht liegt
+export const padCap = (act, kind) => STICK[act] ?? (keysOf(act)?.[0] ? padName(keysOf(act)[0], kind) : '');
 
 /* ---------------------------------------------------------------- Rechnen */
 const DEG = Math.PI / 180, TURN = 220 * DEG, EDGE = 0.7, TILT = 0.65; // rad/s am Rand, so viel kommt dort nach kurzer Zeit dazu (zum Umdrehen), senkrecht langsamer
@@ -52,15 +57,17 @@ const SHOTS = [[0, 0.3, 45], [0.75, 0.5, 130], [0.85, 0.5, 160], [0.6, 0.6, 150]
 // input() darf beim Laden noch fehlen. mode(): 'menu', 'game', 'pause', 'replay', 'end'. nav(was) und scroll(px) bedienen die Oberfläche,
 // aim(dt, blick, lauf) ist die Zielhilfe { slow, yaw, pitch }, start() kommt bei Pause im Spiel, skip() beim Überspringen, press(code) bei jedem Knopf im Spiel
 export function createPad({ bus, settings, input, mode, nav, scroll, aim, pause, skip, press, pads = () => navigator.getGamepads?.() ?? [] }) {
-  let at = -1, fresh = true, edge = 0, way = '', again = 0, nudge = 0, nudgeT = 0, loud = 0, until = 0, now = 0, actuator = null, told = '', walk = true, roll = true; // walk, roll: Dürfen linker und rechter Stick das Menü schon bedienen?
+  let at = -1, fresh = true, edge = 0, way = '', again = 0, nudge = 0, nudgeT = 0, loud = 0, until = 0, now = 0, actuator = null, told = '', walk = true, roll = true, calmL = false, calmR = false; // walk, roll: Dürfen linker und rechter Stick das Menü schon bedienen?
   const down = new Set(), P = { on: PAD };
+  PAD.keys = settings.padKeys ?? null;
   const tell = () => { const s = `${PAD.on}|${PAD.there}|${PAD.kind}`; if (s !== told) { told = s; bus.emit('device', { pad: PAD.on, there: PAD.there, kind: PAD.kind }); } };
   const other = () => { if (PAD.on) { PAD.on = false; tell(); } };
   for (const t of ['keydown', 'mousedown', 'wheel', 'touchstart']) globalThis.addEventListener?.(t, other, { capture: true, passive: true });
   // Ein Stoß an den Tisch ist noch kein Griff zur Maus
   globalThis.addEventListener?.('mousemove', (e) => {
     if (!PAD.on) return;
-    if (e.timeStamp - nudgeT > 300) { nudge = 0; nudgeT = e.timeStamp; }
+    if (e.timeStamp - nudgeT > 300) nudge = 0; // erst eine Pause fängt neu an: Auch wer langsam schiebt, meint die Maus
+    nudgeT = e.timeStamp;
     if ((nudge += Math.abs(e.movementX || 0) + Math.abs(e.movementY || 0)) > 80) { nudge = 0; other(); }
   }, true);
 
@@ -77,11 +84,14 @@ export function createPad({ bus, settings, input, mode, nav, scroll, aim, pause,
       if (!p && PAD.there) { const lost = PAD.on && mode() === 'game'; PAD.there = PAD.on = false; actuator = null; at = -1; fresh = true; tell(); if (lost) pause(); }
       return;
     }
-    if (p.index !== at) { letGo(); at = p.index; fresh = true; }
+    if (p.index !== at) { letGo(); at = p.index; fresh = true; calmL = calmR = false; }
     actuator = p.vibrationActuator ?? null;
     PAD.there = true; PAD.kind = /054c|sony|dualsense|dualshock|playstation|^wireless controller/i.test(p.id) ? 'ps' : 'xbox';
-    const dead = settings.padDead ?? 0.1, L = stick(p.axes[0], p.axes[1], Math.max(0.14, dead)), R = stick(p.axes[2], p.axes[3], dead), new_ = [];
-    p.buttons.slice(0, 16).forEach((b, i) => {
+    const dead = settings.padDead ?? 0.1; let L = stick(p.axes[0], p.axes[1], Math.max(0.14, dead)), R = stick(p.axes[2], p.axes[3], dead); const new_ = [];
+    // Ein Stick zählt erst, wenn er einmal losgelassen war. Hängt er von Anfang an (kaputt, Lenkrad, fremde Belegung), nähme er sonst der Maus jedes Mal das Spiel weg
+    calmL ||= L.m <= 0.4; calmR ||= R.m <= 0.4;
+    if (!calmL) L = stick(); if (!calmR) R = stick();
+    p.buttons.forEach((b, i) => {
       const c = 'Pad' + i, v = value(b);
       if (down.has(c)) { if (v < 0.15) { down.delete(c); input()?.padUp(c); } } else if (v > 0.3) { down.add(c); new_.push(c); }
     });
@@ -89,6 +99,8 @@ export function createPad({ bus, settings, input, mode, nav, scroll, aim, pause,
     const used = new_.length > 0 || Math.max(L.m, R.m) > 0.4;
     if (used) PAD.on = true;
     tell();
+    // Neu belegen: Der Knopf geht an die Optionen und bedient das Menü nicht, auch nicht, solange er noch gehalten wird
+    if (PAD.grab && mode() !== 'game') { way = ''; walk = roll = false; if (used) fresh = false; if (new_.length) PAD.grab(new_[0]); return; }
     if (fresh && used) { fresh = false; new_.length = 0; } // Erst mit einem Druck meldet der Browser den Controller. Dieser eine soll noch nichts auslösen
     if (mode() === 'game') play(dt, L, R, new_); else menu(dt, L, p.axes[3], new_);
   };
@@ -104,7 +116,7 @@ export function createPad({ bus, settings, input, mode, nav, scroll, aim, pause,
       if (V.x || V.y || A.yaw || A.pitch) I.look(-V.x * k + A.yaw, V.y * k * (settings.padInvert ? 1 : -1) + A.pitch);
     }
     for (const c of list) {
-      if (c === PAD_PAUSE) { pause(); return; }
+      if (isPause(c)) { pause(); return; }
       I.padDown(c); press?.(c);
     }
   }
@@ -114,7 +126,7 @@ export function createPad({ bus, settings, input, mode, nav, scroll, aim, pause,
     edge = 0;
     if (mode() === 'replay') { way = ''; walk = roll = false; }
     for (const c of list) {
-      const what = NAV[c];
+      const what = NAV[c] ?? (isPause(c) ? 'start' : '');
       if (mode() === 'replay') { if (['ok', 'back', 'start'].includes(what)) skip(what); } else if (what && !WAYS.includes(what)) nav(what);
     }
     // Richtung halten: erst ein Schritt, nach einer Pause laufen sie durch

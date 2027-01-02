@@ -3,7 +3,7 @@
 // Wer den Kurs geschafft hat, bekommt den Führerschein und beim nächsten Mal nur noch Hilfe, wenn es irgendwo zweimal schiefgeht oder länger nicht weitergeht.
 import { STEP, newGhost, pose, unpack } from './ghost.js';
 import { keyName, forPad } from './tips.js';
-import { PAD, PAD_SKIP, padName } from './pad.js';
+import { PAD, padSkip, padName } from './pad.js';
 import { clamp, wrap } from './math.js';
 
 const BITS = [['left', 2], ['forward', 1], ['back', 4], ['right', 8], ['jump', 16], ['slide', 32], ['hook', 64], ['fire', 128]];
@@ -75,7 +75,7 @@ export function createCoach({ bus, settings, store = null }) {
     const k = T.on && at === real && at < L.length - 1 && (fell >= SKIP || (off && idle >= LONG)) ? free() : '';
     if (k === offer) return;
     offer = k; who.className = k ? 'aus' : '';
-    if (k) who.replaceChildren(make('kbd', '', PAD.on ? padName(PAD_SKIP) : k.replace('Key', '')), ' Station auslassen'); else who.replaceChildren('Fahrlehrer');
+    if (k) who.replaceChildren(make('kbd', '', PAD.on ? padName(padSkip()) : k.replace('Key', '')), ' Station auslassen'); else who.replaceChildren('Fahrlehrer');
   }
   T.pass = () => T.key({ code: offer }); // vom Controller
   T.key = (e) => { if (offer && e.code === offer && !e.repeat && T.on) { left.push(L[real].title); T.skip?.(); } };

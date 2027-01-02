@@ -8,7 +8,7 @@ import { M, speedOf } from './move.js';
 import { createGame, RULES, TAGS } from './game.js';
 import { MODES } from './modes.js';
 import { createInput } from './input.js';
-import { PAD, PAD_SKIP, createPad } from './pad.js';
+import { PAD, padSkip, createPad } from './pad.js';
 import { createAssist } from './pad-aim.js';
 import { createBus } from './bus.js';
 import { createView } from './view.js';
@@ -120,7 +120,7 @@ const assist = createAssist(), prey = [];
 const pad = createPad({
   bus, settings, input: () => controls, mode: () => mode, pause: () => pause(), nav: (what) => guard('ui.nav', () => ui.nav?.(what)), scroll: (px) => guard('ui.scroll', () => ui.scroll?.(px)),
   skip: (what) => { if (!film.on) skipReplay(); else if (what !== 'ok') film.onEnd(); },
-  press: (code) => { if (code === PAD_SKIP) coach.pass(); },
+  press: (code) => { if (code === padSkip()) coach.pass(); },
   aim: (dt, look, move) => {
     if (!me?.alive || !world || waiting || over) return null;
     prey.length = 0;
@@ -385,7 +385,8 @@ function apply(key) {
   if (!key || key === 'quality') stage.setQuality({ low: 'niedrig', medium: 'mittel', high: 'hoch' }[settings.quality] ?? settings.quality ?? 'mittel');
   if (!key || key === 'volume') guard('sound', () => sound.setVolume(settings.volume ?? 0.7));
   if (!key || key === 'voice') guard('voice', () => sound.setVolume(settings.voice ?? 1, 'ansage')); // der Hafen-Ansager
-  if (!key || key === 'keys') input.bind();
+  if (!key || key === 'keys' || key === 'padKeys') input.bind();
+  if (key === 'padKeys') bus.emit('device', { pad: PAD.on, there: PAD.there, kind: PAD.kind }); // ein Tipp, der gerade dasteht, nennt den neuen Knopf
   if (!key || key === 'fps') stats.on = !!settings.fps || params.has('fps');
 }
 
@@ -521,7 +522,7 @@ function advance(dt) {
   if (show) { show.view(dt, mode === 'end' && intoFree()); }
   else if (playing) {
     const W = logic.WEAPONS?.[me.slot], a = me.ads ?? 0, zoom = weaponView.zoom ?? lerp(1, W?.zoom ?? 1, a * a * (3 - 2 * a));
-    input.zoom = lerp(1, zoom, 0.9) * lerp(1, settings.adsSens ?? 1, a);
+    input.zoom = lerp(1, zoom, 0.9) * lerp(1, (W?.scope ? (PAD.on ? settings.padScope : settings.scopeSens) : settings.adsSens) ?? 1, a); // im Zielfernrohr gilt ein eigener Faktor, je einer für Maus und Controller
     view.update(dt, me, input.yaw, input.pitch, { fov: settings.fov ?? 105, zoom, kick: weaponView.viewKick, shake: settings.shake ?? 1 });
     topSpeed = Math.max(topSpeed, speedOf(me.s));
   } else if (me && mode !== 'menu') deathCamera(dt);

@@ -1,9 +1,9 @@
 // Einstellungen: sechs Reiter, jede Änderung gilt sofort und wird gespeichert.
 import { h, button, text, on, css, num } from './dom.js';
 import { RANGES, fit, resetSettings, cm360 } from './settings.js';
-import { ACTIONS, codeOf, label, learn, layoutReady, bind, unbind, missing } from './keys.js';
+import { ACTIONS, codeOf, label, learn, layoutReady, bind, unbind, missing, bindPad, missingPad } from './keys.js';
 import { createRange } from './range.js';
-import { PAD, PAD_PAUSE, padCap, padName } from '../../js/pad.js';
+import { PAD, padName } from '../../js/pad.js';
 
 /* ------------------------------------------------------ Bausteine für Zeilen */
 export function controls(cx) {
@@ -63,7 +63,7 @@ export function controls(cx) {
       return h('div', 'hu-zeile', lab, w);
     },
   };
-  const resetOne = (path) => { const [obj, key, group] = at(path); const old = structuredClone(S); resetSettings(S, { sens: 'maus', adsSens: 'maus', padSens: 'pad', padInvert: 'pad', padAim: 'pad', padRumble: 'pad', padDead: 'pad', fov: 'bild', shake: 'bild', volume: 'ton', music: 'ton', voice: 'ton', hudSize: 'hud', crosshair: 'fadenkreuz' }[group]); const v = obj[key]; restore(S, old); at(path)[0][key] = v; };
+  const resetOne = (path) => { const [obj, key, group] = at(path); const old = structuredClone(S); resetSettings(S, { sens: 'maus', adsSens: 'maus', scopeSens: 'maus', padScope: 'pad', padSens: 'pad', padInvert: 'pad', padAim: 'pad', padRumble: 'pad', padDead: 'pad', padKeys: 'pad', fov: 'bild', shake: 'bild', volume: 'ton', music: 'ton', voice: 'ton', hudSize: 'hud', crosshair: 'fadenkreuz' }[group]); const v = obj[key]; restore(S, old); at(path)[0][key] = v; };
   return C;
 }
 function restore(to, from) { for (const k in from) if (from[k] && typeof from[k] === 'object' && !Array.isArray(from[k])) restore(to[k], from[k]); else to[k] = from[k]; }
@@ -115,10 +115,20 @@ export function createOptions(cx) {
     if (body.parentNode) body.parentNode.scrollTop = y;
     page.lastChild.firstChild.focus({ preventScroll: true, focusVisible: cx.byKey });
   });
+  // Der Regler hier gilt nur für die Maus. Wer mit dem Controller spielt, sucht sonst an der falschen Stelle
+  function padHint() {
+    const b = button('hu-knopf blau', 'Zum Controller', () => { cx.sound('click'); open('pad'); bs[2].focus({ preventScroll: true, focusVisible: cx.byKey }); });
+    const row = h('div', 'hu-zeile kurz', h('span', 'hu-l', 'Controller angeschlossen'), b, h('small', '', 'Diese Regler gelten nur für die Maus. Wie schnell der Stick dreht, stellst du beim Controller ein.'));
+    const show = () => { row.hidden = !PAD.there; };
+    cx.onDevice = show; show();
+    return row;
+  }
   const pages = {
     maus: (C) => [
+      padHint(),
       C.slide('Empfindlichkeit', 'sens', null, { type: true, log: true, note: (v) => `Gleicher Wert wie in CS2 und Valve-Spielen. Volle Drehung: ${num(cm360(v), 1)} cm bei 800 DPI` }),
       C.slide('Beim Zielen', 'adsSens', pct, { note: () => 'Faktor, wenn du durchs Visier schaust' }),
+      C.slide('Im Zielfernrohr', 'scopeSens', pct, { note: () => 'Nur mit dem Scharfschützengewehr. Niedriger heißt ruhiger' }),
       C.toggle('Maus umkehren', 'invert', 'Maus nach vorn schaut nach unten'),
     ],
     bild: (C) => [
@@ -163,23 +173,64 @@ export function createOptions(cx) {
   };
 
   /* ---- Controller ---- */
-  // Was wo liegt, ist fest. Die Namen richten sich nach dem, was angeschlossen ist.
-  const MOVES = [['Laufen', () => 'Linker Stick'], ['Umsehen', () => 'Rechter Stick'], ...[['jump'], ['slide'], ['hook'], ['fire'], ['ads'], ['reload'], ['next'], ['prev'], ['last'], ['sticker'], ['scores']].map(([id]) => [ACTIONS.find((a) => a.id === id).name, () => padCap(id)]), ['Pause', () => padName(PAD_PAUSE)]];
+  // Die Namen richten sich nach dem, was angeschlossen ist. Nur die Sticks sind fest.
+  const PADS = [['Bewegen', ['jump', 'slide', 'hook']], ['Kämpfen', ['fire', 'ads', 'reload']], ['Waffen', ['next', 'prev', 'last', 'slot1', 'slot2', 'slot3', 'slot4', 'slot5']], ['Sonstiges', ['pause', 'scores', 'sticker']]];
+  const nameOf = (id) => ACTIONS.find((a) => a.id === id)?.name ?? 'Pause';
   function padPage(C) {
-    const state = h('p'), list = h('div', 'hu-knoepfe');
-    state.setAttribute('role', 'status');
+    const state = h('p'), msg = h('div', 'hu-meldung'), list = h('div'), cells = [], fixed = h('p');
+    state.setAttribute('role', 'status'); msg.setAttribute('role', 'status');
+    let wait = null;
+    const say = (t, good) => { text(msg, t); on(msg, 'gut', good); };
     const show = () => {
-      text(state, PAD.there ? `${PAD.kind === 'ps' ? 'PlayStation-Controller' : 'Controller'} ist da, du kannst sofort damit spielen.` : 'Kein Controller zu sehen. Schließ ihn an und drück irgendeinen Knopf, vorher meldet ihn der Browser nicht.');
-      list.replaceChildren(...MOVES.map(([what, cap]) => h('div', 'hu-taste', h('span', '', what), h('b', '', cap()))));
+      text(state, PAD.there ? `${PAD.kind === 'ps' ? 'PlayStation-Controller' : 'Controller'} ist da, du kannst sofort damit spielen. Jeden Knopf kannst du weiter unten umlegen.` : 'Kein Controller zu sehen. Schließ ihn an und drück irgendeinen Knopf, vorher meldet ihn der Browser nicht.');
+      text(fixed, `Laufen und Umsehen liegen fest auf den Sticks. Im Menü bleibt ${padName('Pad0')} immer Auswählen und ${padName('Pad1')} Zurück. Paddles auf der Rückseite melden sich meistens als der Knopf, den sie im Profil des Controllers nachmachen.`);
+      for (const [b, id, i] of cells) {
+        if (wait?.b === b) continue;
+        const code = S.padKeys[id][i];
+        text(b, code ? padName(code) : ''); on(b, 'wartet', false); b.setAttribute('aria-label', `${nameOf(id)}, ${i ? 'zweiter' : 'erster'} Knopf: ${code ? padName(code) : 'frei'}`);
+      }
     };
+    const end = () => { wait = null; cx.capture(null); PAD.grab = null; show(); };
+    function start(b, id, i) {
+      if (wait) end();
+      wait = { b, id, i };
+      on(b, 'wartet', true); text(b, 'Knopf drücken');
+      say(`Drück den neuen Knopf für „${nameOf(id)}“. Esc bricht ab, Entf macht das Feld leer.`, true);
+      PAD.grab = (code) => {
+        const r = bindPad(S, id, i, code);
+        if (!r.ok) { say(r.error); return; }
+        end(); cx.changed('padKeys'); cx.sound('click');
+        const free = missingPad(S).map(nameOf), gone = free.length ? `Ohne Knopf: ${free.join(', ')}.` : '';
+        say([r.taken && (r.swapped ? `Getauscht: „${nameOf(r.taken)}“ liegt jetzt auf ${padName(r.swapped)}.` : `${padName(code)} gehörte zu „${nameOf(r.taken)}“ und ist jetzt umgezogen.`), gone].filter(Boolean).join(' '), !gone);
+      };
+      cx.capture((e) => {
+        if (e.type === 'mousedown') { say(''); end(); return e.target === b; } // noch mal auf das Feld oder daneben: doch nicht
+        if (e.type !== 'keydown') return false;
+        if (e.code === 'Escape') { say(''); end(); } else if (e.code === 'Delete' || e.code === 'Backspace') {
+          if (id === 'pause' && S.padKeys.pause.length < 2) { say('Die Pause braucht einen Knopf, sonst kommst du nicht mehr aus der Runde.'); return true; }
+          S.padKeys[id].splice(i, 1); say(''); end(); cx.changed('padKeys');
+        } else say('Das war die Tastatur. Hier zählt nur ein Knopf am Controller.');
+        return true;
+      });
+    }
+    for (const [group, ids] of PADS) {
+      list.append(h('h3', '', group));
+      for (const id of ids) {
+        const row = h('div', 'hu-taste', h('span', '', nameOf(id)));
+        for (const i of [0, 1]) { const b = button('', '', () => start(b, id, i)); cells.push([b, id, i]); row.append(b); }
+        list.append(row);
+      }
+    }
     show(); cx.onDevice = show;
+    stop = () => { if (wait) end(); };
     return [state,
       C.slide('Empfindlichkeit', 'padSens', (v) => num(v, 2), { note: (v) => `Stick ganz am Rand: ${num(220 * v)} Grad pro Sekunde` }),
+      C.slide('Im Zielfernrohr', 'padScope', pct, { note: () => 'Nur mit dem Scharfschützengewehr. Niedriger heißt ruhiger' }),
       C.slide('Zielhilfe', 'padAim', loud, { note: () => 'Bremst den Blick am Gegner ab und zieht ein Stück mit. Gilt nur mit Controller' }),
       C.slide('Vibration', 'padRumble', loud),
       C.slide('Totzone', 'padDead', pct, { note: () => 'Höher stellen, wenn sich der Blick von selbst dreht' }),
       C.toggle('Blick umkehren', 'padInvert', 'Stick nach vorn schaut nach unten'),
-      h('h3', '', 'Was liegt wo'), list];
+      h('h3', '', 'Knöpfe belegen'), h('p', '', 'Wähl ein Feld und drück den neuen Knopf. Jede Aktion kann zwei haben.'), msg, list, fixed];
   }
 
   /* ---- Tasten belegen ---- */
@@ -189,12 +240,13 @@ export function createOptions(cx) {
     let wait = null;
     const redraw = () => { for (const [b, id, i] of cells) { const code = S.keys[id][i]; text(b, code ? label(code) : ''); on(b, 'wartet', false); b.setAttribute('aria-label', `${ACTIONS.find((a) => a.id === id).name}, ${i ? 'zweite' : 'erste'} Taste: ${code ? label(code) : 'frei'}`); } };
     const say = (t, good) => { text(msg, t); on(msg, 'gut', good); };
-    const end = () => { wait = null; cx.capture(null); redraw(); };
+    const end = () => { wait = null; cx.capture(null); PAD.grab = null; redraw(); };
     function start(b, id, i) {
       if (wait) end();
       wait = { b, id, i };
       on(b, 'wartet', true); text(b, 'Taste drücken');
       say('Esc bricht ab, Entf macht das Feld leer.', true);
+      PAD.grab = () => { end(); say('Hier geht es um Tastatur und Maus. Die Knöpfe am Controller belegst du im Reiter „Controller“.'); };
       cx.capture((e) => {
         if (e.type === 'mousedown' && e.button === 0 && e.target !== b) { say(''); end(); return false; } // daneben geklickt heißt: doch nicht
         if (e.type === 'keydown') {

@@ -57,6 +57,17 @@ function room({ focus = true, policy = () => 20, early = false } = {}) {
 { const R = room({ policy: () => 'NotAllowedError' }); R.I.lock(); R.fire('blur'); ok('Fenster verlassen, bevor die Maus gefangen ist: Bescheid sagen', R.log.includes('weg'));
   const S = room(); await S.I.lock(); S.fire('blur'); ok('Mit gefangener Maus meldet sich nur der Browser', !S.log.includes('weg')); }
 
+{ const was = Object.getOwnPropertyDescriptor(globalThis, 'navigator'), as = (vendor) => Object.defineProperty(globalThis, 'navigator', { value: { vendor }, configurable: true, writable: true });
+  const last = (R, parts) => { const e = { movementX: parts.at(-1), movementY: 0, buttons: 0, clientX: 500, clientY: 300 }; R.fire('pointermove', { ...e, getCoalescedEvents: () => parts.map((movementX) => ({ movementX, movementY: 0 })) }); R.fire('mousemove', e); };
+  as('Apple Computer, Inc.'); const S = room(); await S.I.lock(); last(S, [4, 4, 4, 4]); ok('Safari meldet nur das letzte Teil: Alle Teile zählen', Math.abs(S.I.yaw + 16 * DEG) < 1e-9, S.I.yaw.toFixed(5));
+  S.fire('mousemove', { movementX: 4, movementY: 0, buttons: 0 }); ok('Ohne Teile zählt die Bewegung selbst, nichts doppelt', Math.abs(S.I.yaw + 20 * DEG) < 1e-9);
+  last(S, [4, 9000, 4]); ok('Ein Riesensprung fliegt auch dort raus', Math.abs(S.I.yaw + 28 * DEG) < 1e-9);
+  as('Google Inc.'); const C = room(); await C.I.lock(); C.move([4, 4, 4, 4]); ok('Chrome zählt schon selbst zusammen', Math.abs(C.I.yaw + 16 * DEG) < 1e-9);
+  if (was) Object.defineProperty(globalThis, 'navigator', was); else delete globalThis.navigator; }
+{ const { PAD } = await import('../js/pad.js'), R = room(); PAD.on = true; await R.I.lock(); R.move([50]); ok('Runde mit dem Controller: kein Fang, Maus zählt nicht', R.I.free && !R.held() && R.I.yaw === 0);
+  PAD.on = false; R.move([50]); ok('Griff zur Maus: Sie schaut sich sofort um, auch ohne Klick', Math.abs(R.I.yaw + 50 * DEG) < 1e-9, R.I.yaw.toFixed(4));
+  R.key('KeyW'); await wait(200); ok('Die erste Taste fängt die Maus', R.held() && R.I.locked && !R.I.free && R.I.held('forward')); }
+
 /* ------------------------------------------------------------------ Haken und Schuss */
 { const R = room(); await R.I.lock(); R.I.yaw = 1; R.key('KeyE'); R.I.yaw = 1.4; const a = R.I.take(), b = R.I.take();
   ok('Haken fliegt dorthin, wo man beim Drücken hinsah, danach folgt der Blick wieder', a.hookTap && a.exact && a.yaw === 1 && !b.hookTap && !b.exact && b.yaw === 1.4); R.up('KeyE');

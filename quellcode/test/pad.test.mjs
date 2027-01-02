@@ -55,6 +55,11 @@ function room() {
 { const R = room(); R.tap(0); R.mode = 'game'; R.run(); for (const fn of on.mousedown) fn({}); R.gp.axes[0] = 0.3; R.gp.axes[2] = 0.25; R.run(60);
   ok('Alter Controller mit wandernden Sticks liegt daneben: Maus und Tasten stören sie nicht', !PAD.on && !R.I.stick?.m && R.I.yaw === 0);
   R.gp.axes[2] = 0.6; R.run(6); ok('Ein deutlicher Stick übernimmt wieder', PAD.on && R.I.yaw < 0 && R.I.stick.m > 0); }
+{ const R = room(); R.gp.axes[3] = -1; R.gp.axes[1] = 0.55; R.mode = 'game'; R.run(60); ok('Sticks, die von Anfang an hängen, nehmen der Maus nichts weg', PAD.there && !PAD.on && R.I.pitch === 0 && !R.I.stick?.m);
+  R.tap(0); R.run(5); ok('auch nicht nach einem Knopf', PAD.on && R.I.pitch === 0 && !R.I.stick.m);
+  R.gp.axes[3] = 0; R.run(); R.gp.axes[3] = -1; R.run(5); ok('Einmal losgelassen, zählt der Stick', R.I.pitch > 0 && !R.I.stick.m); }
+{ const R = room(), mv = (t, n) => { for (const fn of on.mousemove) fn({ timeStamp: t, movementX: n, movementY: 0 }); }; R.tap(0); mv(1000, 50); mv(2000, 50); ok('Zwei Stöße an den Tisch: bleibt beim Controller', PAD.on);
+  for (let t = 3000; t < 5000; t += 100) mv(t, 6); ok('Langsam geschoben ist trotzdem die Maus', !PAD.on); }
 { const R = room(); R.list = () => { throw new Error('verboten'); }; R.run(); ok('Verbietet der Rahmen den Controller, läuft alles weiter', !PAD.there);
   const S = room(); S.gp.id = 'DualSense Wireless Controller (STANDARD GAMEPAD Vendor: 054c Product: 0ce6)'; S.tap(0); ok('PlayStation wird erkannt', PAD.kind === 'ps'); }
 { const R = room(), got = []; R.gp.id = 'DualSense Edge Wireless Controller (STANDARD GAMEPAD Vendor: 054c Product: 0df2)'; R.gp.buttons = Array.from({ length: 18 }, () => ({ pressed: false, value: 0 }));
