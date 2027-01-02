@@ -445,6 +445,16 @@ const TABLE = `
 .hu-schein dt{flex:1;white-space:nowrap}
 .hu-schein dd{margin:0;font-weight:800;font-size:max(13px,calc(var(--u)*22));white-space:nowrap}
 .hu-schein em{flex:none;padding:0 calc(var(--u)*7);border:calc(var(--u)*2.5) solid var(--rot);color:#c93119;font:800 max(12px,calc(var(--u)*17))/1.2 "Saira Condensed","Arial Narrow",sans-serif;transform:rotate(-5deg)}
+/* Unten, wo man auf einem Lieferschein unterschreibt: der eigene Name zum Ändern */
+.hu-schein .hu-namen{align-items:center;gap:calc(var(--u)*8);margin-top:calc(var(--u)*10);border:0}
+.hu-namen label{position:relative;flex:1;display:flex;align-items:center;gap:calc(var(--u)*12);min-width:0;white-space:nowrap}
+.hu-namen input{flex:1;width:0;min-width:0;height:max(24px,calc(var(--u)*38));padding:0 max(22px,calc(var(--u)*36)) 0 calc(var(--u)*10);border:0;border-bottom:calc(var(--u)*3) solid var(--dunkel);background:var(--weiss);outline:none;color:var(--dunkel);font-size:max(13px,calc(var(--u)*23));font-weight:800;text-overflow:ellipsis;user-select:text;-webkit-user-select:text}
+.hu-namen input:hover{background:#e6e3da}
+.hu-namen input:focus{background:#fff;outline:calc(var(--u)*4) solid var(--blau)}
+.hu-namen label svg{position:absolute;right:calc(var(--u)*10);width:max(12px,calc(var(--u)*19));height:max(12px,calc(var(--u)*19));color:var(--matt);pointer-events:none}
+.hu-namen input:focus + svg{display:none}
+.hu-namen .hu-dice{position:static;flex:none;width:max(24px,calc(var(--u)*38));height:max(24px,calc(var(--u)*38));margin:0}
+.hu-ende .ich{cursor:text}
 .hu-ende .hu-knopf{font-size:calc(var(--u)*26);padding:calc(var(--u)*12) calc(var(--u)*30)}
 .hu-gleich{margin:0;padding:calc(var(--u)*12) calc(var(--u)*24);background:#fff;color:var(--dunkel);font-size:calc(var(--u)*26);font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
 .hu-ende .hu-knopf:focus-visible{outline:calc(var(--u)*4) solid #fff;outline-offset:calc(var(--u)*2)}
@@ -683,8 +693,8 @@ const NARROW = `
 .hu.narrow .hu-ende{left:12px;top:auto;bottom:calc(var(--u)*16);transform:none;max-height:66%;gap:calc(var(--u)*11)}
 .hu.narrow .hu-ende h1{font-size:calc(var(--u)*56*var(--k,1))}
 .hu.narrow .hu-ende .hu-tab header{display:none}
-.hu.narrow .hu-ende .hu-knopf{padding-inline:calc(var(--u)*20)} /* so reichen meist zwei Reihen */
-.hu.narrow .hu-gleich{padding-inline:calc(var(--u)*16)}
+.hu.narrow .hu-ende .hu-knopf{padding-inline:calc(var(--u)*16)} /* so reichen meist zwei Reihen, online mit Clip sogar eine */
+.hu.narrow .hu-gleich{padding-inline:calc(var(--u)*13)}
 .hu.narrow .hu-schein dl{gap:0 calc(var(--u)*18)}
 .hu.narrow .hu-blitz{width:calc(var(--u)*190);padding:calc(var(--u)*8) calc(var(--u)*8) calc(var(--u)*6)}
 .hu.narrow .hu-blitz > i{width:calc(var(--u)*62);margin-left:calc(var(--u)*-31);height:calc(var(--u)*18)}
@@ -705,4 +715,83 @@ const NARROW = `
 @media (prefers-reduced-motion:reduce){.hu *,.hu *::before,.hu *::after{animation:none!important;transition:none!important}}
 `;
 
-export const CSS = BASE + STACK + BOARD + HUD + TABLE + STAMPS + STICKERS + NARROW;
+/* -------------------------------------------------------- Stimmzettel */
+// Abstimmung über die nächste Runde: rechts unten neben der Endtafel, im schmalen Fenster mitten darin. Jede Stimme ist ein kleiner Container in der Farbe der Weste, und die Container stapeln sich.
+// Gerechnet wird mit --z: wie --u, aber nie größer, als der Zettel breit ist.
+const VOTES = `
+.hu-layer{--box:min(max(calc(var(--u)*660),420px),calc(100% - var(--u)*106 - 330px))} /* so bleiben dem Zettel auch im kleinen Fenster 330 px */
+.hu:not(.narrow) .wahl .hu-ende{width:var(--box);container:tafel/inline-size}
+@container tafel (max-width:400px){.hu-ende .hu-liste .weg{display:none}.hu-ende .hu-schein :is(h3,dl,.hu-frisch){display:none}.hu-ende .hu-schein .hu-namen{margin-top:0}}
+.hu-stimmen{container:zettel/inline-size;position:absolute;right:calc(var(--u)*16);bottom:calc(var(--u)*20);width:min(calc(var(--u)*800),calc(100% - var(--u)*106 - var(--box)));background:var(--weiss);color:var(--dunkel);pointer-events:auto}
+.hu-stimmen > *{--z:min(var(--u),calc(100cqw/800))}
+.hu-stimmen header{display:flex;align-items:center;gap:calc(var(--z)*16);padding:calc(var(--z)*7) calc(var(--z)*8) calc(var(--z)*7) calc(var(--z)*20);min-height:calc(var(--z)*54);background:var(--blau);color:var(--weiss);white-space:nowrap}
+.hu-stimmen h2{margin:0;font:400 max(15px,calc(var(--z)*30))/1.2 "Saira Stencil One",Impact,sans-serif;text-transform:uppercase}
+.hu-stimmen header span{flex:1;font-size:max(13px,calc(var(--z)*22))}
+.hu-stimmen header :is(i,b){font-style:normal;font-weight:700}
+.hu-stimmen header .hu-knopf{padding:calc(var(--z)*6) calc(var(--z)*16) calc(var(--z)*7);background:var(--weiss);color:var(--dunkel);font-size:max(13px,calc(var(--z)*21))}
+.hu-stimmen header .hu-knopf:hover{background:#fff}
+.hu-stimmen header .hu-knopf[aria-pressed=true]{background:#0a3f76;color:var(--weiss)}
+.hu-stimmen header .hu-knopf:focus-visible{outline:calc(var(--z)*4) solid #fff;outline-offset:calc(var(--z)*2)}
+.hu-zettel{display:grid;gap:calc(var(--z)*8);padding:calc(var(--z)*12) calc(var(--z)*14) 0}
+.hu-zettel:last-child{padding-bottom:calc(var(--z)*14)}
+.hu-zettel.rules{grid-template-columns:repeat(3,minmax(0,1fr))}
+.hu-zettel.map{grid-template-columns:repeat(4,minmax(0,1fr))}
+.hu-stimme{--d:max(1px,calc(var(--z)*1.5));position:relative;min-width:0;background:#fff;border:max(2px,calc(var(--z)*3)) solid transparent;color:var(--dunkel)}
+.hu-stimme b{font:700 max(12px,calc(var(--z)*21))/1.05 "Saira Condensed","Arial Narrow",sans-serif}
+.hu-stimme:hover{border-color:var(--stahl)}
+.hu-stimme:focus-visible{z-index:1;outline:calc(var(--z)*4) solid var(--blau);outline-offset:calc(var(--z)*2)}
+.hu-stimme[aria-checked=true]{background:var(--blau);border-color:var(--blau);color:var(--weiss)}
+.hu-stimme.sieg{background:var(--rot);border-color:var(--rot);color:#fff}
+.hu-stimme.raus{opacity:.45}
+.hu-stimme[aria-disabled=true]{cursor:default}
+.rules .hu-stimme{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:0 calc(var(--z)*9);min-height:calc(var(--z)*50);padding:0 calc(var(--z)*8)}
+.rules .hu-stimme svg{width:max(17px,calc(var(--z)*29));height:max(17px,calc(var(--z)*29));overflow:visible}
+.hu-zahlt{display:flex;align-items:flex-end;gap:calc(var(--z)*8)}
+.hu-zahlt u{min-width:1ch;text-decoration:none;font-size:max(13px,calc(var(--z)*23));font-weight:800;line-height:.9;text-align:right}
+.hu-stapel{display:flex;flex-wrap:wrap-reverse;justify-content:flex-end;align-content:flex-start;gap:calc(var(--d)*2);width:calc(var(--z)*46)}
+.hu-stapel i{width:calc((100% - var(--d)*2*(var(--n) - 1))/var(--n));aspect-ratio:1;border-radius:50%;background:var(--f);box-shadow:0 0 0 var(--d) var(--tinte)} /* ein Punkt je Stimme */
+.map .hu-stimme{display:flex;flex-direction:column;justify-content:flex-end;aspect-ratio:16/9.6;overflow:hidden}
+.map .hu-stimme > :is(canvas,.hu-leer){position:absolute;inset:0;width:100%;height:100%;object-fit:cover;background:linear-gradient(#bcd8e6,#e9e4d6)}
+.map .hu-stimme b{position:relative;order:1;padding:calc(var(--z)*2) calc(var(--z)*7) calc(var(--z)*3);background:inherit}
+.map .hu-zahlt{position:relative;align-self:flex-end;padding:calc(var(--z)*6) calc(var(--z)*6) calc(var(--z)*5) calc(var(--z)*7);background:#fff;color:var(--dunkel)}
+.map .hu-zahlt.leer{visibility:hidden}
+.map .hu-stimme[aria-checked=true]::before,.map .hu-stimme[aria-checked=true]::after{content:"";position:absolute;left:0;top:0;z-index:1;width:max(16px,calc(var(--z)*28));aspect-ratio:1;background:inherit}
+.map .hu-stimme[aria-checked=true]::after{background:#fff;clip-path:polygon(16% 50%,28% 38%,42% 52%,72% 22%,84% 34%,42% 76%)}
+.hu-stimme .hu-stempel{--e:calc(var(--z)*.95);--min:12px}
+.map .hu-stempel{position:absolute;inset:0 0 34%;width:max-content;height:max-content;margin:auto;background:#fff}
+.rules .hu-stempel{padding:0;border:0;background:none;color:inherit;font:800 max(12px,calc(var(--z)*21))/1 "Saira Condensed","Arial Narrow",sans-serif;text-transform:none;transform:none;-webkit-mask:none;mask:none;animation-name:hu-auf}
+.rules .sieg .hu-zahlt{display:none}
+/* Wenig Platz: Bei den Spielarten stehen die Stimmen in einer Reihe unter dem Namen */
+@container zettel (max-width:600px){
+  .hu-stimmen > *{--z:min(var(--u),calc(100cqw/680))}
+  .hu-stimmen header i{display:none}
+  .rules .hu-stimme{grid-template:auto auto/auto minmax(0,1fr);align-content:center;min-height:max(34px,calc(var(--z)*56))}
+  .rules .hu-stimme svg{grid-row:span 2}
+  .rules .hu-stimme:not(.sieg):has(.leer) b{grid-row:span 2}
+  .rules .hu-zahlt.leer{display:none}
+  .rules .hu-zahlt{align-items:center;margin-top:calc(var(--z)*3)}
+  .rules .hu-stapel{flex-wrap:nowrap;width:auto}
+  .rules .hu-stapel i{flex:0 1 auto;width:max(8px,calc(var(--z)*13));min-width:3px}
+  .map .hu-stimme b{font-size:max(12px,calc(var(--z)*19))} /* sonst bricht „Kranplatz bei Nacht“ um */
+}
+@container zettel (max-width:400px){.hu-zettel.map{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media (max-height:430px),(max-width:860px){.hu .wahl .hu-blitz{display:none}} /* sonst bleibt den Siegern kein Platz */
+@media (max-height:430px){ /* ohne Bilder */
+  .map .hu-stimme{display:grid;align-content:center;justify-content:start;min-height:36px;padding:0 calc(var(--z)*8);aspect-ratio:auto}
+  .map .hu-stimme > :is(canvas,.hu-leer),.map .hu-stimme::before,.map .hu-stimme::after{display:none!important}
+  .map .hu-stimme b{order:0;padding:0}
+  .map .hu-zahlt{align-self:auto;align-items:center;margin-top:calc(var(--z)*3);padding:0;background:none;color:inherit}
+  .map .hu-zahlt.leer{display:none}
+  .map .hu-stapel{flex-wrap:nowrap;width:auto}
+  .map .hu-stapel i{flex:0 1 auto;width:8px;min-width:3px}
+  .map .hu-stempel{position:static;padding:0;border:0;background:none;color:inherit;font:800 12px/1 "Saira Condensed","Arial Narrow",sans-serif;text-transform:none;transform:none;-webkit-mask:none;mask:none;animation-name:hu-auf}
+  .map .sieg .hu-zahlt{display:none}
+}
+.hu.narrow .hu-stimmen{position:relative;right:auto;bottom:auto;flex:none;width:auto}
+.hu.narrow .wahl .hu-ende{max-height:84%}
+.hu.narrow .wahl .hu-blitz{display:none}
+.hu.narrow .wahl .hu-schein :is(h3,dl,.hu-frisch){display:none}
+.hu.narrow .wahl .hu-schein .hu-namen{margin-top:0}
+`;
+
+export const CSS = BASE + STACK + BOARD + HUD + TABLE + STAMPS + STICKERS + NARROW + VOTES;

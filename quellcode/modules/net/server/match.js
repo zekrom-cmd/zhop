@@ -30,6 +30,11 @@ const LEAP = 6;           // m: ... und so viel darf es auf einmal sein
 const HIGH = 100;         // m: So weit über die Karte kommt niemand
 const FULL = 20;          // so viele Kämpfer passen höchstens in ein Match
 const CROWD = 64;         // so viele offene Leitungen und gemerkte Punkte höchstens
+const NAMED = 1000;       // ms: Öfter bekommt niemand einen neuen Namen. Will er es, gilt am Ende der letzte.
+const POLL = 20;          // s: So lange dauert die Pause, wenn über die nächste Runde abgestimmt wird ...
+const AGREED = 3;         // ... und so lange noch, sobald alle gewählt haben
+const SHOWN = 2;          // s: So lange steht das Ergebnis mindestens da
+const LOAD = 20;          // s: So lange warten alle auf die neue Karte, danach bleibt es bei der alten
 const PLACE = ['x', 'y', 'z', 'hx', 'hy', 'hz'];
 // Verrechnet sich ein Bot, soll bei den anderen keine null stehen, wo sie eine Zahl erwarten
 const round = (k, v) => (typeof v !== 'number' ? v : Number.isFinite(v) ? Math.round(v * 1000) / 1000 : 0);
@@ -38,29 +43,37 @@ const whole = (x, a, b, or) => (Number.isFinite(+x) && x !== null && x !== '' ? 
 const when = (x, time) => bound(+x || time, time - 1500, time + SLACK);
 
 export class Match {
-  // options: { fill: Kämpfer insgesamt mit Bots, level: Stärke der Bots, rules: Spielart, time: Sekunden pro Runde, end: Sekunden Pause danach, max: Menschen }
-  constructor({ map, mapId = map.id, code = '', rng = Math.random, options = {}, world = null, nav = null, build = BUILD }) {
-    this.map = map; this.mapId = mapId; this.code = code; this.rng = rng; this.build = build;
-    this.o = { fill: whole(options.fill, 0, 16, 8), level: options.level ?? 'normal', time: whole(options.time, 20, 3600, RULES.time), end: whole(options.end, 1, 600, RULES.endTime), max: whole(options.max, 1, 16, 12) };
-    this.world = world ?? new World(map.solids, map.water?.y);
-    this.bus = createBus();
-    this.hit = null;            // der Treffer, der gerade verrechnet wird
-    this.bus.on('hit', (h) => { this.hit = h; });
-    this.G = createGame({ map, world: this.world, bus: this.bus, weapons: logic, rules: options.rules, rng });
-    this.bots = createBots({ map, world: this.world, rng, weapons: logic.WEAPONS, difficulty: this.o.level, nav: nav ?? undefined }).listen(this.bus);
-    this.who = new Map();       // id -> { id, f, idx, life, track, last, sent, peer, start, deadAt, spawnAt, had }
+  // options: { fill: Kämpfer insgesamt mit Bots, level: Stärke der Bots, rules: Spielart, time: Sekunden pro Runde, end: Sekunden Pause danach, max: Menschen,
+  //   polls: { maps, modes } = was nach jeder Runde zur Wahl steht, ohne das gibt es keine Abstimmung }
+  constructor({ map, mapId, code = '', rng = Math.random, options = {}, world, nav, build = BUILD }) {
+    this.code = code; this.rng = rng; this.build = build;
+    this.o = { fill: whole(options.fill, 0, 16, 8), level: options.level ?? 'normal', time: whole(options.time, 20, 3600, RULES.time), end: whole(options.end, 1, 600, RULES.endTime), max: whole(options.max, 1, 16, 12), polls: options.polls ?? null };
     this.peers = new Map();     // conn -> Verbindung
     this.gone = new Map();      // token -> Punkte von Leuten, die gerade rausgeflogen sind
     this.verdicts = {};         // gemeldete Treffer: 'ok' oder Grund aus judge.js -> Anzahl
     this.far = 0;               // so viele Zustände waren zu weit vom letzten weg, siehe FAST
-    this.top = (map.max?.[1] ?? 1900) + HIGH;
+    this.poll = null;           // läuft gerade eine Abstimmung: { until, next: Ergebnis, set: die neue Karte, null = bleibt, undefined = lädt noch }
+    this.onmove = null;         // (next = { map, rules }): Die Mehrheit will woandershin. Wer den Raum hält, lädt die Karte und ruft move(next, set).
     this.start = null;          // lokale Zeit, bei der die Matchzeit 0 war
     this.time = 0;              // Matchzeit in ms beim letzten Aufruf von außen
     this.sim = 0;               // Matchzeit des letzten gerechneten Ticks
     this.seq = 0; this.sentAt = new Float64Array(256);
     this.mailed = ''; this.mailAt = 0; // was zuletzt über Paket oder Kartoffeln rausging und wann
     this.count = 0; this.lastIdx = 0; this.skins = 0; this.round = 0; this.syncAt = 0; this.mute = false; this.ill = 0; this.rush = false;
-    this.bus.on('*', (d, type) => this.onBus(d, type));
+    this.lay({ map, mapId, world, nav }, options.rules);
+  }
+
+  // Alles, was an Karte und Spielart hängt. set = { mapId, map, world, nav } wie aus maps.js
+  lay({ map, mapId = map.id, world, nav }, rules) {
+    const { rng } = this, bus = this.bus = createBus();
+    this.map = map; this.mapId = mapId; this.world = world ?? new World(map.solids, map.water?.y);
+    this.top = (map.max?.[1] ?? 1900) + HIGH;
+    this.hit = null;            // der Treffer, der gerade verrechnet wird
+    bus.on('hit', (h) => { this.hit = h; });
+    this.G = createGame({ map, world: this.world, bus, weapons: logic, rules, rng });
+    this.bots = createBots({ map, world: this.world, rng, weapons: logic.WEAPONS, difficulty: this.o.level, nav: nav ?? undefined }).listen(bus);
+    this.who = new Map();       // id -> { id, f, idx, life, track, last, sent, peer, start, deadAt, spawnAt, had }
+    bus.on('*', (d, type) => this.onBus(d, type));
   }
 
   get humans() { let n = 0; for (const P of this.peers.values()) if (P.id) n++; return n; }
@@ -86,6 +99,7 @@ export class Match {
     const P = {
       conn, id: null, W: null, token: '', out: [], ready: false, since: time, heard: time, body: time, seq: null, seqT: time, acks: [], here: null,
       known: false, ping: 0, load: 0, bad: 0, rate: newRate(), loud: { shot: newRate(), swing: newRate(), boom: newRate() }, stuck: -1e9, push: null, away: false, moved: time, shoved: time, mx: 0, mz: 0, turn: 0,
+      wish: '', named: -1e9, vote: {},
     };
     this.peers.set(conn, P);
     if (this.peers.size > CROWD) this.kick(P, 'full');
@@ -106,6 +120,7 @@ export class Match {
     this.gone.set(P.token, { id, score, kills, deaths, best, parcels, round: this.round, until: this.time + GONE });
     if (this.gone.size > CROWD) this.gone.delete(this.gone.keys().next().value);
     this.drop(id);
+    this.polled(); // vielleicht haben alle nur auf ihn gewartet
     return true;
   }
 
@@ -157,13 +172,20 @@ export class Match {
       // Die Spielart sagt nur im ersten Tick der Runde, worum es geht. Wer später kommt, erfährt es hier. Nach einem Abriss weiß er es noch.
       const { name, intro, hint } = G.mode;
       if (intro && !G.twist && !P.known && G.match.phase === 'play') this.tell(P, 'call', { to: P.id, big: name, mid: intro, small: hint?.() ?? '', tone: '', sec: 4 });
-      return;
+      return this.polled();
     }
     if (type === 'again') {
       if (P.ready && !f.alive && G.match.phase === 'play' && G.time - f.deadT > 0.4) { P.away = false; P.body = time; G.spawn(f); }
       return;
     }
-    if (type === 'away') { P.away = !!d.on; return; } // Tab im Hintergrund
+    if (type === 'away') { P.away = !!d.on; return this.polled(); } // Tab im Hintergrund
+    if (type === 'rename') { P.wish = cleanName(d.name, ''); if (time - P.named > NAMED) this.rename(P); return; }
+    if (type === 'vote') {
+      const { maps = [], modes = [] } = this.o.polls ?? {};
+      if (!this.poll || this.poll.next) return;
+      for (const [k, list] of [['map', maps], ['rules', modes]]) if (k in d && (d[k] === '' || list.includes(d[k]))) P.vote[k] = d[k];
+      return this.polled();
+    }
     if (type === 'bye') { this.closed(P.conn); P.conn.close('closed'); return; }
     if (!RELAY.has(type)) return;
     const e = { id: P.id, ...clean[type](d), at: when(d.at, time) };
@@ -189,15 +211,16 @@ export class Match {
     let old = this.gone.get(token);
     if (time > old?.until) old = null;
     const known = old?.round === this.round, fresh = this.humans === 0 && !known;
-    const names = this.G.fighters.filter((f) => f.kind === 'net').map((f) => f.name);
-    P.W = this.enter({
-      id: old?.id ?? `p${++this.count}`, name: freeName(wish, names), kind: 'net', skin,
-      ...(known && { score: old.score, kills: old.kills, deaths: old.deaths, best: old.best, parcels: old.parcels }),
-    }, P);
-    P.id = P.W.id; P.known = known;
+    this.seat(P, { id: old?.id ?? `p${++this.count}`, name: freeName(wish, this.names()), skin, ...(known && { score: old.score, kills: old.kills, deaths: old.deaths, best: old.best, parcels: old.parcels }) });
+    P.known = known;
     P.token = token || Array.from({ length: 24 }, () => Math.floor(this.rng() * 36).toString(36)).join('');
     this.balance();
     if (fresh) this.restart(); // ein leerer Raum fängt mit einer frischen Runde an
+    this.greet(P);
+  }
+  seat(P, more) { P.W = this.enter({ kind: 'net', ...more }, P); P.id = P.W.id; }
+  // Sucht ihm einen Startplatz und begrüßt ihn. Auf dem Feld steht er erst nach ready, wenn seine Karte geladen ist.
+  greet(P) {
     const { rules } = this.G, { W } = P;
     // Wer noch lädt, steht für die Platzwahl schon da. Nach einem Neustart kommen alle im selben Augenblick wieder.
     const soon = [...this.who.values()].filter((o) => o !== W && o.start && !o.f.alive && o.peer && !o.peer.ready);
@@ -209,6 +232,14 @@ export class Match {
       v: PROTO, id: P.id, token: P.token, room: this.code, map: this.mapId, mode: this.G.mode.id, fill: this.o.fill, level: this.o.level, max: this.o.max, rate: SEND, name: W.f.name, skin: W.f.skin, start: W.start,
       rules: { hp: rules.hp, respawn: rules.respawn, protect: rules.protect }, ...this.clock(),
     }], round)];
+  }
+
+  names(but) { return this.G.fighters.filter((f) => f.kind === 'net' && f !== but).map((f) => f.name); }
+  // Neuer Name für jemanden, der schon drin ist
+  rename(P) {
+    const { f } = P.W, was = f.name;
+    f.name = freeName(P.wish || was, this.names(f)); P.wish = ''; P.named = this.time;
+    if (f.name !== was) this.send('rename', { id: P.id, name: f.name });
   }
 
   clock() { return { at: this.sim, phase: this.G.match.phase, left: this.G.match.left }; }
@@ -258,13 +289,57 @@ export class Match {
 
   restart() {
     const { G } = this;
-    this.round++;
+    this.round++; this.poll = null;
     // Vor den Spawns, G.restart meldet es erst danach. Die Regeln der Sonderschicht zieht es auch erst da, deshalb stehen sie erst beim Abschicken fest.
     this.send('match', { phase: 'play', left: this.o.time, at: this.sim, get twist() { return G.twist?.ids; } }, null, !!G.twist);
     this.mute = true;
     G.restart(this.o.time);
     this.mute = false;
     for (const W of this.who.values()) if (W.peer?.ready && !W.peer.away) { W.peer.body = this.time; G.spawn(W.f); }
+  }
+
+  /* ------------------------------------------- Abstimmung über die nächste Runde */
+  // Der ganze Stand, so bekommt ihn jeder nach jeder Änderung
+  get votes() {
+    const { poll } = this, all = [...this.peers.values()].filter((P) => P.id);
+    const of = (k) => { const out = {}; for (const P of all) if (P.vote[k]) (out[P.vote[k]] ??= []).push(P.id); return out; };
+    return { ...this.o.polls, map: of('map'), rules: of('rules'), voters: all.length, left: Math.max(0, poll.until - this.G.time), next: poll.next };
+  }
+  // Etwas daran hat sich geändert. Haben alle gewählt, muss niemand mehr warten. Wer noch lädt oder den Tab gerade nicht sieht, hält niemanden auf.
+  polled() {
+    const { poll, G } = this, all = [...this.peers.values()].filter((P) => P.ready && !P.away);
+    if (!poll) return;
+    if (!poll.next && all.length && all.every((P) => P.vote.map && P.vote.rules)) poll.until = Math.min(poll.until, G.time + AGREED);
+    this.send('votes', this.votes);
+  }
+  // Die meisten Stimmen gewinnen, bei Gleichstand das Los. Ohne Stimmen undefined.
+  best(k) {
+    const list = Object.entries(this.votes[k]), most = Math.max(...list.map(([, who]) => who.length)), top = list.filter(([, who]) => who.length === most);
+    return top[Math.floor(this.rng() * top.length)]?.[0];
+  }
+  // In jedem Tick der Pause
+  rest() {
+    const { G, poll } = this;
+    if (!poll) { if (G.time - G.match.endT > this.o.end) this.restart(); return; }
+    if (G.time < poll.until) return;
+    if (poll.next) { if (poll.set) this.change(); else if (poll.set === null || G.time > poll.until + LOAD) this.restart(); return; }
+    poll.next = { map: this.best('map') ?? this.mapId, rules: this.best('rules') ?? G.mode.id };
+    poll.until = G.time + SHOWN;
+    if (poll.next.map === this.mapId && poll.next.rules === G.mode.id) poll.set = null;
+    this.send('votes', this.votes);
+    if (poll.set !== null) this.onmove?.(poll.next);
+  }
+  // Die Karte für das Ergebnis next ist da. set = null: Sie lädt nicht, dann bleibt alles, wie es ist. Zu spät zählt nicht mehr.
+  move(next, set) { if (this.poll?.next === next) this.poll.set = set; }
+  // Alle zusammen auf die neue Karte. Jeder bekommt noch einmal welcome, lädt und meldet sich mit ready, als käme er gerade erst.
+  change() {
+    const { next, set } = this.poll, people = [...this.peers.values()].filter((P) => P.id).map((P) => [P, P.W.f]);
+    for (const [P] of people) P.ready = P.known = false;
+    this.lay(set, next.rules);
+    for (const [P, { id, name, skin }] of people) this.seat(P, { id, name, skin });
+    this.balance();
+    this.restart();
+    for (const [P] of people) this.greet(P);
   }
 
   /* ----------------------------------------------------- Was Spieler schicken */
@@ -389,7 +464,13 @@ export class Match {
       for (const { f, had } of both) for (const slot of f.allow ?? []) had[slot] = this.time;
       this.send('kill', { ...d, at: this.sim, get s() { return s(); } }, null, !!this.G.mode.scored);
     }
-    if (type === 'match' && !this.mute) this.send('match', { ...d, at: this.sim, winner: this.winner });
+    if (type === 'match' && !this.mute) {
+      this.send('match', { ...d, at: this.sim, winner: this.winner });
+      if (d.phase !== 'end' || !this.o.polls) return;
+      this.poll = { until: this.G.time + POLL, next: null };
+      for (const P of this.peers.values()) P.vote = {};
+      this.polled();
+    }
   }
   // Platzt das Paket oder geht die Kartoffel hoch, wirft js/modes.js nur die Bots. Menschen rechnen ihre Bewegung selbst, sie bekommen denselben Stoß von hier.
   // shove(Richtung x, z, Abstand, wen) gibt den Stoß zurück oder nichts
@@ -423,7 +504,7 @@ export class Match {
       if (f.kind === 'bot') f.view.eye = (f.s.h < M.tall ? M.eyeLow : M.eye) * (f.twist?.size ?? 1);
       else if (f.alive && f.hp < rules.hp && G.time - f.hitT > rules.regenWait) f.hp = Math.min(rules.hp, f.hp + rules.regen * M.tick);
     }
-    if (G.match.phase === 'end' && G.time - G.match.endT > this.o.end) this.restart();
+    if (G.match.phase === 'end') this.rest();
   }
 
   everySecond(time) {
@@ -433,6 +514,7 @@ export class Match {
       P.bad = Math.max(0, P.bad - 5);
       if (!P.id ? time - P.since > HELLO : time - P.heard > DEAD) { this.kick(P, 'timeout'); continue; }
       if (time - P.moved > IDLE) { this.kick(P, 'idle'); continue; }
+      if (P.wish) this.rename(P);
       // Tab im Hintergrund oder Leitung weg: nicht als Zielscheibe stehen lassen
       if (P.W?.f.alive && time - P.body > HIDE) { P.W.f.alive = false; P.W.f.deadT = this.G.time; this.lose(P.W.f); this.send('hide', { id: P.id }); }
     }

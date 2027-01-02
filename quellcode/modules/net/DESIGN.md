@@ -49,13 +49,14 @@ conn = { send(state, events), close(why) }
 ```
 Die drei Callbacks setzt der Client direkt nach dem Erzeugen, der Link darf sie also erst im nächsten Microtask rufen.
 ```js
-const match = new Match({ map, mapId, code, rng?, world?, nav?, options? })   // options: { fill, level, rules, time, end, max }
+const match = new Match({ map, mapId, code, rng?, world?, nav?, options? })   // options: { fill, level, rules, time, end, max, polls }
 match.open(conn, now)                    // Verbindung steht
 match.receive(conn, state, events, now)  // Frame kam an, schon ausgepackt. Wirft nie, schließt conn selbst bei Unsinn.
 match.closed(conn, now)                  // Verbindung weg
 match.tick(now)                          // now = Uhr in ms, die nie rückwärts läuft; etwa 60 mal pro Sekunde rufen, rechnet innen feste Schritte
 match.humans, match.peers.size           // vorgestellte Menschen, alle offenen Verbindungen
 match.info()                             // { code, map, rules, players, max, bots, phase, left }
+match.onmove = (next) => {}              // Die Mehrheit will auf eine andere Karte oder Spielart: laden, dann match.move(next, { mapId, map, world, nav }), siehe „Abstimmung und Umzug“
 match.verdicts, match.far                // gemeldete Treffer: { ok: 12, late: 1, ... }, Gründe siehe judge.js; Zustände, die zu weit vom letzten weg waren. Nur zum Nachschauen
 ```
 Mehrere Matches laufen im selben Programm: **kein veränderlicher Zustand auf Modulebene.** Ist niemand verbunden, muss auch nicht getickt werden.
@@ -101,6 +102,16 @@ Auf dem Match läuft `js/modes.js` komplett: Punkte, Stufen, Paket, Kartoffeln, 
 - **Ansage:** `js/modes.js` sagt nur im ersten Tick der Runde, worum es geht. Wer später einsteigt, und das ist auch der Erste im Raum, bekommt das `call` dafür gleich nach `spawn`.
 - **Neue Spielart:** erst wenn sie hier läuft, gehört sie in die Liste in `server/options.js`. Bis dahin wird aus dem Wunsch Frei für alle.
 
+## Abstimmung und Umzug
+Nach jeder Runde stimmen in einem privaten Raum alle über Karte und Spielart der nächsten ab, der Raum bleibt dabei zusammen. Das macht `match.js` in der Pause, wenn `options.polls = { maps, modes }` da ist. `room.js` setzt es für alle Räume außer `OPEN…`.
+- Mit dem Abpfiff läuft die Abstimmung 20 s (`POLL`). Haben alle beides gewählt, sind es noch 3 s. Wer noch lädt oder den Tab nicht sieht, hält niemanden auf. Jeder hat je eine Stimme, die letzte zählt, und wer geht, nimmt seine mit.
+- Danach steht das Ergebnis (`next`) mindestens 2 s da. Die meisten Stimmen gewinnen, bei Gleichstand das Los unter den Besten. Ohne Stimmen bleibt alles, wie es ist.
+- Ändert sich nichts, geht es in derselben Runde weiter wie sonst auch. Sonst ruft das Match `onmove(next)`, `room.js` lädt die Karte und gibt sie mit `move(next, set)` zurück. Kommt sie nach 20 s nicht oder ist sie kaputt (`set = null`), geht es auf der alten weiter.
+- **Umzug:** Das Match legt Welt, Spiel und Bots neu an (`lay`), die Leute behalten Leitung, `id`, `token`, Name und Figur und fangen bei null an. Jeder bekommt noch einmal `welcome`, diesmal mit der neuen Karte, und gilt wie beim Beitreten
+  als ladend, bis sein `ready` kommt. Uhr, Framenummern und Rundennummer laufen einfach weiter.
+- **Beim Client** wirft `index.js` das alte Spiel weg und meldet `next { map, rules }`. Das Bild bleibt stehen, bis das Hauptspiel die Karte geladen hat und noch einmal `net.game()` ruft. Reißt solange die Leitung, merkt es `game()`.
+  Wer beim Umzug gar keine Leitung hatte, sieht an `welcome`, dass etwas anderes läuft, und geht denselben Weg. `net.at` sagt immer, was im Raum gerade läuft, und genauso machen wir ihn nach einem Neustart wieder auf.
+
 ## Ereignisse
 Client -> Match:
 - `hello { v, build?, name, skin, token }` immer zuerst. Antwort `welcome { v, id, token, room, map, mode, max, fill, level, rate, name, skin, start: {x,y,z,yaw}, rules, at, phase, left }`
@@ -110,12 +121,15 @@ Client -> Match:
   Der Client steht da schon (Leben Nummer 1), damit es ohne Todesbild losgeht. Vor `ready` bekommt niemand Ereignisse.
 - `hit { to, dmg, head, slot, x,y,z, dx,dy,dz, dist, tags, t, at }` (dx,dy,dz = Richtung, t = gesehene Zeit des Ziels, at = eigene Zeit), direkt danach oft `push { to, x,y,z }`
 - `again {}` Wiedereinstieg, auch nach `hide`; `away { on }` Tab im Hintergrund, `bye {}`
+- `rename { name }`: Wird gesäubert und bekommt eine Zahl, wenn es ihn schon gibt. Öfter als einmal pro Sekunde ändert er sich nicht, am Ende gilt der letzte.
+- `vote { map?, rules? }`: `''` nimmt die Stimme zurück, was es nicht gibt, ändert nichts. Zählt nur, solange abgestimmt wird.
 - weitergereicht mit `at`: `move`, `shot`, `boom`, `swing`, `reload`, `switch`, `dry`, `sticker`
 - `sticker { motif, x,y,z, nx,ny,nz, a }`: Das Match prüft nur die Form, unbekannte Motive übergeht `js/sticker.js`. Kommt schon nach weniger als einer halben Sekunde der nächste, fällt er weg. Wer später einsteigt, sieht alte nicht.
 
 Match -> Client (nur an Leute nach `ready`): `join Karte`, `leave { id }`, `spawn { id, x,y,z, yaw, life, at }`,
 `hurt { from, to, dmg, hp, x,y,z, head, slot, dist, tags, dx,dy,dz, at }`, `kill` wie offline plus `at` und `s` (neue Punktestände), `splash`, `push`,
-`hide { id }` (ohne Tod vom Feld genommen, weil 3 s nichts kam: bei den anderen verschwindet die Figur ohne Knall), `match { phase, left, at, winner?, twist? }`, jede Sekunde `sync { at, phase, left, winner?, post?, potatoes?, list }` und alles Weitergereichte.
+`hide { id }` (ohne Tod vom Feld genommen, weil 3 s nichts kam: bei den anderen verschwindet die Figur ohne Knall), `match { phase, left, at, winner?, twist? }`, `rename { id, name }`,
+`votes { maps, modes, map: { karte: [ids] }, rules: { spielart: [ids] }, voters, left, next }` (immer der ganze Stand, gleich nach dem Abpfiff, nach jeder Änderung und für jeden, der dazukommt; `next` ist `null`, bis entschieden ist, dann `{ map, rules }`), jede Sekunde `sync { at, phase, left, winner?, post?, potatoes?, list }` und alles Weitergereichte.
 Dazu aus den Spielarten: `ladder { id, step, of, slot, up }`, `call { to, big, mid, small, tone, sec? }` (mit `to` nur an diesen einen, `sec` = so lange steht sie da), `parcel { what, id, x,y,z, left, points?, mult?, took?, s? }` und
 `post { at, state, t, x,y,z, vx,vy,vz, by, left, hot, rest, goal: { x,y,z, r, on } }`, der ganze Zustand von Paket und Ring. `winner` steht da, wenn jemand das Ziel der Spielart erreicht hat.
 Bei der Kartoffel `potato { what, from, to, x,y,z, left, s? }` (what = `get`, `pass`, `tick`, `boom`, left = Rest vom Zünder von 1 bis 0, beim Knall mit den Punkten aller, die noch leben) und
@@ -172,11 +186,11 @@ const G = net.game({ map, world, weapons });                    // gleiche Oberf
 net.leave();
 ```
 Ereignis `net { state, room, link, ping, error?, direct? }`, Zustände siehe `index.js`. Bei `gone` muss das Hauptspiel `leave()` rufen.
-`why` im Error ist ein Grund aus `no` oder: `lost` (niemand da), `busy` (alle offenen Runden voll), `left` (abgebrochen), `map` (Karte unbekannt), `moved` (andere Karte im Raum), `rules` (andere Spielart im Raum).
+`why` im Error ist ein Grund aus `no` oder: `lost` (niemand da), `busy` (alle offenen Runden voll), `left` (abgebrochen), `map` (Karte unbekannt).
 Der Raumcode kommt erst mit `game()` in die Adresse. Geht vorher etwas schief, steht der Einladungslink noch da und klappt nach dem Neuladen.
 Mit dem `token` aus `welcome` bekommt man 90 s lang seine Punkte wieder. Es liegt in `sessionStorage` (`hops.raum`), überlebt also das Neuladen und gilt nur in diesem Tab.
 Beim Einstieg und nach einem Abriss über das Rundenende hinweg kommt `match { phase, left }` wie offline, damit Aufnahme und Tafeln stimmen.
-Dazu `join { id, name, bot }` und `leave { id, name, bot }`, wenn jemand kommt oder geht.
+Dazu `join { id, name, bot }` und `leave { id, name, bot }`, wenn jemand kommt oder geht, `rename { id, name, was }`, wenn jemand seinen Namen ändert, `votes` wie oben mit `me` für uns selbst, und `next { map, rules }`, wenn der Raum umzieht.
 
 ## Stil
 ES-Module, kein Bundler nötig, kurze Kommentare auf Deutsch, keine Abhängigkeiten im Client. Einheiten und Kämpfer-Objekt siehe SCHNITTSTELLEN.md im Hauptordner.

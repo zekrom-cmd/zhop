@@ -16,9 +16,14 @@ const any = (own = {}) => new Proxy(function () {}, {
 });
 
 // Zeiten in ms nach dem Aufruf: gear = Waffenmodul, map = Karte, server = Antwort der Serversuche, click = „Spielen“, esc = danach Esc und eine andere Karte
-async function start({ gear = 40, map = 80, server = 0, join = 40, click = 0, esc = 0, room = '', full = false, broken = false, end = 500 } = {}) {
+// then = was nacheinander passiert: [Zeile im Ablauf, so viele ms danach, was]. phase: was im Raum beim Beitreten läuft
+async function start({ gear = 40, map = 80, server = 0, join = 40, click = 0, esc = 0, then = [], phase = 'play', room = '', full = false, broken = false, end = 500 } = {}) {
   const R = { log: [], maps: [], shown: [], crash: '', done: false, boot: false, locked: () => !!doc.pointerLockElement }, t0 = performance.now();
-  const note = (t) => R.log.push(`${String(Math.round(performance.now() - t0)).padStart(5)} ms  ${t}`);
+  const acts = {
+    umzug() { note('Der Raum zieht um'); net.at = { map: 'nacht', rules: 'ffa' }; bus.emit('next', net.at); },
+    verlassen() { note('Klick auf „Runde verlassen“'); ui.onLeave(); }, allein() { note('Klick auf „Spielen“, allein'); play({ room: '' }); },
+  };
+  const note = (t) => { R.log.push(`${String(Math.round(performance.now() - t0)).padStart(5)} ms  ${t}`); if (then[0] && t.includes(then[0][0])) { const [, ms, what] = then[0]; then = then.slice(1); setTimeout(acts[what], ms); } };
   const ears = new Map(), hear = (t, f, o) => { ears.set(t, [...(ears.get(t) ?? []), { f, once: o?.once }]); }, fire = (t, d) => { const l = ears.get(t) ?? []; ears.set(t, l.filter((e) => !e.once)); for (const e of l) e.f(d, t); };
   class El {
     style = {}; textContent = ''; offsetWidth = 100;
@@ -31,8 +36,8 @@ async function start({ gear = 40, map = 80, server = 0, join = 40, click = 0, es
   canvas.requestPointerLock = async () => { if (!doc.pointerLockElement) { doc.pointerLockElement = canvas; note('Maus gefangen'); fire('pointerlockchange'); } };
   const bus = { on: (t, f) => hear('bus:' + t, f), emit: (t, d) => fire('bus:' + t, d) };
   const round = (o) => ({ fighters: [1, 2, 3].map((id) => ({ id, s: {}, alive: true, view: {} })), byId: new Map(), mode: {}, match: { phase: 'play' }, time: 0, add: (f) => ({ ...f, s: {}, alive: true, view: {} }), restart() {}, dispose() {}, smooth() {}, tick() {}, ...o });
-  const net = { state: 'off', client: null, leave() { note('Raum verlassen'); }, game: () => { R.maps.push('online'); return round({ online: true }); },
-    async join() { note('tritt bei'); await sleep(join); if (full) throw Object.assign(new Error('voll'), { why: 'full' }); return { map: 'kranplatz' }; } };
+  const net = { state: 'off', client: null, at: null, leave() { note('Raum verlassen'); }, game: ({ map }) => { R.maps.push('online ' + map.id); note(`steigt ein auf ${map.id}`); return round({ online: true, known: true, match: { phase } }); },
+    async join() { note('tritt bei'); await sleep(join); if (full) throw Object.assign(new Error('voll'), { why: 'full' }); net.at = { map: 'kranplatz', rules: 'ffa' }; } };
   if (server) setTimeout(() => { net.state = 'ready'; note('Server antwortet'); bus.emit('net', { state: 'ready' }); }, server);
   const ui = { free: { x: 0, y: 0, w: 1, h: 1 }, show: (m) => { R.shown.push(m); note(`zeigt ${m}`); }, update() {}, error: (t) => note(`meldet: ${t}`) };
   const input = R.input = { active: false, everLocked: false, get locked() { return R.locked(); }, lock: async () => { await canvas.requestPointerLock(); return true; }, unlock: () => doc.exitPointerLock(), clear() {}, bind() {}, mute() {}, drift() {}, uses: () => false, take: () => ({}) };
@@ -42,6 +47,7 @@ async function start({ gear = 40, map = 80, server = 0, join = 40, click = 0, es
     './stage.js': { createStage: () => any({ warm: { start() {}, ready: async () => {}, busy: false } }) }, './world.js': { World: class { solid() { return false; } sees() { return true; } ray() { return {}; } } },
     './game.js': { RULES: { time: 1 }, TAGS: {}, createGame: (o) => { R.maps.push(o.map?.id ?? 'ohne Karte'); note(`Runde auf ${R.maps.at(-1)}`); return round(); } },
     './input.js': { createInput: () => input }, './pad.js': { PAD: { on: false }, createPad: () => ({ tick() {} }) }, './bus.js': { createBus: () => bus }, './tips.js': { createTips: () => any({ update() {} }), useLabels() {} }, './silvester.js': { createSilvester: () => any({ active: false }), clock: () => () => 0, since: () => null },
+    './show.js': { createRecorder: () => any(), createPodium: () => any({ fighters: [], update() {}, view() {} }) },
     './ghost.js': { createGhost: () => null, keep: () => ({ getItem: () => null, setItem() {} }) }, './duell.js': { createDuell: () => any({ load: null, update() {} }), trackSum: () => 0 },
   })[p] ?? any();
   const LOAD = async (p) => {
@@ -68,8 +74,13 @@ const cases = {
   'Ohne Klick': [{}, (r) => r.done && r.boot && r.maps.join() === 'kranplatz' && r.shown.at(-1) === 'menu' && !r.locked()],
   'Früher Klick: gleich in die Runde': [{ click: 10 }, (r) => r.done && r.boot && r.maps.join() === 'kranplatz' && r.shown.at(-1) === 'game' && r.locked()],
   'Klick, während die Karte lädt': [{ click: 90 }, (r) => r.done && r.boot && r.maps.join() === 'kranplatz' && r.shown.at(-1) === 'game' && r.locked()],
-  'Einladung, der Server antwortet vor der Karte': [{ room: 'K7QXM', click: 10, server: 60, map: 120 }, (r) => r.done && r.boot && r.maps.at(-1) === 'online' && r.shown.at(-1) === 'game' && r.locked()],
-  'Einladung, der Server antwortet nach der Karte': [{ room: 'K7QXM', click: 10, server: 300 }, (r) => r.done && r.boot && r.maps.at(-1) === 'online' && r.shown.at(-1) === 'game' && r.locked()],
+  'Einladung, der Server antwortet vor der Karte': [{ room: 'K7QXM', click: 10, server: 60, map: 120 }, (r) => r.done && r.boot && r.maps.at(-1) === 'online kranplatz' && r.shown.at(-1) === 'game' && r.locked()],
+  'Einladung, der Server antwortet nach der Karte': [{ room: 'K7QXM', click: 10, server: 300 }, (r) => r.done && r.boot && r.maps.at(-1) === 'online kranplatz' && r.shown.at(-1) === 'game' && r.locked()],
+  'Einladung, in der Pause zwischen zwei Runden: gleich auf die Endtafel': [{ room: 'K7QXM', click: 10, server: 60, phase: 'end', end: 1500 }, (r) => r.done && r.maps.at(-1) === 'online kranplatz' && r.shown.at(-1) === 'end'],
+  'Der Raum zieht um': [{ room: 'K7QXM', click: 10, server: 60, then: [['zeigt game', 50, 'umzug']], end: 1500 }, (r) => r.maps.slice(-2).join() === 'online kranplatz,online nacht' && r.shown.join() === 'game,game' && r.locked()],
+  'Der Raum zieht um, während wir noch beitreten': [{ room: 'K7QXM', click: 10, server: 60, map: 200, then: [['tritt bei', 60, 'umzug']], end: 1500 }, (r) => r.maps.at(-1) === 'online nacht' && r.shown.join() === 'game' && r.locked()],
+  'Verlassen, während die neue Karte lädt: sofort im Menü': [{ room: 'K7QXM', click: 10, server: 60, then: [['zeigt game', 50, 'umzug'], ['zieht um', 30, 'verlassen']], end: 1500 }, (r) => r.maps.slice(-2).join() === 'online kranplatz,kranplatz' && r.shown.join() === 'game,menu' && !r.locked()],
+  'und wer dann allein spielt, bleibt auf seiner Karte': [{ room: 'K7QXM', click: 10, server: 60, then: [['zeigt game', 50, 'umzug'], ['zieht um', 30, 'verlassen'], ['zeigt menu', 5, 'allein']], end: 1500 }, (r) => r.maps.slice(-2).join() === 'kranplatz,kranplatz' && r.shown.join() === 'game,menu,game' && r.locked()],
   'Einladung, kein Server: allein los': [{ room: 'K7QXM', click: 10, end: 2500 }, (r) => r.done && r.boot && r.maps.join() === 'kranplatz' && r.shown.at(-1) === 'game'],
   'Einladung, der Raum ist voll': [{ room: 'K7QXM', click: 10, server: 300, full: true }, (r) => r.done && r.boot && r.maps.at(-1) === 'kranplatz' && r.shown.at(-1) === 'menu' && !r.locked()],
   'Karte lädt nicht: Die Maus ist wieder frei': [{ click: 10, broken: true }, (r) => /Karte/.test(r.crash) && !r.locked() && !r.input.active],

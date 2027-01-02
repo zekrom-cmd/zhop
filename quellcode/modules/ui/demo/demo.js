@@ -148,7 +148,7 @@ let ui = null, settings = null, info = null;
 function begin({ bots: n = game.mode.solo ? 0 : num('bots', 7), names = NAMES, time = game.mode.solo ? 0 : RULES.time, online = false, own = false, name = settings.name } = {}) {
   for (const f of foes()) game.remove(f.id);
   bots.clear();
-  demo.photo = demo.clip = null;
+  demo.photo = demo.clip = votes = null;
   bots.add('me', 1);
   me.name = name || 'Kaikante';
   for (let i = 0; i < n; i++) {
@@ -169,6 +169,39 @@ function remote(f, bot, ping) {
 function discs(n = 99) {
   const D = game.mode.discs;
   while (D.up.length && n-- > 0) { const { x, y, z } = D.up[0]; bus.emit('shot', { id: 'me', slot: 0, ox: x, oy: y, oz: z + 3, dx: 0, dy: 0, dz: -1, rays: [{ x, y, z: z - 1 }] }); }
+}
+// Neuer Name wie in echt: gegen Bots sofort, online sagt es der Raum einen Moment später allen. Gibt es ihn schon, hängt er eine Zahl an.
+function rename(f, name) {
+  const was = f.name;
+  if (wired !== 'online') { f.name = name; return; }
+  setTimeout(() => { for (let n = 1, v = name; ; v = `${name} ${++n}`) if (!game.fighters.some((o) => o !== f && o.name === v)) { f.name = v; break; } bus.emit('rename', { id: f.id, name: f.name, was }); }, 30);
+}
+/* Im eigenen Raum wird nach der Runde abgestimmt, mit denselben Regeln wie in modules/net/server/match.js: ganzer Stand nach jeder Stimme, die meisten gewinnen, sonst das Los.
+   demo.poll(20) fängt an, demo.vote('b0', { map: 'freibad' }) stimmt für jemanden ab. Entschieden wird, wenn die Zeit um ist oder 3 s nachdem alle fertig sind. */
+let votes = null;
+const people = () => game.fighters.filter((f) => f === me || !f.bot);
+function tell() {
+  const of = (k) => { const out = {}; for (const f of people()) { const v = votes.by.get(f.id)?.[k]; if (v) (out[v] ??= []).push(f.id); } return out; };
+  const d = { maps: votes.maps, modes: votes.modes, map: of('map'), rules: of('rules'), voters: people().length, left: Math.max(0, (votes.until - Date.now()) / 1000), next: votes.next };
+  bus.emit('votes', d);
+  return d;
+}
+function poll(sec = 20) {
+  votes = { until: Date.now() + sec * 1000, next: null, by: new Map(), maps: demo.maps.filter((m) => m.mode === 'ffa').map((m) => m.id), modes: MODES.filter((m) => m.online ?? !m.solo).map((m) => m.id) };
+  return tell();
+}
+function vote(id, d) {
+  if (!votes || votes.next) return;
+  const mine = votes.by.get(id) ?? {}; votes.by.set(id, mine);
+  for (const [k, list] of [['map', votes.maps], ['rules', votes.modes]]) if (d[k] === '' || list.includes(d[k])) mine[k] = d[k];
+  if (people().every((f) => votes.by.get(f.id)?.map && votes.by.get(f.id)?.rules)) votes.until = Math.min(votes.until, Date.now() + 3000);
+  tell();
+}
+function count() { // in jedem Bild
+  if (!votes || votes.next || Date.now() < votes.until) return;
+  const d = tell(), best = (k, old) => { const all = Object.entries(d[k]), top = all.filter(([, l]) => l.length === Math.max(...all.map(([, x]) => x.length))); return top[Math.floor(rng() * top.length)]?.[0] ?? old; };
+  votes.next = { map: best('map', settings.map), rules: best('rules', game.mode.id) }; votes.until = Date.now() + 2000;
+  tell();
 }
 // Jemand kommt über den Link in meinen Raum
 function guest(name = NAMES.at(-1)) {
@@ -198,7 +231,7 @@ function rules() {
     show('game');
   }
   if (m.phase === 'end' && ['game', 'dead', 'pause'].includes(state)) show('end');
-  if (state === 'end' && !still && game.time - m.endT > RULES.endTime) { local(() => game.restart()); show('game'); }
+  if (state === 'end' && !still && (votes ? votes.next && Date.now() > votes.until : game.time - m.endT > RULES.endTime)) { votes = null; local(() => game.restart()); show('game'); }
 }
 
 function show(s) {
@@ -220,6 +253,7 @@ function play(dt) {
   local(() => game.smooth(still ? 1 : acc / M.tick));
   rules();
   look(dt);
+  count();
   const w = hudInfo(me, game.time);
   deeds.update(dt, state === 'game' && !still ? me : null);
   const t = now();
@@ -621,6 +655,9 @@ const CASES = {
   onedeed: { at: 'end', text: 'Rundenende mit einem neuen Stempel', *play() { move('perfect', 15); yield 0.1; } },
   photo: { at: 'end', text: 'Rundenende mit Blitzerfoto', *play() { demo.photo = { canvas: snapshot(), kmh: 103.4, name: foes()[0].name, limit: 50 }; yield 0.1; } },
   myphoto: { at: 'end', text: 'Rundenende, ich bin der Raser, langer Name, Foto im Hochformat', *play() { me.name = 'WWWWWWWWWWWWWWWW'; demo.photo = { canvas: snapshot(300, 420), kmh: 128, name: me.name }; yield 0.1; } },
+  poll: { at: 'end', text: 'Rundenende im eigenen Raum, es wird abgestimmt', bots: 5, online: true, rank: 1, *play() { net(); poll(22.4); yield 0.1; } },
+  voted: { at: 'end', text: 'schon einige Stimmen, mit poll davor', *play() { for (const [id, map, rules] of [['b0', 'freibad', 'kartoffel'], ['me', 'freibad', 'leiter'], ['b1', 'nacht', 'leiter'], ['b2', 'freibad', '']]) vote(id, { map, rules }); yield 0.1; } },
+  drawn: { at: 'end', text: 'entschieden, die Spielart per Los, mit poll,voted davor', *play() { vote('b2', { rules: 'kartoffel' }); votes.until = Date.now(); yield 0.1; } },
   clip: { at: 'end', text: 'Rundenende mit Kill der Runde zum Speichern', *play() { demo.clip = 'bereit'; yield 0.1; } },
   deeds: { at: 'end', text: 'Rundenende mit neuen Stempeln', *play() { move('perfect', 15); const f = foes(); me.streak = 3; for (let i = 0; i < 3; i++) { kill(me, f[i], 0, [['hook'], ['hook', 'water'], ['faster']][i]); yield 0.3; } } },
   // Spielarten, dazu &rules=paket oder &rules=leiter in die Adresse
@@ -715,8 +752,8 @@ async function start() {
       begin({ bots: o.bots, name: o.name });
       stepIn(o); back();
     }),
-    onSettings: call('onSettings', () => { if (stage && QUALITY[settings.quality] && settings.quality !== stage.quality) stage.setQuality(settings.quality); input.sens = settings.sens; input.invert = settings.invert; }),
-    onResume: call('onResume', back), onRespawn: call('onRespawn', () => { wantSpawn = true; }), onPreview: call('onPreview'),
+    onSettings: call('onSettings', (_, key) => { if (key === 'name' && state !== 'menu') rename(me, settings.name); if (stage && QUALITY[settings.quality] && settings.quality !== stage.quality) stage.setQuality(settings.quality); input.sens = settings.sens; input.invert = settings.invert; }),
+    onVote: call('onVote', (d) => { setTimeout(() => vote('me', d), 50); }), onResume: call('onResume', back), onRespawn: call('onRespawn', () => { wantSpawn = true; }), onPreview: call('onPreview'),
     onLeave: call('onLeave', () => {
       if (stop) { if (!demo.stur) stop(); } else if (wired === 'online' || wired === 'lost') ready();
       me.alive = false; me.deadT = -99; show('menu');
@@ -768,5 +805,5 @@ async function start() {
   });
   demo.ready = true;
 }
-Object.assign(demo, { game, deeds, bus, me, bots, camera, world, map, input, cases: CASES, spots: SPOTS, freeze, resume, step, auto: setAuto, foes, hit, kill, net, key, guest, clipboard });
+Object.assign(demo, { game, deeds, bus, me, bots, rename, camera, world, map, input, cases: CASES, spots: SPOTS, freeze, resume, step, auto: setAuto, foes, hit, kill, net, key, guest, clipboard, poll, vote });
 start().catch((e) => { demo.error = String(e?.stack ?? e); note(demo.error); throw e; });

@@ -211,6 +211,7 @@ export function createUI({ root, bus, settings, maps = [], weapons = [], skins =
   ui.show = (m) => {
     const was = mode;
     if (m === 'dead') m = 'game';
+    if (was === 'end' && m !== 'end') end.close();
     mode = cx.mode = m;
     wait('');
     if (!was || !fresh) cx.pics.pause(m === 'game' || m === 'replay');
@@ -247,7 +248,7 @@ export function createUI({ root, bus, settings, maps = [], weapons = [], skins =
     if (menu.open) { const { body } = menu.open.el; return { root: menu.open.el, body, main: () => body.querySelector('[aria-checked=true], [aria-selected=true]') ?? body.querySelector('button, input') }; }
     if (mode === 'menu') return { root: menu.el, main: () => menu.main() };
     if (mode === 'pause') return { root: menu.pause, main: () => menu.pause.querySelector('.hu-box') };
-    if (mode === 'end') return { root: end.el, body: end.el.querySelector('.hu-scroll'), main: () => [...end.el.querySelectorAll('.hu-reihe button')].find((b) => !b.hidden) };
+    if (mode === 'end') return { root: end.el, body: end.el.querySelector('.hu-scroll'), main: end.main };
     return {};
   });
   const resume = () => { if (mode !== 'pause') return false; cx.sound('start'); ui.onResume?.(); return true; };
@@ -258,7 +259,7 @@ export function createUI({ root, bus, settings, maps = [], weapons = [], skins =
     if (what === 'ok') return nav.ok();
     if (what === 'start') return resume() || play();
     if (what === 'tabL' || what === 'tabR') return nav.tab(what === 'tabL' ? -1 : 1);
-    if (what !== 'back') return nav.move(what);
+    if (what !== 'back') { const moved = nav.move(what); if (mode === 'end') end.steer(); return moved; }
     if (menu.open) { cx.byKey = true; cx.sound('back'); menu.close(); return true; }
     if (mode === 'menu' && cx.busy === 'Verbinde' && !cx.stuck) { cancel(); return true; }
     return resume();

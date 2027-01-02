@@ -38,7 +38,7 @@ bash tools/pages.sh /tmp/hops-paket --direkt   # der Zielordner muss leer sein o
 
 ## Was getestet wurde
 
-Fassung `v-2701020035-1d346976`, 2.1.2027, mit einem lokalen Server, der die Dateien wie Pages unter `/zhop/` ausliefert, in Chrome unter Linux:
+Fassung `v-2701020108-fa16c892`, 2.1.2027, mit einem lokalen Server, der die Dateien wie Pages unter `/zhop/` ausliefert, in Chrome unter Linux:
 
 - Spiel lädt, drei Karten (Kranplatz, Bahnhof, Nachtschicht) starten mit 7 Bots, der Sound-Worker läuft.
 - Spiel startet auch ohne CDN (Kopie in `js/vendor`) und mit gesperrtem `localStorage`.

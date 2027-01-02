@@ -3,10 +3,11 @@
 //   await room.prepare(url.searchParams);                        // vor dem Handschlag, baut das Match, wenn noch niemand da ist
 //   const line = room.open({ send(bytes), close(code, why), bufferedAmount? });
 //   line.message(data); line.closed();                           // data so, wie es ankam, auch Text und Müll
+import { isOpen } from '../shared/names.js';
 import { pack, unpack, MAX_IN } from '../shared/proto.js';
-import { loadMap } from './maps.js';
+import { loadMap, mapIds } from './maps.js';
 import { Match } from './match.js';
-import { wishes } from './options.js';
+import { KINDS, wishes } from './options.js';
 
 const STEP = 1000 / 60;
 const BEAT = 120e3;       // so oft meldet sich ein Raum für die Raumliste, auch wenn sich nichts tut
@@ -24,9 +25,9 @@ export function refuse(sock, why) {
 
 export class Room {
   // onchange(info): etwas für die Raumliste hat sich geändert (Leute oder Phase). players = 0 heißt: austragen.
-  constructor({ code, now = () => performance.now(), onchange = null }) {
-    Object.assign(this, { code, now, onchange });
-    this.match = null; this.key = ''; this.wish = { map: '', fill: 8, level: 'normal', rules: 'ffa' };
+  constructor({ code, now = () => performance.now(), onchange = null, load = loadMap }) {
+    Object.assign(this, { code, now, onchange, load });
+    this.match = null; this.wish = { map: '', fill: 8, level: 'normal', rules: 'ffa' }; // wish: So machen wir auf, wenn jemand ohne Angaben kommt
     this.timer = null; this.next = 0;
     this.quiet = now(); this.hold = -1;                         // seit wann niemand mehr da ist, bis wann der Raum freigehalten wird
     this.bad = 0; this.logAt = -1e9;
@@ -35,16 +36,25 @@ export class Room {
 
   get busy() { return !!this.match?.peers.size; }
   info() { return this.match?.info() ?? null; }
+  // Was gerade läuft. Nach einer Abstimmung ist das etwas anderes, als sich der Erste gewünscht hat.
+  get runs() { const { mapId, o, G } = this.match; return { map: mapId, fill: o.fill, level: o.level, rules: G.mode.id }; }
 
   // Die Angaben in der Adresse zählen nur, solange niemand da ist. Wer dieselben (oder keine) mitbringt oder nach einem Abriss
   // zurückkommt, findet das alte Match samt Punkten vor.
   async prepare(query) {
     const taken = () => this.busy || (this.match && this.now() < this.hold);
     if (taken()) return;
-    const wish = wishes(this.code, query) ?? this.wish, set = await loadMap(wish.map), key = `${set.mapId} ${wish.fill} ${wish.level} ${wish.rules}`;
-    if (taken() || (this.match && this.key === key)) return;
-    this.wish = wish; this.key = key; this.bad = 0;
-    this.match = new Match({ ...set, code: this.code, options: { fill: wish.fill, level: wish.level, rules: wish.rules } });
+    const wish = wishes(this.code, query) ?? (this.match ? this.runs : this.wish), set = await this.load(wish.map), { mapId } = set;
+    // Abgestimmt wird nur unter Freunden. In offenen Räumen bleibt die Karte, sie steht in der Raumliste.
+    const polls = isOpen(this.code) ? null : { maps: await mapIds(), modes: KINDS };
+    if (taken() || (this.match && Object.entries(this.runs).every(([k, v]) => v === { ...wish, map: mapId }[k]))) return;
+    this.bad = 0;
+    const match = this.match = new Match({ ...set, code: this.code, options: { fill: wish.fill, level: wish.level, rules: wish.rules, polls } });
+    match.onmove = async (next) => {
+      let set = null;
+      try { set = await this.load(next.map); } catch (e) { console.error(`Raum ${this.code}:`, e); }
+      match.move(next, set?.mapId === next.map ? set : null); // eine andere Karte kommt, wenn die gewünschte kaputt ist
+    };
   }
 
   open(sock) {
@@ -105,6 +115,7 @@ export class Room {
   close(why = 'lost') {
     const list = [...this.match?.peers.keys() ?? []];
     clearTimeout(this.timer);
+    if (this.match) this.wish = this.runs;
     this.timer = this.match = null; this.quiet = this.now();
     for (const conn of list) try { conn.close(why); } catch { /* schon zu */ }
     if (this.told[0] !== '0') { this.told = '0 play'; this.guard(() => this.onchange?.({ code: this.code, players: 0 })); }

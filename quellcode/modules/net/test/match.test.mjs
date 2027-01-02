@@ -569,6 +569,134 @@ check('Runde: Die Restzeit läuft mit der Matchzeit, sync hält alle auf dem Lau
   const [[...s]] = list.at(-1).list, ping = s.pop(); assert.deepEqual(s, [a.id, 0, 0, 0, 0, 0, 0]); assert.ok(ping > 0 && ping < 40, `Ping ${ping}`);
 });
 
+/* ------------------------------------------------------- Neuer Name */
+check('Umbenennen: Alle erfahren es, der Name ist sauber und einmalig, und die Punkte bleiben', () => {
+  const T = new Table(), [a, b] = T.duel(); a.kill(b); T.run(50);
+  const { score } = a.f; a.forget(); b.forget();
+  a.say(['rename', { name: '  Anni \u202e ' }]); T.run(20);
+  for (const h of [a, b]) assert.deepEqual(h.of('rename'), [{ id: a.id, name: 'Anni' }]);
+  assert.deepEqual([a.f.name, a.f.score, a.id], ['Anni', score, 'p1']); assert.ok(score > 0);
+  const c = T.join('Cleo'); assert.equal(c.of('roster')[0].fighters.find((x) => x.id === a.id).name, 'Anni', 'auch wer später kommt');
+  T.run(1000); b.say(['rename', { name: 'anni' }]); T.run(20); assert.equal(b.f.name, 'anni 2');
+  T.run(1000); b.forget(); b.say(['rename', { name: 'Anni 2' }]); T.run(20); assert.equal(b.f.name, 'Anni 2', 'der eigene alte Name ist nicht vergeben');
+  // Dasselbe noch einmal ist keine Nachricht wert, und Unsinn lässt den Namen, wie er ist
+  T.run(1000); b.forget(); for (const name of ['Anni 2', '', null, {}, '\u200b']) { b.say(['rename', { name }]); T.run(1100); }
+  assert.deepEqual([b.of('rename'), b.f.name], [[], 'Anni 2']); agree(T);
+});
+
+check('Umbenennen: Wer schnell hintereinander umbenennt, hat am Ende den letzten Namen, und die anderen bekommen höchstens einen pro Sekunde', () => {
+  const T = new Table(), [a, b] = T.duel(); b.forget();
+  for (let i = 1; i <= 30; i++) { a.say(['rename', { name: 'A' + i }]); T.run(50); }
+  T.run(1100);
+  const names = b.of('rename').map((d) => d.name);
+  assert.equal(names[0], 'A1', 'der erste gilt sofort'); assert.equal(names.at(-1), 'A30'); assert.ok(names.length <= 4, names.join());
+  const c = T.open(); c.say(['rename', { name: 'Niemand' }]); T.run(1100); assert.equal(T.match.humans, 2, 'wer noch gar nicht drin ist, stört nicht');
+});
+
+/* ------------------------------------------------------- Abstimmen */
+const harbor = { ...port, mapId: 'kranplatz' }, SETS = { platte: { ...plate, mapId: 'platte' }, kranplatz: harbor }, POLLS = { maps: ['platte', 'kranplatz'], modes: ['ffa', 'leiter', 'paket'] };
+// Kurze Runden in einem Raum, der abstimmen lässt. Die Karte ist nach wait ms da, mit wait = null nie
+function poll(names, { wait = 0, ...options } = {}, seed = 1) {
+  const T = new Table({ time: 20, end: 4, polls: POLLS, ...options }, { seed });
+  T.asked = [];
+  T.match.onmove = (next) => { T.asked.push(next); if (wait !== null) T.load = { at: T.t + wait, next }; };
+  const { run } = T;
+  T.run = (ms) => run.call(T, ms, () => { if (T.load && T.t >= T.load.at) { const { next } = T.load; T.load = null; T.match.move(next, SETS[next.map]); } });
+  const all = names.map((n) => T.join(n)); T.over = () => { while (T.G.match.phase === 'play') T.run(100); };
+  return [T, ...all];
+}
+const last = (h) => h.of('votes').at(-1);
+
+check('Abstimmen: Gleich nach der Runde bekommt jeder den ganzen Stand, und jede Stimme sehen alle', () => {
+  const [T, a, b] = poll(['Anna', 'Bert']);
+  a.say(['vote', { map: 'kranplatz' }]); T.run(50); assert.deepEqual(a.of('votes'), [], 'mitten in der Runde gibt es nichts abzustimmen');
+  T.over();
+  for (const h of [a, b]) {
+    const types = h.types.filter((t) => t === 'match' || t === 'votes'); assert.deepEqual(types, ['match', 'votes'], 'erst der Abpfiff');
+    const { left, ...rest } = last(h); assert.deepEqual(rest, { ...POLLS, map: {}, rules: {}, voters: 2, next: null }); assert.ok(left > 19.8 && left <= 20, `${left}`);
+  }
+  T.run(5000); a.say(['vote', { map: 'kranplatz' }]); b.say(['vote', { rules: 'leiter', map: 'kranplatz' }]); T.run(50);
+  for (const h of [a, b]) { const { left, map, rules } = last(h); assert.deepEqual([map, rules], [{ kranplatz: [a.id, b.id] }, { leiter: [b.id] }]); assert.ok(Math.abs(left - 15) < 0.3, `${left}`); }
+  // Umentscheiden, zurücknehmen und Unsinn
+  a.say(['vote', { map: 'platte' }]); b.say(['vote', { rules: '' }]); T.run(50); assert.deepEqual([last(a).map, last(a).rules], [{ kranplatz: [b.id], platte: [a.id] }, {}]);
+  for (const d of [{ map: 'mond' }, { map: 7 }, { map: null }, {}, { rules: 'scheiben' }, { rules: ['ffa'] }]) b.say(['vote', d]);
+  T.run(50); assert.deepEqual([last(a).map, last(a).rules], [{ kranplatz: [b.id], platte: [a.id] }, {}], 'was es nicht gibt, ändert nichts'); agree(T);
+});
+
+check('Abstimmen: Haben alle beides gewählt, geht es nach drei Sekunden weiter. Wer weg ist oder den Tab nicht sieht, hält niemanden auf', () => {
+  const [T, a, b, c] = poll(['Anna', 'Bert', 'Cleo']); T.over();
+  a.say(['vote', { map: 'platte', rules: 'ffa' }]); T.run(50); b.say(['vote', { map: 'platte' }]); T.run(50); assert.ok(last(a).left > 19);
+  c.say(['away', { on: true }]); T.run(50); assert.ok(last(a).left > 19, 'bei Bert fehlt noch die Spielart');
+  b.say(['vote', { rules: 'ffa' }]); T.run(50); assert.ok(last(a).left > 2.8 && last(a).left <= 3, `${last(a).left}`);
+  T.run(3100); assert.deepEqual(last(a).next, { map: 'platte', rules: 'ffa' });
+  T.over(); // schon wieder Runde zwei
+  T.run(1); const [U, d, e] = poll(['Dora', 'Emil']); U.over();
+  d.say(['vote', { map: 'platte', rules: 'ffa' }]); U.run(50); e.leave(); U.run(50);
+  assert.deepEqual([last(d).voters, last(d).map], [1, { platte: [d.id] }]); assert.ok(last(d).left <= 3, 'der Letzte, auf den alle warteten, ist gegangen');
+});
+
+check('Abstimmen: Wer in der Pause dazukommt, bekommt den Stand und darf mit abstimmen', () => {
+  const [T, a] = poll(['Anna']); T.over(); a.say(['vote', { map: 'kranplatz' }]); T.run(3000);
+  const b = T.join('Bert'); assert.deepEqual([last(b).voters, last(b).map, last(b).next], [2, { kranplatz: [a.id] }, null]); assert.ok(last(b).left < 17.2);
+  assert.ok(b.types.indexOf('votes') > b.types.indexOf('roster')); assert.equal(last(a).voters, 2);
+  b.say(['vote', { map: 'platte' }]); T.run(50); assert.deepEqual(last(a).map, { kranplatz: [a.id], platte: [b.id] });
+  // Auch wenn schon entschieden ist und alle nur noch auf die Karte warten
+  const [U, d] = poll(['Dora'], { wait: 8000 }); U.over(); d.say(['vote', { map: 'kranplatz', rules: 'leiter' }]); U.run(3500); assert.deepEqual(last(d).next, { map: 'kranplatz', rules: 'leiter' });
+  const e = U.join('Emil'); assert.deepEqual([e.w.map, last(e).next, last(e).map], ['platte', last(d).next, { kranplatz: [d.id] }]); U.run(8000);
+  assert.deepEqual([d.w.map, e.w.map, U.match.humans], ['kranplatz', 'kranplatz', 2]); U.run(200); agree(U);
+});
+
+check('Abstimmen: Stimmt niemand ab oder gewinnt, was gerade läuft, geht es ohne Umweg weiter', () => {
+  const [T, a, b] = poll(['Anna', 'Bert'], { fill: 4 }); T.over(); a.forget(); T.run(19900); assert.equal(last(a)?.next ?? null, null);
+  T.run(200); assert.deepEqual(last(a).next, { map: 'platte', rules: 'ffa' }); assert.ok(last(a).left > 1.8 && last(a).left <= 2); assert.equal(T.G.match.phase, 'end', 'das Ergebnis steht noch kurz da');
+  b.say(['vote', { map: 'kranplatz' }]); T.run(2000); assert.deepEqual(last(a).map, {}, 'zu spät');
+  assert.deepEqual([T.G.match.phase, T.asked, a.of('welcome').length, T.match.round], ['play', [], 0, 2]); T.run(500); agree(T);
+  T.over(); assert.deepEqual(last(a).map, {}, 'neue Runde, neue Abstimmung');
+});
+
+check('Abstimmen: Die meisten Stimmen gewinnen, bei Gleichstand das Los, und gelost wird nur zwischen den Besten', () => {
+  const won = { platte: 0, kranplatz: 0 }, rules = new Set();
+  for (let seed = 1; seed <= 24; seed++) {
+    const [T, a, b, c] = poll(['Anna', 'Bert', 'Cleo'], { wait: null }, seed); T.over();
+    a.say(['vote', { map: 'platte', rules: 'paket' }]); b.say(['vote', { map: 'kranplatz', rules: 'leiter' }]); c.say(['vote', { rules: 'paket' }]); T.run(20100);
+    const { next } = last(a); won[next.map]++; rules.add(next.rules);
+  }
+  assert.deepEqual([...rules], ['paket']); assert.ok(won.platte > 4 && won.kranplatz > 4, JSON.stringify(won));
+});
+
+check('Abstimmen: Neue Karte und neue Spielart mit denselben Leuten, alle fangen bei null an', () => {
+  const [T, a, b] = poll(['Anna', 'Bert'], { fill: 4, wait: 700 }); T.peace(); a.place(0, 0, 10); b.place(0, 0, 0); T.run(1500); a.kill(b); assert.ok(a.f.score > 0);
+  T.over(); for (const h of [a, b]) h.say(['vote', { map: 'kranplatz', rules: 'leiter' }]); T.run(100);
+  a.say(['rename', { name: 'Anni' }]); T.run(3100); assert.deepEqual(T.asked, [{ map: 'kranplatz', rules: 'leiter' }]); assert.equal(T.match.mapId, 'platte');
+  T.run(600); assert.equal(T.match.mapId, 'platte', 'die Karte ist da, aber das Ergebnis steht noch keine zwei Sekunden');
+  const was = [a, b].map((h) => [h.id, h.w.token]); for (const h of [a, b]) { h.forget(); h.alive = false; } T.run(1500);
+  assert.deepEqual([T.match.mapId, T.G.mode.id, T.G.match.phase, T.match.humans, T.bots.length, T.match.info().map], ['kranplatz', 'leiter', 'play', 2, 2, 'kranplatz']);
+  for (const [i, h] of [a, b].entries()) {
+    assert.equal(h.types.at(-1), 'welcome', 'bis er die Karte geladen hat, kommt sonst nichts'); h.got = h.got.slice(-1);
+    const { w } = h; assert.deepEqual([w.id, w.token, w.map, w.mode, w.name, w.phase, w.room], [...was[i], 'kranplatz', 'leiter', ['Anni', 'Bert'][i], 'play', 'TEST']);
+    assert.ok(w.left > 18); h.say(['ready', {}]);
+  }
+  T.run(200); agree(T);
+  for (const h of [a, b]) { assert.deepEqual(h.types.slice(0, 3), ['welcome', 'roster', 'spawn']); assert.equal(h.f.alive, true); assert.deepEqual(T.match.tally(h.f).slice(1, 4), [0, 0, 0]); assert.ok(h.states.length > 60); }
+  a.place(0, 3, 10); b.place(0, 3, 0); T.run(1500); a.forget(); b.say(['move', { what: 'jump', x: 0, y: 3, z: 0, speed: 5 }]); T.run(50); assert.equal(a.of('move').length, 1, 'und alles kommt an wie vorher');
+  T.over(); assert.equal(last(a).voters, 2, 'auch die nächste Abstimmung'); agree(T);
+});
+
+check('Abstimmen: Braucht die Karte lange, dauert die Pause so lange. Kommt sie nie oder gibt es sie nicht, geht es auf der alten weiter', () => {
+  const [T, a] = poll(['Anna'], { wait: 6000 }); T.over(); a.say(['vote', { map: 'kranplatz', rules: 'ffa' }]); T.run(8900); assert.deepEqual([T.G.match.phase, T.match.mapId, T.match.votes.left], ['end', 'platte', 0]);
+  T.run(400); assert.equal(T.match.mapId, 'kranplatz');
+  const [U, b] = poll(['Bert'], { wait: null }); U.over(); b.say(['vote', { map: 'kranplatz', rules: 'paket' }]); U.run(3100); U.match.move(U.asked[0], null); U.run(2100);
+  assert.deepEqual([U.match.mapId, U.G.mode.id, U.G.match.phase, b.of('welcome').length], ['platte', 'ffa', 'play', 1]); agree(U);
+  const [V, c] = poll(['Cleo'], { wait: null }); V.over(); c.say(['vote', { map: 'kranplatz', rules: 'paket' }]); V.run(3100 + 22100);
+  assert.deepEqual([V.match.mapId, V.G.match.phase, V.match.round], ['platte', 'play', 2], 'so lange wartet niemand');
+  V.match.move(V.asked[0], SETS.kranplatz); V.run(100); assert.deepEqual([V.match.mapId, V.G.mode.id], ['platte', 'ffa'], 'und jetzt ist es zu spät'); agree(V);
+});
+
+check('Abstimmen: Gehen alle, während die Karte lädt, ist der Raum danach trotzdem in Ordnung', () => {
+  const [T, a] = poll(['Anna'], { fill: 3, wait: 1000 }); T.over(); a.say(['vote', { map: 'kranplatz', rules: 'ffa' }]); T.run(3100); a.leave(); T.run(3000);
+  const b = T.join('Bert'); assert.deepEqual([b.w.map, b.w.phase, T.bots.length], ['kranplatz', 'play', 2]); T.run(500); agree(T);
+});
+
 /* ------------------------------------------------------- Gehen und kommen */
 check('Wiederkommen: In derselben Runde bleiben Punkte und Platz, in der nächsten nicht', () => {
   const T = new Table({ time: 60, end: 2 }), [a, b] = T.duel(), { token } = a.w; a.kill(b); const was = T.match.tally(a.f); was[4] = 0;
@@ -786,6 +914,25 @@ check('Chaos: Zu jeder Zeit sehen alle dieselben Leute, Leben und Punkte wie das
     assert.equal(match.humans, 0); assert.equal(match.peers.size, 0); assert.ok(match.gone.size <= 64);
   }
   assert.ok(kills > 100 && rounds > 6, `${kills} Abschüsse, ${rounds} Runden`);
+});
+
+check('Chaos mit Abstimmen: Karte und Spielart wechseln, und trotzdem stimmt zu jeder Zeit alles', () => {
+  const seen = new Set(); let named = 0;
+  for (const [seed, fill] of [[4, 5], [5, 0]]) {
+    const C = new Chaos({ fill, polls: POLLS }, seed), { T, r } = C, { match } = T; let load = null;
+    match.onmove = (next) => { load = { next, at: T.t + r() * 4000, set: r() < 0.9 ? SETS[next.map] : null }; };
+    for (let i = 0; i < 60 * 300; i++) {
+      if (load && T.t >= load.at) { match.move(load.next, load.set); load = null; }
+      const h = C.pick(T.all);
+      if (h && r() < 0.1) h.say(['vote', C.pick([{ map: C.pick(['platte', 'kranplatz', '', 'mond']) }, { rules: C.pick(['ffa', 'leiter', 'paket', '', 7]) }, { map: 'platte', rules: 'ffa' }])]);
+      if (h && r() < 0.01) { h.say(['rename', { name: C.pick(['Uwe', 'Ina', 'Ute', '']) }]); named += h.of('rename').length; }
+      const was = match.G; C.step();
+      if (match.G !== was) { seen.add(`${match.mapId} ${match.G.mode.id}`); for (const o of T.all) { o.alive = false; o.states.length = 0; } }
+      agree(T, `Lauf ${seed}, Takt ${i}:`);
+      const names = match.names(); assert.equal(new Set(names.map((n) => n.toLowerCase())).size, names.length, 'kein Name doppelt');
+    }
+  }
+  assert.ok(seen.size >= 3 && named > 5, `${[...seen].join(', ')}; ${named} neue Namen`);
 });
 
 check('Zwei Matches im selben Programm stören sich nicht', () => {

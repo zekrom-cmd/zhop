@@ -401,10 +401,11 @@ class Server {
     Object.assign(this, { time, up: true, rooms: new Map(), tries: [], links: [], home: map.id, only: null });
     // Wie in server/room.js: Wünsche zählen nur, wenn gerade niemand da ist, und wer keine hat, findet das alte Match vor
     this.room = (code, query = {}) => {
-      const old = this.rooms.get(code), key = JSON.stringify(query);
-      if (old && (old.peers.size || key === '{}' || key === old.key)) return old;
-      const m = new Match({ map, mapId: this.only ?? query.map ?? this.home, world, nav, code, rng: time.rng, options: { fill: 3, time: 300, ...options } });
-      this.rooms.set(code, Object.assign(m, { query, key }));
+      const old = this.rooms.get(code), same = () => query.map === old.mapId && (query.rules ?? 'ffa') === old.G.mode.id && query.fill === old.query.fill && query.level === old.query.level;
+      if (old && (old.peers.size || !Object.keys(query).length || same())) return old;
+      const m = new Match({ map, mapId: this.only ?? query.map ?? this.home, world, nav, code, rng: time.rng, options: { fill: 3, time: 300, rules: query.rules, ...options } });
+      m.onmove = (next) => m.move(next, { map, mapId: next.map, world, nav }); // dieselbe Karte unter einem anderen Namen reicht hier
+      this.rooms.set(code, Object.assign(m, { query }));
       return m;
     };
     this.link = (url) => {
@@ -443,8 +444,8 @@ class Seat {
     await this.time.pass(load); // Karte lädt
     this.start();
   }
-  start() {
-    const { time } = this, G = this.G = this.net.game(GAME), me = this.me = G.byId.get('me');
+  start(id = map.id) {
+    const { time } = this, G = this.G = this.net.game({ ...GAME, map: { ...map, id } }), me = this.me = G.byId.get('me');
     let acc = 0;
     this.mode = 'game';
     const frame = () => {
@@ -611,12 +612,65 @@ test('Karte, die das Spiel nicht kennt: game() lehnt ab, der Platz im Raum ist w
   assert.deepEqual([seat.net.state, server.room('A').humans, time.timers.size, seat.bus.ears], ['ready', 0, 0, seat.ears]);
 });
 
-test('Nach dem Abriss spielen im Raum andere auf einer anderen Karte: raus, statt durch Wände zu laufen', async (t) => {
-  const { time, server, seat } = lab(t);
-  await seat.play('A'); await time.pass(500);
-  server.rooms.clear(); server.only = 'mondbasis'; server.cut(); await time.pass(1500);
-  assert.match(seat.bus.path(), /lost > gone > ready > ready: Im Raum läuft jetzt eine andere Karte\.$/);
-  assert.deepEqual([server.room('A').humans, server.tries.length, seat.mode, time.timers.size], [0, 2, 'menu', 0]);
+/* ------------------------------------------------- Umzug und neuer Name */
+const POLLS = { maps: [map.id, 'freibad'], modes: ['ffa', 'leiter'] }, all = (bus, type) => bus.log.filter((e) => e[0] === type).map((e) => e[1]);
+const whistle = async (time, m) => { m.G.match.left = 0.01; await time.until(() => m.G.match.phase === 'end'); await time.pass(100); };
+
+test('Umzug: Nach der Abstimmung geht es im selben Raum auf der neuen Karte weiter', async (t) => {
+  const { time, server, seat } = lab(t, { polls: POLLS }), { bus, net } = seat, NEXT = { map: 'freibad', rules: 'leiter' };
+  await seat.play(); await time.pass(1000);
+  const m = server.room('K7QXM'), old = seat.G, { ears } = bus, votes = () => all(bus, 'votes').at(-1);
+  assert.deepEqual(net.at, { map: map.id, rules: 'ffa' });
+  await whistle(time, m); assert.deepEqual([votes().maps, votes().modes, votes().map], [POLLS.maps, POLLS.modes, {}]);
+  net.vote({ map: 'freibad', quatsch: 1 }); await time.pass(100); assert.deepEqual([votes().map, votes().rules], [{ freibad: ['me'] }, {}]);
+  net.vote({ rules: 'leiter' }); await time.pass(3200); assert.deepEqual([votes().next, bus.count('next')], [NEXT, 0], 'erst steht das Ergebnis da');
+  bus.states.length = 0; await time.pass(2000); assert.deepEqual([all(bus, 'next'), net.at], [[NEXT], NEXT]);
+
+  // Solange die Karte lädt, bleibt das alte Bild stehen, und der Raum wartet
+  await time.pass(2500); assert.deepEqual([seat.G === old, seat.mode, m.humans, m.who.get('p1').f.alive, server.tries.length], [true, 'game', 1, false, 1]);
+  seat.start('freibad'); await time.pass(1200);
+  assert.deepEqual([seat.G.mode.id, seat.G.map.id, seat.G.match.phase, seat.me.alive, seat.me.name, m.who.get('p1').f.alive, ids(seat.G), bus.ears], ['leiter', 'freibad', 'play', true, 'Max', true, ids(m.G), ears]);
+  assert.deepEqual([new Set(bus.states), seat.page.url, server.tries.length], [new Set(['online']), HOST + '/#K7QXM', 1]);
+  seat.pilot = burst(100); bus.log.length = 0; await time.pass(1000); seat.pilot = null; assert.ok(bus.count('shot', (d) => d.id === 'me') > 3);
+
+  // Nach einem Abriss geht es genau dort weiter, auch wenn der Raum neu aufgemacht werden muss
+  server.cut(); await time.pass(1500); assert.deepEqual([net.state, seat.me.alive, bus.count('next')], ['online', true, 0]);
+  server.rooms.clear(); server.cut(); await time.pass(1500); assert.deepEqual([net.state, bus.count('next'), server.room('K7QXM').query], ['online', 0, { map: 'freibad', level: 'normal', fill: '3', rules: 'leiter' }]);
+});
+
+test('Umzug: Reißt beim Laden die Leitung, geht es danach trotzdem los, und wer beim Laden geht, ist weg', async (t) => {
+  for (const what of ['Abriss', 'Abschied']) await t.test(what, async (t) => {
+    const { time, server, seat } = lab(t, { polls: POLLS }), { bus, net } = seat; await seat.play(); await time.pass(500);
+    const m = server.room('K7QXM'); await whistle(time, m); net.vote({ map: 'freibad', rules: 'ffa' }); await time.until(() => bus.count('next')); await time.pass(200); bus.states.length = 0;
+    if (what === 'Abschied') { net.leave(); await time.pass(200); assert.throws(() => seat.start('freibad'), { why: 'left' }); assert.deepEqual([net.state, m.humans, seat.page.url], ['ready', 0, HOST + '/']); return; }
+    server.cut(100); await time.pass(1000); assert.equal(net.state, 'online', 'solange die Karte lädt, merkt das niemand'); seat.start('freibad'); await time.pass(1500);
+    assert.deepEqual([bus.path(), seat.me.alive, server.room('K7QXM') === m, m.humans, m.who.has('p1')], ['lost > online', true, true, 1, true]);
+  });
+});
+
+test('Umzug: Wer gerade keine Leitung hat, findet die anderen danach auf der neuen Karte', async (t) => {
+  const { time, server, seat } = lab(t), { bus, net } = seat;
+  await seat.play('A'); await time.pass(500); const { G } = seat;
+  server.rooms.clear(); server.only = 'freibad'; server.cut(); await time.pass(1500);
+  assert.match(bus.path(), /online > lost > online$/); assert.deepEqual([all(bus, 'next'), server.room('A').humans, server.tries.length, seat.G === G], [[{ map: 'freibad', rules: 'ffa' }], 1, 2, true]);
+  seat.start('freibad'); await time.pass(500); assert.deepEqual([seat.me.alive, net.state, ids(seat.G)], [true, 'online', ids(server.room('A').G)]);
+  // Kennt das eigene Spiel die Karte nicht, geht es nicht weiter
+  server.rooms.clear(); server.only = 'mondbasis'; server.cut(); await time.pass(1500); assert.equal(net.at.map, 'mondbasis');
+  assert.throws(() => seat.start(), { why: 'map' }); seat.leave(); await time.pass(500); assert.deepEqual([net.state, server.room('A').humans, time.timers.size], ['ready', 0, 0]);
+});
+
+test('Umbenennen: gilt sofort, auch wenn die Leitung gerade weg ist oder der Raum noch nicht geantwortet hat', async (t) => {
+  const { time, server, seat } = lab(t), { bus, net } = seat;
+  net.rename('Niemand'); net.vote({ map: 'freibad' }); // noch nirgends dabei
+  await seat.play(); await time.pass(500); const m = server.room('K7QXM'), now = () => [seat.me.name, m.who.get('p1').f.name];
+  assert.deepEqual(now(), ['Max', 'Max']); net.rename('  Moritz '); await time.pass(100); assert.deepEqual([now(), all(bus, 'rename')], [['Moritz', 'Moritz'], [{ id: 'me', name: 'Moritz', was: 'Max' }]]);
+  let n = 0;
+  for (const wait of [0, 30, 60, 90]) { // vor dem Öffnen, vor hello, vor welcome, danach
+    const name = 'Ina ' + ++n; await time.pass(1500); server.cut(100); if (wait) await time.pass(wait); net.rename(name); await time.pass(1500);
+    assert.deepEqual([net.state, ...now()], ['online', name, name], `${wait} ms nach dem Abriss`);
+  }
+  seat.leave(); await time.pass(100); net.rename('Niemand'); assert.equal(net.state, 'ready');
+  await seat.play(); await time.pass(200); assert.deepEqual(now(), ['Max', 'Max'], 'beim Beitreten gilt, was join sagt');
 });
 
 /* ------------------------------------ Die ganze Kette: createNet, wsLink, WebSocket-Attrappe, echter Raum */

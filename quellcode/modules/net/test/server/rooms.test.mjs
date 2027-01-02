@@ -322,6 +322,40 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     bye(await enter('H', '')); assert.equal(room.match.o.fill, 6, 'auch nach einem Neuanfang gilt ohne Angaben der letzte Wunsch');
   });
 
+  test('Abstimmung: In privaten Räumen über alle Karten und Spielarten, danach ist der Raum derselbe auf der neuen Karte', async (t) => {
+    const { room, enter, run, errors } = await lab(t, { query: 'map=kranplatz&fill=2' }), a = await enter('A'), b = await enter('B'), { match } = room;
+    const say = (c, ...list) => c.line.message(pack(null, JSON.stringify(list))), of = (c, type) => c.events.filter((e) => e[0] === type).map((e) => e[1]), votes = () => of(a, 'votes').at(-1);
+    const over = () => { room.match.G.match.left = 0.01; run(50); assert.equal(room.match.G.match.phase, 'end'); };
+    const loaded = async (id) => { await loadMap(id); await null; await null; };  // im Raum lädt sie in echt, nicht mit der gestellten Uhr
+    for (const c of [a, b]) say(c, ['ready', {}]); over();
+    const { MAPS } = await import('../../../maps/index.js');
+    assert.deepEqual(votes().maps, ['kranplatz', 'nacht', ...MAPS.filter((m) => m.mode === 'ffa').map((m) => m.id)]);
+    assert.deepEqual(votes().modes, ['ffa', 'leiter', 'paket', 'lotse', 'kartoffel', 'sonder']);
+    for (const c of [a, b]) say(c, ['vote', { map: 'freibad', rules: 'leiter' }]);
+    run(3100); assert.deepEqual(votes().next, { map: 'freibad', rules: 'leiter' }); await loaded('freibad'); run(2000);
+    assert.equal(room.match, match); assert.deepEqual([room.info().map, room.info().rules, room.info().players], ['freibad', 'leiter', 2]);
+    for (const c of [a, b]) { const { map, mode, id } = of(c, 'welcome')[1]; assert.deepEqual([map, mode, id], ['freibad', 'leiter', of(c, 'welcome')[0].id]); say(c, ['ready', {}]); }
+
+    // Wer zurückkommt, nennt das, was zuletzt lief, und findet das Match vor. Wer den alten Wunsch nennt, macht neu auf.
+    const bye = (c) => { say(c, ['bye', {}]); c.line.closed(); run(20); };
+    bye(a); bye(b); bye(await enter('A', 'map=freibad&fill=2&rules=leiter')); assert.equal(room.match, match); bye(await enter('A', '')); assert.equal(room.match, match);
+    bye(await enter('A', 'map=kranplatz&fill=2')); assert.notEqual(room.match, match);
+
+    // Lässt sich die Karte nicht laden, geht es auf der alten weiter
+    const c = await enter('C'); say(c, ['ready', {}]); over(); errors.length = 0; room.load = async () => { throw new Error('Absicht'); };
+    say(c, ['vote', { map: 'bahnhof', rules: 'paket' }]); run(3100); assert.deepEqual(of(c, 'votes').at(-1).next, { map: 'bahnhof', rules: 'paket' }); await null; await null; await null; run(2100);
+    assert.deepEqual([room.info().map, room.info().rules, room.info().phase, of(c, 'welcome').length, errors.length], ['kranplatz', 'ffa', 'play', 1, 1]);
+    // und was nach einem Neuanfang ohne Angaben gilt, ist das, was zuletzt lief
+    room.load = loadMap; over(); say(c, ['vote', { rules: 'paket' }]); run(20100); await loaded('kranplatz'); run(2100); assert.equal(room.info().rules, 'paket'); room.close('lost');
+    const d = await enter('D', ''); assert.deepEqual([room.info().map, room.info().rules], ['kranplatz', 'paket']); d.line.closed();
+  });
+
+  test('Abstimmung: In offenen Räumen gibt es keine', async (t) => {
+    const { room, enter, run } = await lab(t, { code: 'OPEN1', query: 'map=kranplatz' }), a = await enter('A'); a.line.message(pack(null, '[["ready",{}]]'));
+    room.match.G.match.left = 0.01; run(50); assert.equal(room.match.G.match.phase, 'end'); a.line.message(pack(null, '[["vote",{"map":"freibad","rules":"leiter"}]]'));
+    run(14100); assert.equal(room.match.G.match.phase, 'play'); assert.equal(room.info().map, 'kranplatz'); assert.ok(a.events.length > 5 && !a.events.some(([type]) => type === 'votes')); a.line.closed();
+  });
+
   test('Fehler im Takt: loggen und weiter, bei Dauerfehlern neu anfangen', async (t) => {
     const { room, enter, run, errors } = await lab(t);
     const a = await enter('A'), { match } = room, tick = match.tick.bind(match);

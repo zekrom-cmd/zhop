@@ -1,6 +1,7 @@
 // Menü mit dem Controller: springt zum nächsten Knopf in der gedrückten Richtung. Knöpfe und Stick liest js/pad.js, hier kommt nur an, was gemeint ist.
 const SHOW = 'button, input:not(.hu-zahl)'; // die Zahl neben dem Schieber ist zum Tippen da, der Schieber selbst reicht
 const BAR = '.hu-tabs, .hu-register', ON = '[aria-checked=true], [aria-selected=true], .hu-register .an'; // was oben kleben bleibt, wenn die Tafel rollt, und was gerade gilt
+const PART = '.hu-stimmen, .hu-ende'; // liegen nebeneinander, mit Zeilen auf verschiedener Höhe
 const WAY = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
 
 // Der nächste Kasten in Richtung way. Zur Seite nur, was auf gleicher Höhe liegt. Hoch und runter zählt erst die nächste Reihe, damit keine Zeile übersprungen wird,
@@ -59,7 +60,8 @@ export function createNav(cx, place) {
       }
       if (side && bar) return N.tab(way === 'right' ? 1 : -1); // Reiter blättern gleich um
       if (way === 'up' && bar && N.scroll(-120 * cx.u)) return true; // wer die Stempelkarte hinuntergerollt ist, rollt erst wieder hoch
-      const rest = all.filter((e) => e !== at && !bar?.contains(e)), to = rest[nearest(rect(at), rest.map(rect), way)];
+      const rest = all.filter((e) => e !== at && !bar?.contains(e)), near = (l) => l[nearest(rect(at), l.map(rect), way)], part = !side && at.closest(PART);
+      const to = (part && near(rest.filter((e) => part.contains(e)))) || near(rest); // hoch und runter erst im eigenen Kasten
       if (!to) return way === 'up' ? N.scroll(-120 * cx.u) : way === 'down' ? N.scroll(120 * cx.u) : false;
       cx.sound('hover');
       const group = to.closest('[role=radiogroup], .hu-tabs, .hu-register');

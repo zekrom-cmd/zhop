@@ -30,6 +30,7 @@ export function createNetGame({ client, map, world, weapons, bus, rng = Math.ran
   const base = { tick: G.tick, smooth: G.smooth, spawn: G.spawn, dispose: G.dispose };
   const others = new Map(), byIdx = new Map(), tmp = {}, mine = {};
   let me = null, myId = null, myIdx = -1, life = 0, news = true, away = false; // away: Das Match hat uns vom Feld genommen (Tab im Hintergrund)
+  let past = false;             // Der Raum ist schon auf der nächsten Karte, hier steht nur noch das alte Bild, bis sie geladen ist
   let phys = 0;                 // Matchzeit (ms) des eigenen Körpers: zählt Ticks und wird sanft an die Uhr gezogen
   let last = null, endAt = 0, askedT = -1e9;
   let boxT = 0, popT = 0;       // Matchzeit, bis zu der das Paket gerechnet ist, und wann es platzt
@@ -194,9 +195,9 @@ export function createNetGame({ client, map, world, weapons, bus, rng = Math.ran
     roster(d) {
       for (const W of [...others.values()]) remove(W);
       if (d.phase !== G.match.phase || d.round !== round) news = true;
-      round = d.round;
+      round = d.round; G.known = true;
       setClock(d);
-      for (const c of d.fighters) if (c.id === myId) { myIdx = c.idx; tally(c.s); } else enter(c, d.at);
+      for (const c of d.fighters) if (c.id === myId) { myIdx = c.idx; me.name = c.name; tally(c.s); } else enter(c, d.at);
       if (d.post) post(d.post);
       if (d.potatoes) potatoes(d.potatoes);
       // Eingestiegen, oder nach einem Abriss läuft inzwischen etwas anderes: Aufnahme, Killfeed und Endtafel müssen es wissen
@@ -214,6 +215,15 @@ export function createNetGame({ client, map, world, weapons, bus, rng = Math.ran
       flush(W); remove(W);
       bus.emit('leave', { id: d.id, name: W.f.name, bot: !!W.f.bot });
     },
+    rename({ id, name }) {
+      const f = find(id);
+      if (!f) return;
+      const was = f.name;
+      f.name = name;
+      bus.emit('rename', { id: f.id, name, was });
+    },
+    // Abstimmung über die nächste Runde, immer der ganze Stand. Wer wofür ist: { karte: [ids] }
+    votes(d) { const own = (o) => Object.fromEntries(Object.entries(o).map(([k, list]) => [k, list.map(local)])); bus.emit('votes', { ...d, map: own(d.map), rules: own(d.rules) }); },
     spawn(d) {
       if (d.id === myId) {
         away = false;
@@ -368,15 +378,15 @@ export function createNetGame({ client, map, world, weapons, bus, rng = Math.ran
       if (G.match.phase === 'play') G.match.left = Math.max(0, (endAt - t) / 1000);
       if (kink && t - kinkT > 12) { client.hurry = true; kink = false; kinkT = t; }
     }
-    client.beat(me.alive && client.clock.ready ? fromFighter(me, phys, life, mine) : null);
+    if (!past) client.beat(me.alive && client.clock.ready ? fromFighter(me, phys, life, mine) : null);
   };
-  G.dispose = () => { base.dispose(); off(); globalThis.document?.removeEventListener?.('visibilitychange', seen); if (client.onevent === event) client.onevent = client.onstate = null; };
+  G.dispose = () => { past = true; base.dispose(); off(); globalThis.document?.removeEventListener?.('visibilitychange', seen); if (client.onevent === event) client.onevent = client.onstate = null; };
 
   // Einsteigen, auch noch einmal nach einem Abriss. c.welcome ist schon da.
   G.enter = (c) => {
     const w = c.welcome;
     client = c; myId = w.id; myIdx = -1; life = 1; last = null; away = false; kinkT = 0; // hat der Server neu angefangen, fängt auch die Matchzeit wieder bei null an
-    c.onevent = event; c.onstate = state;
+    c.onevent = event; c.onstate = state; G.known = false; // ob wir schon wissen, wer alles da ist. Das kommt mit roster, kurz nach dem Einstieg
     Object.assign(G.rules, w.rules, { regen: 0 });
     for (const W of [...others.values()]) remove(W);
     me ??= G.add({ id: 'me', name: w.name, kind: 'me', skin: w.skin });

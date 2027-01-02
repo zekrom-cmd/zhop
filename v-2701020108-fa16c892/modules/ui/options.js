@@ -69,8 +69,8 @@ export function controls(cx) {
 function restore(to, from) { for (const k in from) if (from[k] && typeof from[k] === 'object' && !Array.isArray(from[k])) restore(to[k], from[k]); else to[k] = from[k]; }
 
 // Auswahlgruppen und Reiter, wie man sie von Radioknöpfen kennt: Pfeiltasten wandern und wählen gleich aus, Pos1 und Ende springen.
-// In einem Raster gehen hoch und runter in die nächste Reihe. Bei Reitern rollen sie weiter die Seite.
-export function arrows(group) {
+// In einem Raster gehen hoch und runter in die nächste Reihe. Bei Reitern rollen sie weiter die Seite. Mit pick = false wandern sie nur.
+export function arrows(group, pick = true) {
   const tabs = group.getAttribute('role') === 'tablist';
   group.addEventListener('keydown', (e) => {
     const list = [...group.querySelectorAll('button')], n = list.length, i = list.indexOf(document.activeElement);
@@ -78,7 +78,7 @@ export function arrows(group) {
     if (i < 0 || to === undefined || e.altKey || e.ctrlKey || e.metaKey) return;
     e.preventDefault();
     const b = (/Up|Down/.test(e.key) && nextRow(list, i, e.key === 'ArrowDown')) || list[(to + n) % n];
-    if (b !== list[i]) { b.focus(); b.click(); }
+    if (b !== list[i]) { b.focus(); if (pick) b.click(); }
   });
 }
 // Der Knopf in der Reihe darunter oder darüber, dessen Mitte am nächsten liegt. Nach der letzten Reihe kommt die erste. Steht alles nebeneinander, gibt es keinen.
@@ -115,8 +115,17 @@ export function createOptions(cx) {
     if (body.parentNode) body.parentNode.scrollTop = y;
     page.lastChild.firstChild.focus({ preventScroll: true, focusVisible: cx.byKey });
   });
+  // Der Regler hier gilt nur für die Maus. Wer mit dem Controller spielt, sucht sonst an der falschen Stelle
+  function padHint() {
+    const b = button('hu-knopf blau', 'Zum Controller', () => { cx.sound('click'); open('pad'); bs[2].focus({ preventScroll: true, focusVisible: cx.byKey }); });
+    const row = h('div', 'hu-zeile kurz', h('span', 'hu-l', 'Controller angeschlossen'), b, h('small', '', 'Diese Regler gelten nur für die Maus. Wie schnell der Stick dreht, stellst du beim Controller ein.'));
+    const show = () => { row.hidden = !PAD.there; };
+    cx.onDevice = show; show();
+    return row;
+  }
   const pages = {
     maus: (C) => [
+      padHint(),
       C.slide('Empfindlichkeit', 'sens', null, { type: true, log: true, note: (v) => `Gleicher Wert wie in CS2 und Valve-Spielen. Volle Drehung: ${num(cm360(v), 1)} cm bei 800 DPI` }),
       C.slide('Beim Zielen', 'adsSens', pct, { note: () => 'Faktor, wenn du durchs Visier schaust' }),
       C.slide('Im Zielfernrohr', 'scopeSens', pct, { note: () => 'Nur mit dem Scharfschützengewehr. Niedriger heißt ruhiger' }),
@@ -163,44 +172,64 @@ export function createOptions(cx) {
     pad: padPage,
   };
 
+  // Meldung über der Liste: Steht etwas drin, klebt sie unter den Reitern, sonst sieht weiter unten keiner, was umgezogen ist. Das Feld, um das es geht, darf sie nicht verdecken. clear = räumt das Feld leer, dafür kommt ein Knopf dazu
+  function note(msg, t, good, cell = document.activeElement, clear = null) {
+    const roll = body.parentNode;
+    msg.querySelector('button')?.remove();
+    text(msg, t); on(msg, 'gut', good); on(msg, 'klebt', !!t);
+    if (t && clear) msg.append(button('hu-knopf still', 'Feld leeren'));
+    if (!t || !roll) return;
+    css(msg, 'top', `${tabs.offsetHeight - parseFloat(getComputedStyle(roll).paddingTop)}px`);
+    const over = msg.contains(cell) || !page.contains(cell) ? 0 : msg.getBoundingClientRect().bottom - cell.getBoundingClientRect().top;
+    if (over > 0 && roll.scrollTop > 0) roll.scrollTop -= over + 8 * cx.u;
+  }
+
   /* ---- Controller ---- */
   // Die Namen richten sich nach dem, was angeschlossen ist. Nur die Sticks sind fest.
-  const PADS = [['Bewegen', ['jump', 'slide', 'hook']], ['Kämpfen', ['fire', 'ads', 'reload']], ['Waffen', ['next', 'prev', 'last', 'slot1', 'slot2', 'slot3', 'slot4', 'slot5']], ['Sonstiges', ['pause', 'scores', 'sticker']]];
+  const PADS = [['Bewegen', ['jump', 'slide', 'hook']], ['Kämpfen', ['fire', 'ads', 'reload']], ['Waffen', ['next', 'prev', 'last', 'slot1', 'slot2', 'slot3', 'slot4', 'slot5', 'inspect']], ['Sonstiges', ['pause', 'scores', 'sticker']]];
+  const LOOK = 'Inspizieren geht ohne eigenen Platz mit Nachladen bei vollem Magazin. Belegst du es selbst, lädt Nachladen nur noch nach.';
   const nameOf = (id) => ACTIONS.find((a) => a.id === id)?.name ?? 'Pause';
   function padPage(C) {
     const state = h('p'), msg = h('div', 'hu-meldung'), list = h('div'), cells = [], fixed = h('p');
     state.setAttribute('role', 'status'); msg.setAttribute('role', 'status');
     let wait = null;
-    const say = (t, good) => { text(msg, t); on(msg, 'gut', good); };
+    const say = (t, good) => note(msg, t, good, wait?.b, wait && S.padKeys[wait.id][wait.i]);
     const show = () => {
       text(state, PAD.there ? `${PAD.kind === 'ps' ? 'PlayStation-Controller' : 'Controller'} ist da, du kannst sofort damit spielen. Jeden Knopf kannst du weiter unten umlegen.` : 'Kein Controller zu sehen. Schließ ihn an und drück irgendeinen Knopf, vorher meldet ihn der Browser nicht.');
-      text(fixed, `Laufen und Umsehen liegen fest auf den Sticks. Im Menü bleibt ${padName('Pad0')} immer Auswählen und ${padName('Pad1')} Zurück. Paddles auf der Rückseite melden sich meistens als der Knopf, den sie im Profil des Controllers nachmachen.`);
+      text(fixed, `${LOOK} Laufen und Umsehen liegen fest auf den Sticks. Im Menü bleibt ${padName('Pad0')} immer Auswählen und ${padName('Pad1')} Zurück. Paddles auf der Rückseite melden sich meistens als der Knopf, den sie im Profil des Controllers nachmachen.`);
       for (const [b, id, i] of cells) {
         if (wait?.b === b) continue;
         const code = S.padKeys[id][i];
         text(b, code ? padName(code) : ''); on(b, 'wartet', false); b.setAttribute('aria-label', `${nameOf(id)}, ${i ? 'zweiter' : 'erster'} Knopf: ${code ? padName(code) : 'frei'}`);
       }
     };
-    const end = () => { wait = null; cx.capture(null); PAD.grab = null; show(); };
+    const end = () => { clearTimeout(wait?.late); wait = null; cx.capture(null); PAD.grab = null; show(); };
+    function clear() {
+      const { id, i } = wait, was = S.padKeys[id][i];
+      if (!was) { say(''); end(); return; }
+      if (id === 'pause' && S.padKeys.pause.length < 2) { say('Die Pause braucht einen Knopf, sonst kommst du nicht mehr aus der Runde.'); return; }
+      S.padKeys[id].splice(i, 1); end(); cx.changed('padKeys'); cx.sound('click');
+      say(`${padName(was)} ist jetzt frei und macht im Spiel nichts.${S.padKeys[id].length ? '' : ` Ohne Knopf: ${nameOf(id)}.`}`, true);
+    }
     function start(b, id, i) {
       if (wait) end();
-      wait = { b, id, i };
+      const was = S.padKeys[id][i];
+      wait = { b, id, i, late: setTimeout(() => { say(''); end(); }, 10000) }; // wer nur den Controller in der Hand hat, kommt so ohne Esc wieder heraus
       on(b, 'wartet', true); text(b, 'Knopf drücken');
-      say(`Drück den neuen Knopf für „${nameOf(id)}“. Esc bricht ab, Entf macht das Feld leer.`, true);
+      say(`Drück den neuen Knopf für „${nameOf(id)}“.${was ? ` Noch mal ${padName(was)}, und das Feld ist leer.` : ''}`, true);
       PAD.grab = (code) => {
+        if (code === was) { clear(); return; }
         const r = bindPad(S, id, i, code);
         if (!r.ok) { say(r.error); return; }
         end(); cx.changed('padKeys'); cx.sound('click');
         const free = missingPad(S).map(nameOf), gone = free.length ? `Ohne Knopf: ${free.join(', ')}.` : '';
-        say([r.taken && (r.swapped ? `Getauscht: „${nameOf(r.taken)}“ liegt jetzt auf ${padName(r.swapped)}.` : `${padName(code)} gehörte zu „${nameOf(r.taken)}“ und ist jetzt umgezogen.`), gone].filter(Boolean).join(' '), !gone);
+        say([r.taken && (r.swapped ? `Getauscht: „${nameOf(r.taken)}“ liegt jetzt auf ${padName(r.swapped)}.` : `${padName(code)} gehörte zu „${nameOf(r.taken)}“${S.padKeys[r.taken].length ? `, das liegt jetzt nur noch auf ${padName(S.padKeys[r.taken][0])}.` : ' und ist jetzt umgezogen.'}`), gone].filter(Boolean).join(' '), !gone);
       };
       cx.capture((e) => {
+        if (e.type === 'mousedown' && msg.contains(e.target) && e.target.closest('button')) { clear(); return true; }
         if (e.type === 'mousedown') { say(''); end(); return e.target === b; } // noch mal auf das Feld oder daneben: doch nicht
         if (e.type !== 'keydown') return false;
-        if (e.code === 'Escape') { say(''); end(); } else if (e.code === 'Delete' || e.code === 'Backspace') {
-          if (id === 'pause' && S.padKeys.pause.length < 2) { say('Die Pause braucht einen Knopf, sonst kommst du nicht mehr aus der Runde.'); return true; }
-          S.padKeys[id].splice(i, 1); say(''); end(); cx.changed('padKeys');
-        } else say('Das war die Tastatur. Hier zählt nur ein Knopf am Controller.');
+        if (e.code === 'Escape') { say(''); end(); } else if (e.code === 'Delete' || e.code === 'Backspace') clear(); else say('Das war die Tastatur. Hier zählt nur ein Knopf am Controller.');
         return true;
       });
     }
@@ -221,7 +250,7 @@ export function createOptions(cx) {
       C.slide('Vibration', 'padRumble', loud),
       C.slide('Totzone', 'padDead', pct, { note: () => 'Höher stellen, wenn sich der Blick von selbst dreht' }),
       C.toggle('Blick umkehren', 'padInvert', 'Stick nach vorn schaut nach unten'),
-      h('h3', '', 'Knöpfe belegen'), h('p', '', 'Wähl ein Feld und drück den neuen Knopf. Jede Aktion kann zwei haben.'), msg, list, fixed];
+      h('h3', '', 'Knöpfe belegen'), h('p', '', 'Wähl ein Feld und drück den neuen Knopf. Jede Aktion kann zwei haben. Soll ein Knopf gar nichts machen, wähl sein Feld und drück ihn noch mal, dann ist es leer.'), msg, list, fixed];
   }
 
   /* ---- Tasten belegen ---- */
@@ -230,7 +259,7 @@ export function createOptions(cx) {
     msg.setAttribute('role', 'status');
     let wait = null;
     const redraw = () => { for (const [b, id, i] of cells) { const code = S.keys[id][i]; text(b, code ? label(code) : ''); on(b, 'wartet', false); b.setAttribute('aria-label', `${ACTIONS.find((a) => a.id === id).name}, ${i ? 'zweite' : 'erste'} Taste: ${code ? label(code) : 'frei'}`); } };
-    const say = (t, good) => { text(msg, t); on(msg, 'gut', good); };
+    const say = (t, good) => note(msg, t, good, wait?.b, wait && S.keys[wait.id][wait.i]);
     const end = () => { wait = null; cx.capture(null); PAD.grab = null; redraw(); };
     function start(b, id, i) {
       if (wait) end();
@@ -239,6 +268,7 @@ export function createOptions(cx) {
       say('Esc bricht ab, Entf macht das Feld leer.', true);
       PAD.grab = () => { end(); say('Hier geht es um Tastatur und Maus. Die Knöpfe am Controller belegst du im Reiter „Controller“.'); };
       cx.capture((e) => {
+        if (e.type === 'mousedown' && msg.contains(e.target) && e.target.closest('button')) { unbind(S, id, i); say(''); end(); cx.changed('keys'); return true; }
         if (e.type === 'mousedown' && e.button === 0 && e.target !== b) { say(''); end(); return false; } // daneben geklickt heißt: doch nicht
         if (e.type === 'keydown') {
           if (e.code === 'Escape') { say(''); end(); return true; }
@@ -265,7 +295,7 @@ export function createOptions(cx) {
     redraw();
     Promise.resolve(layoutReady).then(() => { if (list.isConnected && !wait) redraw(); });
     stop = () => { if (wait) end(); };
-    return [h('p', '', 'Klick auf ein Feld und drück die neue Taste. Jede Aktion kann zwei haben.'), msg, list];
+    return [h('p', '', 'Klick auf ein Feld und drück die neue Taste. Jede Aktion kann zwei haben.'), msg, list, h('p', '', LOOK)];
   }
 
   function open(id = now) {

@@ -7,7 +7,7 @@
 import { LEVELS } from '../../../js/flow.js';
 import { M } from '../../../js/move.js';
 
-export const PROTO = 1;
+export const PROTO = 2; // 2: welcome kann noch einmal kommen, wenn der Raum umzieht
 // Fassung des Spiels. Im Paket für die Webseite (tools/pages.sh) liegen alle Skripte in einem Ordner v-<Zeit>-<Prüfsumme>, den lesen Seite und Raum aus ihrer eigenen Adresse. Sonst ist sie leer.
 export const BUILD = /\/v-([^/]+)\//.exec(import.meta.url)?.[1] ?? '';
 // PROTO ändert sich nur mit der Übertragung. Hat einer eine umgebaute Karte oder andere Waffenwerte, spielten beide still aneinander vorbei, deshalb muss auch die Fassung stimmen.

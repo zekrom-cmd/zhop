@@ -69,8 +69,8 @@ export function controls(cx) {
 function restore(to, from) { for (const k in from) if (from[k] && typeof from[k] === 'object' && !Array.isArray(from[k])) restore(to[k], from[k]); else to[k] = from[k]; }
 
 // Auswahlgruppen und Reiter, wie man sie von Radioknöpfen kennt: Pfeiltasten wandern und wählen gleich aus, Pos1 und Ende springen.
-// In einem Raster gehen hoch und runter in die nächste Reihe. Bei Reitern rollen sie weiter die Seite.
-export function arrows(group) {
+// In einem Raster gehen hoch und runter in die nächste Reihe. Bei Reitern rollen sie weiter die Seite. Mit pick = false wandern sie nur.
+export function arrows(group, pick = true) {
   const tabs = group.getAttribute('role') === 'tablist';
   group.addEventListener('keydown', (e) => {
     const list = [...group.querySelectorAll('button')], n = list.length, i = list.indexOf(document.activeElement);
@@ -78,7 +78,7 @@ export function arrows(group) {
     if (i < 0 || to === undefined || e.altKey || e.ctrlKey || e.metaKey) return;
     e.preventDefault();
     const b = (/Up|Down/.test(e.key) && nextRow(list, i, e.key === 'ArrowDown')) || list[(to + n) % n];
-    if (b !== list[i]) { b.focus(); b.click(); }
+    if (b !== list[i]) { b.focus(); if (pick) b.click(); }
   });
 }
 // Der Knopf in der Reihe darunter oder darüber, dessen Mitte am nächsten liegt. Nach der letzten Reihe kommt die erste. Steht alles nebeneinander, gibt es keinen.

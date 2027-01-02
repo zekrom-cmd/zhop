@@ -4,7 +4,7 @@ import { cleanCode, isOpen } from '../shared/names.js';
 
 const LEVELS = new Set(DIFFICULTIES.map((d) => d.id)), LEVEL = 'normal', FILL = 8, MOST = 16;
 // Jede Spielart braucht online eigene Nachrichten, deshalb steht hier jede einzeln. Alles andere wird Frei für alle, auch die Scheibenjagd: Die spielt man allein.
-const RULES = new Set(['ffa', 'leiter', 'paket', 'lotse', 'kartoffel', 'sonder']);
+export const KINDS = ['ffa', 'leiter', 'paket', 'lotse', 'kartoffel', 'sonder'];
 
 // '/ws/abc-12' -> 'ABC12', '' = kein brauchbarer Code
 export function codeOf(path) {
@@ -21,6 +21,6 @@ export function wishes(code, query) {
     map: map ?? '',
     fill: free && /^\d{1,3}$/.test(fill ?? '') ? Math.min(MOST, +fill) : FILL,
     level: free && LEVELS.has(level) ? level : LEVEL,
-    rules: free && RULES.has(rules) ? rules : 'ffa',
+    rules: free && KINDS.includes(rules) ? rules : 'ffa',
   };
 }

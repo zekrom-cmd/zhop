@@ -10,7 +10,7 @@ export const PAD = { on: false, there: false, kind: 'xbox' /* oder 'ps' */, held
 export const PAD_KEYS = {
   jump: ['Pad4', 'Pad0'], slide: ['Pad11', 'Pad1'], hook: ['Pad5'], fire: ['Pad7'], ads: ['Pad6'], reload: ['Pad2'],
   next: ['Pad3', 'Pad15'], prev: ['Pad14'], last: ['Pad13'], sticker: ['Pad12'], scores: ['Pad8'], pause: ['Pad9'],
-  slot1: [], slot2: [], slot3: [], slot4: [], slot5: [],
+  slot1: [], slot2: [], slot3: [], slot4: [], slot5: [], inspect: [],
 };
 const keysOf = (act) => (PAD.keys ?? PAD_KEYS)[act];
 const isPause = (code) => !!keysOf('pause')?.includes(code) || (!keysOf('pause')?.length && code === 'Pad9');
@@ -57,7 +57,7 @@ const SHOTS = [[0, 0.3, 45], [0.75, 0.5, 130], [0.85, 0.5, 160], [0.6, 0.6, 150]
 // input() darf beim Laden noch fehlen. mode(): 'menu', 'game', 'pause', 'replay', 'end'. nav(was) und scroll(px) bedienen die Oberfläche,
 // aim(dt, blick, lauf) ist die Zielhilfe { slow, yaw, pitch }, start() kommt bei Pause im Spiel, skip() beim Überspringen, press(code) bei jedem Knopf im Spiel
 export function createPad({ bus, settings, input, mode, nav, scroll, aim, pause, skip, press, pads = () => navigator.getGamepads?.() ?? [] }) {
-  let at = -1, fresh = true, edge = 0, way = '', again = 0, nudge = 0, nudgeT = 0, loud = 0, until = 0, now = 0, actuator = null, told = '', walk = true, roll = true; // walk, roll: Dürfen linker und rechter Stick das Menü schon bedienen?
+  let at = -1, fresh = true, edge = 0, way = '', again = 0, nudge = 0, nudgeT = 0, loud = 0, until = 0, now = 0, actuator = null, told = '', walk = true, roll = true, calmL = false, calmR = false; // walk, roll: Dürfen linker und rechter Stick das Menü schon bedienen?
   const down = new Set(), P = { on: PAD };
   PAD.keys = settings.padKeys ?? null;
   const tell = () => { const s = `${PAD.on}|${PAD.there}|${PAD.kind}`; if (s !== told) { told = s; bus.emit('device', { pad: PAD.on, there: PAD.there, kind: PAD.kind }); } };
@@ -66,7 +66,8 @@ export function createPad({ bus, settings, input, mode, nav, scroll, aim, pause,
   // Ein Stoß an den Tisch ist noch kein Griff zur Maus
   globalThis.addEventListener?.('mousemove', (e) => {
     if (!PAD.on) return;
-    if (e.timeStamp - nudgeT > 300) { nudge = 0; nudgeT = e.timeStamp; }
+    if (e.timeStamp - nudgeT > 300) nudge = 0; // erst eine Pause fängt neu an: Auch wer langsam schiebt, meint die Maus
+    nudgeT = e.timeStamp;
     if ((nudge += Math.abs(e.movementX || 0) + Math.abs(e.movementY || 0)) > 80) { nudge = 0; other(); }
   }, true);
 
@@ -83,10 +84,13 @@ export function createPad({ bus, settings, input, mode, nav, scroll, aim, pause,
       if (!p && PAD.there) { const lost = PAD.on && mode() === 'game'; PAD.there = PAD.on = false; actuator = null; at = -1; fresh = true; tell(); if (lost) pause(); }
       return;
     }
-    if (p.index !== at) { letGo(); at = p.index; fresh = true; }
+    if (p.index !== at) { letGo(); at = p.index; fresh = true; calmL = calmR = false; }
     actuator = p.vibrationActuator ?? null;
     PAD.there = true; PAD.kind = /054c|sony|dualsense|dualshock|playstation|^wireless controller/i.test(p.id) ? 'ps' : 'xbox';
-    const dead = settings.padDead ?? 0.1, L = stick(p.axes[0], p.axes[1], Math.max(0.14, dead)), R = stick(p.axes[2], p.axes[3], dead), new_ = [];
+    const dead = settings.padDead ?? 0.1; let L = stick(p.axes[0], p.axes[1], Math.max(0.14, dead)), R = stick(p.axes[2], p.axes[3], dead); const new_ = [];
+    // Ein Stick zählt erst, wenn er einmal losgelassen war. Hängt er von Anfang an (kaputt, Lenkrad, fremde Belegung), nähme er sonst der Maus jedes Mal das Spiel weg
+    calmL ||= L.m <= 0.4; calmR ||= R.m <= 0.4;
+    if (!calmL) L = stick(); if (!calmR) R = stick();
     p.buttons.forEach((b, i) => {
       const c = 'Pad' + i, v = value(b);
       if (down.has(c)) { if (v < 0.15) { down.delete(c); input()?.padUp(c); } } else if (v > 0.3) { down.add(c); new_.push(c); }

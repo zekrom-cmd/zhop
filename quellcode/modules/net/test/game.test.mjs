@@ -238,7 +238,7 @@ test('Einstieg und Wiederkehr: match kommt genau dann, wenn eine Runde anfängt,
   assert.deepEqual(rounds(), ['play 300'], 'beim Einstieg');
   const back = (phase, left) => {
     const c = { ...B.client, welcome: { ...B.client.welcome, phase, left, at: B.T } };
-    B.G.enter(c); c.onevent('roster', { at: B.T, phase, left, fighters: [card('p1', 1)] });
+    B.G.enter(c); assert.equal(B.G.known, false); c.onevent('roster', { at: B.T, phase, left, fighters: [card('p1', 1)] }); assert.equal(B.G.known, true, 'jetzt wissen wir, wer alles da ist');
     return rounds();
   };
   B.run(5000); assert.deepEqual(back('play', 295), [], 'dieselbe Runde');
@@ -260,6 +260,22 @@ test('Vom Feld genommen: Andere verschwinden, ohne zu zerplatzen, ich selbst ble
   B.run(1200); assert.equal(asked(), 3);
 });
 
+test('Umbenennen: Der neue Name steht am Kämpfer, und die Oberfläche erfährt auch den alten', () => {
+  const B = bench({ fighters: [card('b1', 7), card('p2', 8)] }), P = B.G.byId.get('p2'); B.log.length = 0;
+  B.say('rename', { id: 'p2', name: 'Uwe' }); B.say('rename', { id: 'p1', name: 'Ich 2' }); B.say('rename', { id: 'weg', name: 'Wer' });
+  assert.deepEqual([P.name, B.me.name], ['Uwe', 'Ich 2']);
+  assert.deepEqual(B.log.map((e) => e.slice(0, 2)), [['rename', { id: 'p2', name: 'Uwe', was: 'P2' }], ['rename', { id: 'me', name: 'Ich 2', was: 'P1' }]]);
+  // Wer gerade neu verbindet, erfährt seinen Namen aus der Liste
+  B.say('roster', { at: B.T, phase: 'play', left: 200, fighters: [card('p1', 1, { name: 'Ich 3' }), card('p2', 8, { name: 'Ute' })] });
+  assert.deepEqual([B.me.name, B.G.byId.get('p2').name], ['Ich 3', 'Ute']);
+});
+
+test('Abstimmen: Der Stand kommt an, und die eigene Stimme steht unter me', () => {
+  const B = bench(), votes = { maps: ['t', 'u'], modes: ['ffa', 'leiter'], map: { t: ['p2', 'p1'] }, rules: { leiter: ['p1'], ffa: [] }, voters: 2, left: 12.5, next: null };
+  B.log.length = 0; B.say('votes', votes);
+  assert.deepEqual(B.log.map((e) => e.slice(0, 2)), [['votes', { ...votes, map: { t: ['p2', 'me'] }, rules: { leiter: ['me'], ffa: [] } }]]);
+});
+
 test('Neue Runde: Raketen, Spitzentempo und Bestwerte sind weg', () => {
   const B = bench(), f = B.G.byId.get('b1'), keys = Object.keys(B.me.stats);
   runner(B, { v: 20 }); B.run(1000); near(f.top, 20, 0.2, 'Spitzentempo der anderen');
@@ -273,12 +289,13 @@ test('G.dispose räumt auf: nichts geht mehr raus, nichts kommt mehr an', () => 
   globalThis.document = doc;
   try {
     const B = bench();
-    assert.equal(doc.on.size, 1);
+    assert.equal(doc.on.size, 1); B.run(100); assert.ok(B.beats.length);
     B.sent.length = 0; doc.hidden = true; for (const fn of doc.on) fn();
     assert.deepEqual(B.sent.pop().slice(0, 2), ['away', { on: true }]);
     B.G.dispose();
     B.bus.emit('shot', { id: 'me', slot: 0 }); B.bus.emit('hit', { from: 'me', to: 'b1' });
     assert.deepEqual([doc.on.size, B.sent.length, B.client.onevent, B.client.onstate], [0, 0, null, null]);
+    B.beats.length = 0; B.run(200); assert.equal(B.beats.length, 0, 'Zieht der Raum um, bleibt das alte Spiel im Bild, bis die neue Karte da ist. Das Match hört davon nichts mehr.');
   } finally { globalThis.document = was; }
 });
 

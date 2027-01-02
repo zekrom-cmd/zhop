@@ -32,7 +32,7 @@ export function gamepad() {
 }
 // Eigene Bildschleife: rechnet 60 mal pro Sekunde, zeichnet nur jedes zwölfte Bild. Schreibt mit, was passiert.
 export function driver() {
-  const T = globalThis.T = { n: 0, ev: [], net: [], pilot: null };
+  const T = globalThis.T = { n: 0, ev: [], net: [], modes: [], pilot: null };
   let last = performance.now();
   const step = () => {
     const now = performance.now(), dt = Math.min(0.1, (now - last) / 1000);
@@ -40,6 +40,7 @@ export function driver() {
     HOPS.blind = T.n++ % 12 !== 0;
     HOPS.advance(dt);
     if (T.clicked && !T.there && HOPS.mode === 'game' && HOPS.G.online) T.there = performance.now();
+    if (T.modes.at(-1) !== HOPS.mode) T.modes.push(HOPS.mode);
     setTimeout(step, Math.max(0, 16.6 - (performance.now() - now)));
   };
   HOPS.bus.on('*', (d, type) => { if (type === 'net') { if (T.net.at(-1) !== d.state) T.net.push(d.state); } else if (T.ev.length < 9000) T.ev.push([type, { ...d }]); });

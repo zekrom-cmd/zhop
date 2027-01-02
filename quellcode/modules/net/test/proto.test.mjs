@@ -107,10 +107,10 @@ function same(q, p) {
 const me = (p, head = HEAD) => readMe(packMe(head, p));
 const all = (list, head = HEAD) => readAll(packAll(head, list));
 
-test('Format: Diese Bytes liest PROTO 1. Kommt etwas anderes heraus, muss PROTO hoch', () => {
+test('Format: Diese Bytes liest PROTO 2. Kommt etwas anderes heraus, muss PROTO hoch', () => {
   const p = { t: 990.5, life: 7, x: -12.5, y: 3.25, z: 80, vx: 9.5, vy: -1, vz: 0.25, yaw: -PI / 2, pitch: PI / 4, flags: 0x128, slot: 3, ads: 1, hx: 1, hy: 2, hz: -3 };
   const hex = (b) => Buffer.from(b).toString('hex'), at = '000048c1000050400000a042800900ff400000c00040', hook = '0000803f00000040000040c0';
-  assert.equal(PROTO, 1);
+  assert.equal(PROTO, 2);
   assert.equal(hex(packMe(HEAD, null)), '0200010002001800' + '0000000000000000');
   assert.equal(hex(packMe(HEAD, p)), '0107010002001800' + '0000000000f48e40' + at + '280103ff' + hook);
   assert.equal(hex(packAll(HEAD, [{ idx: 4, hp: 100, ...p }, { idx: 5, hp: 33.3, ...p, flags: 0x101 }])),

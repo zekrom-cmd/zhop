@@ -21,6 +21,7 @@ export const ACTIONS = [
   { id: 'last', name: 'Letzte Waffe', group: 'Waffen' },
   { id: 'next', name: 'Nächste Waffe', group: 'Waffen' },
   { id: 'prev', name: 'Vorherige Waffe', group: 'Waffen' },
+  { id: 'inspect', name: 'Waffe inspizieren', group: 'Waffen' },
   { id: 'scores', name: 'Rangliste', group: 'Sonstiges' },
   { id: 'sticker', name: 'Aufkleber kleben', group: 'Sonstiges' },
 ];
@@ -187,7 +188,7 @@ export function bindPad({ padKeys }, action, index, code) {
   if (swap) padKeys[taken].push(old);
   return { ok: true, error: null, taken, swapped: swap ? old : null };
 }
-// Aktionen, die am Controller gerade fehlen. Waffe 1 bis 5 zählen nicht, die liegen dort von Haus aus nirgends.
+// Aktionen, die am Controller gerade fehlen. Waffe 1 bis 5 und Inspizieren zählen nicht, die liegen dort von Haus aus nirgends.
 export const missingPad = ({ padKeys }) => Object.keys(PAD_KEYS).filter((id) => PAD_KEYS[id].length && !padKeys[id].length);
 
 // Leert einen Platz und gibt den Code zurück, der dort lag
@@ -195,8 +196,8 @@ export function unbind(settings, action, index) {
   return settings.keys[action]?.[index] ? settings.keys[action].splice(index, 1)[0] : null;
 }
 
-// Aktionen, die gerade keine Taste haben
-export const missing = (settings) => ACTIONS.filter((a) => !settings.keys[a.id].length).map((a) => a.id);
+// Aktionen, die gerade keine Taste haben. Inspizieren geht ohne eigene auch mit Nachladen
+export const missing = (settings) => ACTIONS.filter((a) => a.id !== 'inspect' && !settings.keys[a.id].length).map((a) => a.id);
 
 // Umkehrtabelle Code -> Aktion. Jeder Treffer wird kurz gegengeprüft, bei Fehlanzeige bauen wir neu.
 // So ist sie nie veraltet, auch wenn jemand settings.keys an bind() vorbei ändert.

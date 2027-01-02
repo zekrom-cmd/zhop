@@ -44,7 +44,12 @@ const net = createNet({ bus, settings });
 const info = await net.join({ name, skin, room, rules }); // room: '' nächste offene Runde, 'NEU' eigener Raum, sonst Code oder Einladungslink. info: map, rules, room, link
 G = net.game({ map, world, weapons });                    // wie createGame, dazu G.online = true
 net.leave();                                              // geht jederzeit, auch solange join() noch verbindet oder die Karte lädt
+net.rename(name);                                         // auch mitten in der Runde. Alle bekommen das Ereignis rename { id, name, was }
+net.vote({ map, rules });                                 // Stimme für die nächste Runde, auch einzeln, '' nimmt sie zurück
 ```
+**Abstimmen:** Nach jeder Runde in einem privaten Raum kommt das Ereignis `votes` mit dem ganzen Stand, nach jeder Stimme noch einmal. Gewinnt eine andere Karte oder Spielart, kommt danach `next { map, rules }`.
+Wer das Spiel steuert, lädt dann `net.at.map` und ruft noch einmal `net.game()`. Niemand verlässt dabei den Raum. Einzelheiten in DESIGN.md unter „Abstimmung und Umzug“.
+
 `settings.map`, `settings.bots`, `settings.difficulty` und die Spielart `rules` gelten für den, der den Raum aufmacht. Offene Runden sind immer Frei für alle. Zustände und Ereignis `net` stehen oben in `index.js`.
 
 **Neue Spielart?** Online geht nur, was in `server/options.js` steht, alles andere wird Frei für alle. Hat sie eigene Regeln, die der Mitspieler sehen muss, braucht sie erst eigene Nachrichten, siehe „Spielarten“ in DESIGN.md. Bis dahin gehört in `js/modes.js` `online: false` dazu, sonst bietet das Menü sie für den eigenen Raum an. Ein Test meldet sich, wenn beides nicht zusammenpasst.
@@ -64,7 +69,7 @@ Neue Kampfkarten aus `modules/maps` sind von selbst dabei.
 | `node modules/net/test/lab/chaos.mjs` | Dauertest: Leitungen reißen und stauen sich, Rechner hängen, Tabs liegen im Hintergrund, und danach muss jeder Client wieder zum Match passen. `1-200` dahinter nimmt andere Seeds, eine einzelne Zahl erzählt genau diesen Lauf | 20 bis 45 s |
 
 ## Stand
-Online laufen Frei für alle, Waffenleiter, Eilpaket, Nur Lotse, Heiße Kartoffel und Sonderschicht, mit Schwung, Haken, Streaks, Aufklebern, Rangliste, Ping, Rundenwechsel und Wiederkommen nach einem Abriss. Auch nach dem Neuladen der Seite sind die Punkte noch da.
+Online laufen Frei für alle, Waffenleiter, Eilpaket, Nur Lotse, Heiße Kartoffel und Sonderschicht, mit Schwung, Haken, Streaks, Aufklebern, Rangliste, Ping, Rundenwechsel, Umbenennen, Abstimmen über die nächste Runde und Wiederkommen nach einem Abriss. Auch nach dem Neuladen der Seite sind die Punkte noch da.
 Scheibenjagd und Parcours spielt man allein.
 
 Für offene Runden mit Fremden fehlt noch etwas: Das Match prüft Tempo, Höhe, Feuerrate, Schaden und freie Sicht, aber wer selbst am Code dreht, kann immer noch besser zielen als alle anderen. Und eine Person kann beliebig viele Räume aufmachen.

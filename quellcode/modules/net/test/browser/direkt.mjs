@@ -214,6 +214,89 @@ await part('Zu dritt', async () => {
   ok(rest.length === 2 && (await Promise.all(rest.map((w) => w.info()))).every((i) => i.hash === `#${code}` && !i.error), 'Der Code bleibt, kein Fehler im Bild');
 });
 
+// Abpfiff in einer Zehntelsekunde. sec: So lange dauert die Abstimmung danach höchstens
+const whistle = async (host, list, sec = 60) => {
+  for (const w of list) await w.ev(() => { T.ev.length = T.modes.length = 0; });
+  await host.room().evaluate(() => { room.match.G.match.left = 0.1; });
+  await until(() => host.room().evaluate((sec) => { const { match } = room; if (match.poll) match.poll.until = match.G.time + sec; return !!match.poll; }, sec));
+};
+const mode = (list, want, ms = 8000) => until(async () => (await Promise.all(list.map((w) => w.ev(() => HOPS.mode)))).every((m) => m === want), ms);
+const votes = (w) => w.ev(() => T.ev.filter(([type]) => type === 'votes').at(-1)?.[1]);
+const vote = (w, v) => w.ev((v) => { HOPS.ui.onVote(v); }, v);
+const place2 = (w) => w.ev(() => `${HOPS.map.id} ${HOPS.G.mode.id}`);
+// Alle spielen dort, sehen genau einander, und bei keinem war die Leitung weg
+const moved = (list, want, ms = 15000) => until(async () => {
+  const at = await Promise.all(list.map(place2));
+  return at.every((x) => want.includes(x) && x === at[0]) && await together(list, 1) && (await Promise.all(list.map((w) => w.info()))).every((i) => !/lost|gone/.test(i.net)) && at[0];
+}, ms);
+await part('Abstimmung', async () => {
+  const A = await open('Anna'), code = await A.create(), [B, C] = await Promise.all(['Bodo', 'Cleo'].map((n) => open(n, { hash: `#${code}` }))); await B.enter(); await together([A, B]);
+  await whistle(A, [A, B]);
+  ok(await mode([A, B], 'end'), 'Abpfiff: Beide stehen vor der Endtafel');
+  const list = await Promise.all([A, B].map(votes));
+  ok(list.every((v) => v?.voters === 2 && v.maps.length > 6 && v.modes.length > 4 && !v.next), 'und können über Map und Spielart abstimmen', list[0] && `${list[0].maps.join(' ')}, ${list[0].modes.join(' ')}`);
+  const name = B.page.locator('.hu-namen input').filter({ visible: true }).first(); await name.fill('Berta'); await name.press('Enter'); B.name = 'Berta';
+  ok(await until(async () => (await A.sees('Berta')) && (await B.info()).me.name === 'Berta', 3000), 'Bodo heißt ab jetzt Berta, auch bei Anna', (await A.info()).all.map((f) => f.name));
+
+  let t = Date.now(); await vote(A, { map: 'freibad', rules: 'leiter' });
+  ok(await until(async () => { const [a, b] = await Promise.all([A, B].map(votes)); return a.map.freibad?.join() === 'me' && b.rules.leiter?.length === 1 && b.rules.leiter[0] !== 'me'; }, 3000), 'Annas Stimme sehen beide');
+  await vote(B, { map: 'freibad', rules: 'leiter' });
+  ok(await moved([A, B], ['freibad leiter']), 'Beide wollen ins Freibad, mit der Waffenleiter: Da sind sie', `nach ${((Date.now() - t) / 1000).toFixed(1)} s`);
+  ok((await Promise.all([A, B].map((w) => w.ev(() => T.modes.join())))).every((m) => /^(game,)?(replay,)?end,game$/.test(m)), 'ohne dass zwischendurch das Menü kam', await B.ev(() => T.modes.join()));
+  ok(hosts([A, B])[0] === A && (await B.info()).hash === `#${code}`, 'Der Raum läuft weiter bei Anna, unter demselben Code');
+  await B.ev(() => T.run(true)); await sleep(1500); await B.ev(() => T.run(false)); let gap;
+  ok(await until(async () => (gap = far((await A.sees('Berta')).at, (await B.info()).me.at)) < 0.1, 4000), 'Berta läuft dort herum, Anna sieht sie am richtigen Ort', `${(gap * 100).toFixed(1)} cm daneben`);
+
+  // Jetzt zu dritt: Cleo kommt erst in der Pause dazu, Berta geht, und die beiden übrigen sind sich nicht einig
+  await whistle(A, [A, B]); await mode([A, B], 'end'); await C.box('Raum ').click();
+  ok(await mode([C], 'end', 20000) && await until(async () => (await votes(C))?.voters === 3, 3000), 'Cleo kommt in der Pause dazu, landet gleich auf der Endtafel und darf mit abstimmen', await C.ev(() => T.modes.join()));
+  await vote(A, { map: 'bahnhof', rules: 'ffa' }); await vote(C, { map: 'gipfel', rules: 'ffa' }); await sleep(300); await B.ev(() => HOPS.leave());
+  ok(await until(async () => (await votes(A)).voters === 2, 3000) && await mode([B], 'menu', 1000), 'Berta geht mitten in der Abstimmung, sie zählt nicht mehr mit');
+  t = Date.now(); const to = await moved([A, C], ['bahnhof ffa', 'gipfel ffa']); ok(to, 'Gleichstand: Das Los entscheidet, und beide landen auf derselben Map', `${to}, nach ${((Date.now() - t) / 1000).toFixed(1)} s`);
+
+  // Niemand stimmt ab: Es geht genauso weiter, ohne neu zu laden
+  await whistle(A, [A, C], 1); ok(await mode([A, C], 'end') && await mode([A, C], 'game') && await place2(A) === to && await place2(C) === to, 'Keiner stimmt ab: Es bleibt bei Map und Spielart');
+});
+
+// Der Raum zieht mitten in der Runde um, ohne Abstimmung
+const shift = (host, map, rules = 'ffa') => host.room().evaluate(async ([map, rules]) => {
+  const { match } = room, next = { map, rules };
+  match.poll = { until: 0, next }; match.onmove(next);
+  while (match.poll.set === undefined) await new Promise((r) => setTimeout(r, 20));
+  match.change();
+}, [map, rules]);
+// Diese Karte kommt bei w erst nach ms an
+const slow = (w, map, ms) => w.page.route(new RegExp(`/maps/${map}\\.js`), async (r) => { await sleep(ms); await r.continue().catch(() => {}); });
+await part('Umzug', async () => {
+  const A = await open('Anna'), code = await A.create(), B = await open('Bodo', { hash: `#${code}` }), list = [A, B]; await B.enter(); await together(list);
+  const modes = (w) => w.ev(() => T.modes.join()), fresh = () => Promise.all(list.map((w) => w.ev(() => { T.ev.length = T.modes.length = 0; })));
+  await fresh(); await B.ev(() => T.run(true)); await shift(A, 'freibad', 'leiter');
+  ok(await moved(list, ['freibad leiter']) && (await Promise.all(list.map(modes))).join() === 'game,game', 'Mitten in der Runde: Beide spielen einfach auf der neuen Map weiter', await modes(B));
+  await B.ev(() => T.run(false)); let gap; ok(await until(async () => (gap = far((await A.sees('Bodo')).at, (await B.info()).me.at)) < 0.1, 4000), 'Anna sieht Bodo dort am richtigen Ort', `${(gap * 100).toFixed(1)} cm daneben`);
+
+  await fresh(); await B.page.keyboard.press('Escape'); ok(await mode([B], 'pause'), 'Bodo macht Pause'); await shift(A, 'bahnhof');
+  ok(await until(async () => await place2(B) === 'bahnhof ffa' && await B.ev(() => HOPS.G.known), 9000) && (await modes(B)).endsWith('pause'), 'und bleibt beim Umzug in der Pause', await modes(B));
+  await B.ev(() => HOPS.resume()); ok(await moved(list, ['bahnhof ffa']), '„Weiter“ führt auf die neue Map');
+
+  await slow(B, 'gipfel', 2500); await shift(A, 'gipfel'); await mode([A], 'game'); await shift(A, 'nachtschicht');
+  ok(await moved(list, ['nachtschicht ffa']), 'Bodo lädt noch, da zieht der Raum schon wieder um: Er kommt gleich hinterher');
+
+  await slow(B, 'tempel', 3000); await fresh(); await shift(A, 'tempel'); await until(async () => (await B.ev(() => T.ev.some(([type]) => type === 'next')))); await sleep(200); const t = Date.now(); await B.ev(() => HOPS.leave());
+  ok(await mode([B], 'menu', 1000), 'Bodo geht, während die Karte noch lädt: sofort im Menü', `nach ${Date.now() - t} ms`);
+  await B.ev(() => { HOPS.play({ mode: 'solo', map: 'kranplatz' }); }); const alone = await mode([B], 'game', 6000); await sleep(3500 - Math.min(3500, Date.now() - t));
+  ok(alone && await place2(B) === 'kranplatz ffa' && (await modes(B)).endsWith('menu,game') && !(await B.info()).online, 'und kann gleich allein spielen, die Karte von vorhin funkt nicht dazwischen', await modes(B));
+  ok(await until(async () => (await A.info()).all.length === 1, 3000) && await place2(A) === 'tempel ffa', 'Anna spielt dort weiter');
+
+  // Beitreten genau im Umzug: Cleo lädt noch die alte Karte
+  const C = await open('Cleo', { hash: `#${code}` }); await slow(C, 'tempel', 2000); await C.box('Raum ').click(); await until(() => A.room().evaluate(() => room.match.humans === 2)); await shift(A, 'kinderzimmer', 'paket');
+  ok(await moved([A, C], ['kinderzimmer paket']), 'Cleo tritt bei, während der Raum umzieht, und landet gleich richtig', await modes(C));
+  await C.ev(() => HOPS.leave()); await mode([C], 'menu');
+
+  // Der Gastgeber geht, während abgestimmt wird
+  ok(await B.enterBy(code) && await moved([A, B], ['kinderzimmer paket']), 'Bodo kommt wieder dazu'); await whistle(A, [A, B]); await mode([A, B], 'end'); await vote(B, { map: 'nacht' }); await sleep(200); await A.ev(() => HOPS.leave());
+  ok(await until(() => B.room(), 9000) && await together([B]) && await place2(B) === 'kinderzimmer paket', 'Anna geht mitten in der Abstimmung: Bodo hat den Raum und spielt weiter', (await B.info()).net);
+});
+
 await part('Gleichzeitig', async () => {
   for (const [code, names] of [['ZWEI2', ['Anna', 'Bodo']], ['DREI3', ['Anna', 'Bodo', 'Cleo']]]) {
     const list = await Promise.all(names.map((n) => open(n, { hash: `#${code}` }))), t = Date.now();

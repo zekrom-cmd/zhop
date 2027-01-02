@@ -1,5 +1,5 @@
-// Bedient das Menü wie ein Mensch und prüft, was dabei herauskommt: node modules/ui/demo/clicks.mjs [menu|online|spiel|ende|fenster|groessen|handy|pad]
-// Ohne Angabe laufen alle acht Teile gleichzeitig, jeder in seinem eigenen Browser.
+// Bedient das Menü wie ein Mensch und prüft, was dabei herauskommt: node modules/ui/demo/clicks.mjs [menu|online|spiel|ende|wahl|fenster|groessen|handy|pad]
+// Ohne Angabe laufen alle neun Teile gleichzeitig, jeder in seinem eigenen Browser.
 import { spawn } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { serve } from '../../../tools/serve.mjs';
@@ -13,7 +13,7 @@ import { PICTURES } from '../map-pictures.js';
 const part = process.argv[2];
 if (!part) {
   const run = (name) => new Promise((done) => { let out = ''; const p = spawn(process.execPath, [process.argv[1], name]); p.stdout.on('data', (d) => { out += d; }); p.stderr.on('data', (d) => { out += d; }); p.on('close', (code) => { console.log(out.trim()); done(code); }); });
-  const codes = await Promise.all(['menu', 'online', 'spiel', 'ende', 'fenster', 'groessen', 'handy', 'pad'].map(run));
+  const codes = await Promise.all(['menu', 'online', 'spiel', 'ende', 'wahl', 'fenster', 'groessen', 'handy', 'pad'].map(run));
   console.log(codes.some(Boolean) ? '\nFehler, siehe oben' : '\nalles gut');
   process.exit(codes.some(Boolean) ? 1 : 0);
 }
@@ -48,10 +48,10 @@ ok('Unten rechts stehen die Tasten', await help.count() === 1 && await keys() ==
 ok('Sie sind nur zum Lesen da', await page.evaluate(() => { const e = document.querySelector('.hu-hilfe'); return e && !e.querySelector('button, a, [tabindex], [role]') && getComputedStyle(e).pointerEvents === 'none'; }));
 
 /* Name */
-const name = page.getByLabel('Dein Name', { exact: true });
+const name = page.locator('.hu-stack').getByLabel('Dein Name', { exact: true });
 ok('Ein Name steht schon da', (await name.inputValue()).length > 2, await name.inputValue());
 const first = await name.inputValue();
-await page.getByLabel('Zufälligen Namen würfeln').click();
+await page.locator('.hu-stack').getByLabel('Zufälligen Namen würfeln').click();
 ok('Würfeln gibt einen anderen Namen', await name.inputValue() !== first, await name.inputValue());
 await name.fill(' Wellen  Brecher'); await name.blur();
 ok('Name wird sauber', await S('name') === 'Wellen Brecher', await S('name'));
@@ -486,7 +486,7 @@ await load('state=menu&gl=0&case=ready&c=1'); await big.click(); await ahead(0.3
 ok('Raumlink mitten in der Runde: Nach „Runde verlassen“ steht Beitreten da', fromBots === 'Raum K7QXM | Beitreten' && inK && fromRoom === 'Raum ABCDE | Beitreten', `${fromBots} / ${fromRoom}`); ok('Aus dem Raum selbst gegangen, ist der Link erledigt', over2 === ' | Spielen', over2);
 
 // Wer mit Raumlink nur nachschaut, hat danach nicht dauerhaft Online gewählt
-await page.evaluate(() => localStorage.clear()); await load('state=menu&gl=0&case=ready&d=1#K7QXM'); const wish = async () => { await page.getByLabel('Zufälligen Namen würfeln').click(); await ahead(0.4); return kept('mode'); };
+await page.evaluate(() => localStorage.clear()); await load('state=menu&gl=0&case=ready&d=1#K7QXM'); const wish = async () => { await page.locator('.hu-stack').getByLabel('Zufälligen Namen würfeln').click(); await ahead(0.4); return kept('mode'); };
 await foeBox.click(); const shownAs = await board.getByRole('radio', { name: 'Online' }).getAttribute('aria-checked'), codeThere = await field.inputValue(); await page.keyboard.press('Escape'); const looked = await wish(); await big.click(); await ahead(2.3); const back1 = await leaves(), after1 = await S('mode');
 ok('Die Tafel „Gegner“ zeigt mit Raumlink Online, gespeichert wird das nicht', shownAs === 'true' && codeThere === 'K7QXM' && looked === 'solo' && after1 === 'solo' && back1 === ' | Spielen', [shownAs, codeThere, looked, after1, back1].join(' / '));
 await foeBox.click(); await board.getByRole('radio', { name: 'Online' }).click(); await page.keyboard.press('Escape'); const chose = await wish(); await load('state=menu&gl=0&case=ready&d=2#K7QXM'); await page.evaluate(() => { demo.settings.mode = 'solo'; }); await foeBox.click(); await board.getByRole('radio', { name: 'Online' }).click(); await page.keyboard.press('Escape'); const again2 = await wish();
@@ -827,6 +827,52 @@ for (const [w, h] of [[1280, 720], [900, 500], [420, 780], [360, 640]]) {
 await page.setViewportSize({ width: 1280, height: 720 }); offer = await names(WON); ok('Gegen Bots steht dort weiter Nochmal', !await page.locator('.hu-gleich').isVisible() && offer.startsWith('Nochmal'), offer);
 }
 
+/* Der eigene Name auf dem Lieferschein: gleich zu ändern, gemeldet wird er erst, wenn er fertig ist */
+{
+const field = page.locator('.hu-ende').getByLabel('Dein Name', { exact: true }), roll = page.locator('.hu-ende').getByLabel('Zufälligen Namen würfeln'), mine = page.locator('.hu-ende tr.ich .hu-wer span');
+const told = async () => (await page.evaluate(() => demo.calls.filter((c) => c[0] === 'onSettings' && c[2] === 'name').length)), inField = () => field.evaluate((e) => document.activeElement === e);
+const fresh = async (sec = 0.6) => { await reopen(); await step(sec); }, hit = async (l) => { const q = await l.boundingBox(); await Mo.move(q.x + q.width / 2, q.y + q.height / 2); await Mo.down(); await Mo.up(); };
+await load(WON + '&gl=0'); await reopen(); await K.down('KeyX'); await step(0.3); await K.up('KeyX'); await step(0.25); await hit(field);
+ok('Endtafel: Der eigene Name steht auf dem Lieferschein und ist sofort zu ändern, auch wenn die Knöpfe noch warten', await field.inputValue() === await mine.textContent() && await inField(), await field.inputValue());
+await K.press('Control+a'); await K.type('Kiran'); const typing = [await told(), await S('name')]; await K.press('Enter'); await step(0.1);
+ok('Gemeldet wird erst der fertige Name, und zwar einmal', typing[0] === 0 && typing[1] !== 'Kiran' && await told() === 1 && await S('name') === 'Kiran' && !await inField(), JSON.stringify([typing, await told(), await S('name')]));
+ok('In der Tabelle steht er sofort, und gestartet ist nichts', await mine.textContent() === 'Kiran' && await started() === 0 && await page.evaluate(() => demo.state()) === 'end', await mine.textContent());
+ok('Danach steht der Fokus auf Nochmal', (await row()).focus === 'Nochmal'); await K.press('Enter'); ok('Noch mal Eingabe startet die Runde mit dem neuen Namen', (await calls('onPlay'))[0]?.name === 'Kiran');
+await fresh(); await hit(field); await K.press('Control+a'); await K.type('Ralle'); await K.down('Enter'); await step(0.6); for (let i = 0; i < 4; i++) { await K.down('Enter'); await step(0.05); } const pressing = await started(); await K.up('Enter'); await step(0.1); ok('Wer die Eingabetaste festhält, startet damit nichts', pressing === 0 && await started() === 0 && await S('name') === 'Ralle');
+await fresh(); await hit(field); await K.press('Control+a'); await K.type('Kalle'); await hit(page.locator('.hu-ende h1')); await step(0.1); ok('Woanders hinklicken reicht auch', await told() === 1 && await mine.textContent() === 'Kalle' && !await inField());
+await fresh(); await hit(field); await hit(page.locator('.hu-ende h1')); ok('Ohne Änderung wird nichts gemeldet', await told() === 0);
+await fresh(); await hit(field); await K.press('Control+a'); await K.type('Quatsch'); await K.press('Escape'); ok('Esc nimmt den alten Namen', await told() === 0 && await field.inputValue() === 'Kalle' && !await inField() && await page.evaluate(() => demo.state()) === 'end');
+await fresh(); await hit(field); await K.press('Control+a'); await K.press('Delete'); await K.press('Enter'); ok('Leer bleibt es beim alten', await told() === 0 && await field.inputValue() === 'Kalle' && await S('name') === 'Kalle');
+await fresh(); await hit(roll); await step(0.1); const rolled = await S('name'); ok('Der Würfel gibt einen anderen und meldet ihn gleich', await told() === 1 && rolled !== 'Kalle' && await mine.textContent() === rolled && await field.inputValue() === rolled, rolled);
+await fresh(); await hit(field); await K.press('Control+a'); await K.type(' Wellen  Brecher'); await K.press('Enter'); await step(0.1); ok('Auch hier wird der Name sauber', await S('name') === 'Wellen Brecher' && await field.inputValue() === 'Wellen Brecher', await S('name'));
+await fresh(); await hit(field); await K.press('Control+a'); await K.type('Flitzer'); const go = page.locator('.hu-ende button', { hasText: 'Nochmal' }); await hit(go); ok('Tippen und direkt auf Nochmal: ein Klick reicht', (await calls('onPlay'))[0]?.name === 'Flitzer', JSON.stringify(await calls('onPlay')));
+await load(WON + '&gl=0'); await fresh(); await hit(mine); ok('Ein Klick auf den eigenen Namen in der Tabelle führt auch dorthin', await inField());
+// Wer noch spielt, tippt nicht aus Versehen los
+await reopen(); await step(0.1); await hit(field); const rash = await inField(); await reopen(); await step(0.1); await hit(roll); ok('Gleich beim Aufgehen zählt noch kein Klick', !rash && await told() === 0);
+await fresh(); await K.down('KeyW'); await step(0.1); await hit(field); const run = await inField(); await K.up('KeyW'); await step(0.1); await hit(field); ok('Auch nicht, solange noch eine Taste gedrückt ist', !run && await inField());
+await fresh(0.3); await K.press('Tab'); const early = await inField(); ok('Tab aus dem Spiel heraus landet nicht im Namen', !early, JSON.stringify(await at()));
+await fresh(); await hit(field); const was = await field.inputValue(); await page.evaluate(() => { const e = document.activeElement; for (let i = 0; i < 3; i++) if (e.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyW', key: 'w', repeat: true, bubbles: true, cancelable: true }))) e.value += 'w'; }); ok('Wiederholungen einer Taste von vorher schreiben nichts hinein', await field.inputValue() === was);
+// Die nächste Runde fängt an, während jemand tippt
+await fresh(); await hit(field); await K.press('Control+a'); await K.type('Mitten dr'); await page.evaluate(() => demo.show('game')); const after = [await told(), await S('name'), await inField()]; await K.type('wasd'); ok('Fängt die nächste Runde an, gilt, was dasteht, und WASD landet nicht mehr im Feld', after[0] === 1 && after[1] === 'Mitten dr' && !after[2] && await S('name') === 'Mitten dr', after.join());
+// Online sagt der Raum, wie jemand heißt
+await load('state=end&case=online,win&gl=0' + NORMAL); const all = () => page.locator('.hu-ende tbody .hu-wer span').allTextContents(), old = await all(); await step(0.6);
+await page.evaluate(() => { demo.calls.length = 0; demo.rename(demo.foes()[1], 'Kiran'); return demo.step(0.1); }); const one = await all(); ok('Online: Ändert ein anderer seinen Namen, steht er gleich in der Tabelle, und sonst bleibt alles', one.length === old.length && one.filter((n, i) => n !== old[i]).join() === 'Kiran', one.join());
+await hit(field); await K.press('Control+a'); await K.type('Kiran'); await K.press('Enter'); await page.waitForTimeout(80); await step(0.1); ok('Gibt es ihn schon, steht überall der mit der Zahl', await mine.textContent() === 'Kiran 2' && await field.inputValue() === 'Kiran 2' && await told() === 1, `${await mine.textContent()} ${await field.inputValue()}`);
+await hit(field); await hit(page.locator('.hu-ende h1')); ok('und einmal hinein und wieder heraus meldet ihn nicht noch mal', await told() === 1 && await S('name') === 'Kiran');
+await hit(field); await K.press('Control+a'); await K.type('Halb'); await page.evaluate(() => { demo.rename(demo.foes()[2], 'Neuer'); return demo.step(0.1); }); ok('Wer gerade tippt, wird davon nicht gestört', await field.inputValue() === 'Halb' && await inField() && (await all()).includes('Neuer'));
+await page.evaluate(() => { const f = demo.foes()[3]; f.name = '<img src=x onerror=alert(1)>'; demo.bus.emit('rename', { id: f.id, name: f.name, was: '' }); demo.bus.emit('rename', { id: 'weg', name: 'x', was: '' }); }); ok('Fremde Namen bleiben Text', await page.locator('.hu-ende tbody img').count() === 0 && (await all()).includes('<img src=x onerror=alert(1)>'));
+// In jedem Fenster ganz zu sehen und zu treffen
+for (const [w, h] of [[1600, 900], [1280, 720], [900, 500], [640, 360], [620, 900], [420, 780], [360, 640]]) for (const query of ['case=deeds,photo,clip', 'state=end&case=full', 'state=end&case=online,win,clip']) {
+  await page.setViewportSize({ width: w, height: h }); await load(query + '&gl=0&set={"name":"WWWWWWWWWWWWWWWW","difficulty":"normal"}');
+  const r = await page.evaluate(() => {
+    const e = document.querySelector('.hu-ende input'), d = document.querySelector('.hu-ende .hu-dice'), paper = document.querySelector('.hu-schein').getBoundingClientRect(), R = (x) => x.getBoundingClientRect(), a = R(e), b = R(d), top = (q) => { const x = document.elementFromPoint(q.x + q.width / 2, q.y + q.height / 2); return x === e || d.contains(x); };
+    return { in: [a, b].every((q) => q.left >= paper.left && q.right <= paper.right && q.top >= paper.top && q.bottom <= paper.bottom && q.top >= 0 && q.bottom <= innerHeight), free: top(a) && top(b) && a.right <= b.left, font: parseFloat(getComputedStyle(e).fontSize), high: Math.round(a.height), wide: Math.round(a.width), rows: Math.round((R(document.querySelector('.hu-ende .hu-scroll')).height - document.querySelector('.hu-ende thead').offsetHeight) / R(document.querySelector('.hu-ende tbody tr')).height * 10) / 10, page: R(document.querySelector('.hu-ende')).bottom <= innerHeight && R(document.querySelector('.hu-ende h1')).top >= 0 };
+  });
+  ok(`Namensfeld in ${w}×${h}, ${query}`, r.in && r.free && r.font >= 13 && r.high >= 22 && r.wide >= 110 && r.rows >= (h < 400 ? 1.2 : 1.9) && r.page, JSON.stringify(r));
+}
+await page.setViewportSize({ width: 1280, height: 720 });
+}
+
 // Wer gegen Bots gespielt hat, bleibt dort, auch wenn Online erst während der Runde dazugekommen ist und noch gewählt war
 for (const name of ['Nochmal', 'Weiter', 'Härter']) {
   await names('case=win&set={"mode":"online","difficulty":"normal"}'); await page.evaluate(() => { demo.net({ state: 'ready', direct: true }); return demo.step(0.1); }); await page.locator('.hu-ende button', { hasText: name }).click(); next = (await calls('onPlay')).at(-1);
@@ -965,6 +1011,114 @@ for (const [w, h] of [[1600, 900], [1280, 720], [1300, 900], [1040, 900], [620, 
   ok(`Foto passt in ${w}×${h} (${name})`, !r.none && r.in && !r.hits.length && !r.cut.length && r.rows >= 2, JSON.stringify(r));
 }
 
+}
+
+/* Im eigenen Raum stimmen nach der Runde alle über Spielart und Karte ab. Gezählt und entschieden wird im Raum, auf der Testseite spielt demo.poll ihn nach. */
+if (part === 'wahl') {
+const K = page.keyboard, Mo = page.mouse, step = (sec) => page.evaluate((s) => demo.step(s), sec);
+const panel = page.locator('.hu-stimmen'), tile = (n) => panel.getByRole('radio').filter({ has: page.getByText(n, { exact: true }) }), same = panel.getByRole('button', { name: 'Nochmal dasselbe' }), clock = async () => (await panel.locator('header span').innerText()).replace(/\s+/g, ' ').trim();
+const sent = () => page.evaluate(() => JSON.stringify(demo.calls.filter((c) => c[0] === 'onVote').map((c) => c[1]))), clear = () => page.evaluate(() => { demo.calls.length = 0; });
+const hit = async (l) => { const q = await l.boundingBox(); await Mo.move(q.x + q.width / 2, q.y + q.height / 2); await Mo.down(); await Mo.up(); }, heard = async () => { await page.waitForTimeout(80); await step(0.1); };
+// Was auf dem Stimmzettel steht: je Feld Name, gewählt, Zahl, Farben der Stimmen, Stempel
+const sheet = () => page.evaluate(() => Object.fromEntries([...document.querySelectorAll('.hu-stimmen [role=radio]')].map((e) => [e.querySelector('b').textContent, { mine: e.getAttribute('aria-checked') === 'true', n: e.querySelector('.hu-stapel').childElementCount, count: e.querySelector('.hu-stapel + u').textContent, colours: [...e.querySelectorAll('.hu-stapel i')].map((i) => i.style.getPropertyValue('--f')), stamp: e.querySelector('.hu-stempel')?.textContent ?? '', label: e.getAttribute('aria-label') }])));
+const some = async () => Object.entries(await sheet()).filter(([, o]) => o.n || o.mine || o.stamp).map(([k, o]) => `${k} ${o.mine ? 'ich ' : ''}${o.count}${o.stamp && ` ${o.stamp}`}`).join(', ');
+const MAPS8 = ['Kranplatz', 'Freibad', 'Trockendock', 'Kühlhaus', 'Fischmarkt', 'Gipfelstation', 'Bahnhof', 'Kranplatz bei Nacht'], MODES6 = MODES.filter(playsOnline).map((m) => m.name);
+
+await load('state=end&case=online,win&gl=0'); ok('Ohne Abstimmung bleibt alles wie bisher', !await panel.isVisible() && await page.locator('.hu-gleich').isVisible(), await page.locator('.hu-gleich').innerText());
+await page.evaluate(() => { demo.calls.length = 0; demo.was = demo.ui.free; demo.poll(20); return demo.step(0.6); });
+ok('Kommt sie erst, wenn die Tafel schon steht, erscheint sie, und die Siegerehrung macht Platz', await panel.isVisible() && await page.evaluate(() => demo.ui.free.h < demo.was.h - 100 && Math.abs(demo.ui.free.h - document.querySelector('.hu-stimmen').getBoundingClientRect().top) < 30), await page.evaluate(() => JSON.stringify([demo.was, demo.ui.free])));
+ok('Oben steht, worum es geht', await panel.getByRole('heading').innerText().then((t) => t.toLowerCase()) === 'nächste runde', await panel.getByRole('heading').innerText());
+const names = await panel.getByRole('radiogroup').evaluateAll((l) => l.map((g) => `${g.getAttribute('aria-label')}: ${[...g.querySelectorAll('b')].map((b) => b.textContent).join()}`));
+ok('Zur Wahl stehen alle Spielarten, die online laufen, und alle Kampf-Karten', names.join(' | ') === `Spielart: ${MODES6.join()} | Karte: ${MAPS8.join()}`, names.join(' | '));
+ok('Die Bilder der Karten sind da', await page.waitForFunction(() => document.querySelectorAll('.hu-stimmen canvas').length === 8, null, { timeout: 8000 }).then(() => true, () => false));
+ok('Die Uhr der Abstimmung ersetzt „Nächste Runde in …“', !await page.locator('.hu-gleich').isVisible() && await clock() === 'Stimm ab, noch 20 s', await clock());
+await step(5); ok('und läuft mit', await clock() === 'Stimm ab, noch 15 s', await clock());
+
+/* Abstimmen mit der Maus */
+await hit(tile('Freibad')); ok('Ein Klick schickt die Stimme einmal', await sent() === '[{"map":"freibad"}]', await sent());
+ok('Gezeigt wird sie erst, wenn der Raum sie hat', await some() === '', await some()); await heard(); ok('dann steht sie da', await some() === 'Freibad ich 1' && await clock() === 'Jetzt die Spielart, noch 15 s', `${await some()}, ${await clock()}`);
+const ticked = (n) => tile(n).evaluate((e) => { const s = getComputedStyle(e, '::after'); return s.content !== 'none' && s.display !== 'none' && parseFloat(s.width) >= 14 && s.clipPath !== 'none'; }); ok('Auf dem Bild liegt ein Haken', await ticked('Freibad') && !await ticked('Bahnhof'));
+await hit(tile('Freibad')); await heard(); ok('Noch ein Klick darauf ändert nichts', await sent() === '[{"map":"freibad"}]' && await some() === 'Freibad ich 1', await sent());
+await hit(tile('Bahnhof')); await heard(); ok('Umentscheiden geht', await sent() === '[{"map":"freibad"},{"map":"bahnhof"}]' && await some() === 'Bahnhof ich 1', `${await sent()} ${await some()}`);
+await page.evaluate(() => { demo.vote('me', { map: '', rules: 'ffa' }); return demo.step(0.1); }); ok('Fehlt nur noch die Karte, steht das da', /^Jetzt die Karte, noch 1[45] s$/.test(await clock()), await clock()); await page.evaluate(() => { demo.vote('me', { map: 'bahnhof', rules: '' }); return demo.step(0.1); });
+await clear(); await hit(tile('Waffenleiter')); await heard(); ok('Die Spielart ist eine eigene Wahl', await sent() === '[{"rules":"leiter"}]' && await some() === 'Waffenleiter ich 1, Bahnhof ich 1', `${await sent()} ${await some()}`);
+const wait = await clock(); ok('Danach steht da, wie viele schon fertig sind', /^1 von \d fertig, noch 1[45] s$/.test(wait), wait);
+// Die Stimmen der anderen
+await page.evaluate(() => { demo.vote('b0', { map: 'bahnhof' }); demo.vote('b1', { map: 'nacht', rules: 'leiter' }); return demo.step(0.1); });
+ok('Stimmen der anderen kommen sofort dazu', await some() === 'Waffenleiter ich 2, Bahnhof ich 2, Kranplatz bei Nacht 1', await some());
+const look = await page.evaluate(() => { const row = (id) => { const f = demo.game.byId.get(id); return [...document.querySelectorAll('.hu-ende tbody tr')].find((r) => r.querySelector('.hu-wer span').textContent === f.name).querySelector('.hu-wer i').style.getPropertyValue('--f'); }; return ['me', 'b0', 'b1'].map(row); }), now = await sheet();
+ok('Jede Stimme trägt die Farbe, die auch in der Tabelle neben dem Namen steht', now.Bahnhof.colours.join() === [look[0], look[1]].join() && now['Kranplatz bei Nacht'].colours.join() === look[2], JSON.stringify([look, now.Bahnhof.colours]));
+ok('Wer es war, steht für Vorleser dabei', /^Bahnhof, 2 Stimmen: du, .+/.test(now.Bahnhof.label) && /^Freibad$/.test(now.Freibad.label), now.Bahnhof.label);
+await page.evaluate(() => { demo.vote('b0', { map: 'nacht' }); return demo.step(0.1); }); ok('Auch andere dürfen umentscheiden', await some() === 'Waffenleiter ich 2, Bahnhof ich 1, Kranplatz bei Nacht 2', await some());
+await clear(); await hit(same); await heard(); ok('„Nochmal dasselbe“ wählt Karte und Spielart von eben in einem Aufruf', await sent() === '[{"map":"kranplatz","rules":"ffa"}]' && await same.getAttribute('aria-pressed') === 'true' && /Frei für alle ich 1.*Kranplatz ich 1/.test(await some()), `${await sent()} ${await some()}`);
+await hit(same); await heard(); ok('und noch mal drücken schickt nichts', await sent() === '[{"map":"kranplatz","rules":"ffa"}]', await sent());
+await hit(tile('Freibad')); await heard(); ok('Wer danach etwas anderes wählt, hat nicht mehr „dasselbe“', await same.getAttribute('aria-pressed') === 'false');
+// Name und Stimme kommen sich nicht in die Quere
+const field = page.locator('.hu-ende').getByLabel('Dein Name', { exact: true }); await hit(field); await K.press('Control+a'); await K.type('Kir'); await page.evaluate(() => { demo.vote('b1', { map: 'freibad' }); return demo.step(0.1); }); await K.type('an');
+ok('Stimmen stören beim Tippen nicht', await field.inputValue() === 'Kiran' && await field.evaluate((e) => document.activeElement === e)); await clear(); await hit(tile('Nur Lotse')); await heard(); ok('Vom Namen direkt auf eine Stimme: beides gilt', await S('name') === 'Kiran' && await sent() === '[{"rules":"lotse"}]', await sent());
+await page.evaluate(() => { const f = demo.foes()[1]; f.name = '<img src=x onerror=alert(1)>'; demo.bus.emit('rename', { id: f.id, name: f.name, was: '' }); demo.vote('b1', { rules: 'paket' }); return demo.step(0.1); }); ok('Fremde Namen bleiben Text', await page.locator('.hu-stimmen img').count() === 0 && (await sheet()).Eilpaket.label.includes('<img src=x'), (await sheet()).Eilpaket.label);
+
+/* Das Ergebnis */
+await page.evaluate(() => { for (const f of demo.foes()) demo.vote(f.id, { map: 'freibad', rules: 'leiter' }); return demo.step(0.1); }); ok('Sind alle fertig, geht es schneller', await clock() === 'Alle fertig, noch 3 s', await clock());
+await clear(); await step(3.1); let end = await sheet(); ok('Gewonnen hat, was am meisten Stimmen hat', end.Freibad.stamp === 'Gewählt' && end.Waffenleiter.stamp === 'Gewählt' && Object.values(end).filter((o) => o.stamp).length === 2, await some());
+ok('Eine neue Karte lädt erst', await clock() === 'Freibad lädt', await clock()); ok('„Nochmal dasselbe“ gibt es dann nicht mehr', !await same.isVisible());
+await hit(tile('Bahnhof')); await heard(); ok('und abstimmen auch nicht', await sent() === '[]' && await tile('Bahnhof').getAttribute('aria-disabled') === 'true', await sent());
+const say = (d, sec = 0.1) => page.evaluate(([d, sec]) => { demo.bus.emit('votes', { maps: ['kranplatz', 'freibad', 'bahnhof'], modes: ['ffa', 'leiter'], map: {}, rules: {}, voters: 3, left: 2, next: null, ...d }); return demo.step(sec); }, [d, sec]);
+await say({ map: { freibad: ['me'], bahnhof: ['b0'] }, rules: { leiter: ['me', 'b0'] }, next: { map: 'bahnhof', rules: 'leiter' } }); end = await sheet(); ok('Bei Gleichstand steht da, dass gelost wurde', end.Bahnhof.stamp === 'Ausgelost' && end.Waffenleiter.stamp === 'Gewählt' && !end.Freibad.stamp, await some());
+await say({ next: { map: 'kranplatz', rules: 'ffa' } }); end = await sheet(); ok('Hat niemand abgestimmt, bleibt alles, wie es ist', end.Kranplatz.stamp === 'Bleibt so' && end['Frei für alle'].stamp === 'Bleibt so' && await clock() === 'Gleich geht es weiter', `${await some()} ${await clock()}`);
+await say({ left: 0.4 }); await step(1); ok('Ist die Zeit um und noch nichts entschieden, wird gezählt', await clock() === 'Wird ausgezählt', await clock());
+await say({ maps: ['kranplatz', 'gibtsnicht', 'freibad'], map: { gibtsnicht: ['b0'], freibad: ['weg'] }, left: 9 }); ok('Unbekannte Karten fehlen, unbekannte Leute stören nicht', (await panel.getByRole('radio').count()) === 4 && (await sheet()).Freibad.n === 1 && !problems.length, Object.keys(await sheet()).join());
+
+/* Wann es sie gibt */
+await page.evaluate(() => { demo.bus.emit('votes', { maps: ['kranplatz'], modes: ['ffa'], map: {}, rules: {}, voters: 1, left: 9, next: null }); return demo.step(0.1); }); ok('Steht nichts zur Wahl, gibt es keinen Stimmzettel', !await panel.isVisible() && await page.locator('.hu-gleich').isVisible());
+await page.evaluate(() => { demo.poll(20); demo.bus.emit('match', { phase: 'play', left: 300 }); demo.show('game'); demo.step(0.3); demo.show('end'); return demo.step(0.3); }); ok('Mit der nächsten Runde ist sie vergessen', !await panel.isVisible());
+await page.evaluate(() => { demo.bus.emit('votes', { maps: ['kranplatz', 'freibad'], modes: ['ffa'], map: {}, rules: {}, voters: 1, left: 9, next: null, replay: true }); return demo.step(0.1); }); ok('Aus der Wiederholung kommt keine', !await panel.isVisible());
+await page.evaluate(() => { demo.poll(20); demo.step(0.1); demo.net({ state: 'ready', room: '' }); return demo.step(0.1); }); ok('Wer aus dem Raum fliegt, stimmt nicht mehr ab', !await panel.isVisible());
+await load('case=poll&gl=0'); ok('Kommt sie schon beim Abpfiff, steht sie mit der Tafel da', await panel.isVisible() && /^Stimm ab, noch (19|20) s$/.test(await clock()), await clock());
+await load('state=menu&gl=0'); await page.evaluate(() => { demo.net(); demo.poll(12); demo.show('end'); return demo.step(0.6); }); ok('Auch für jemanden, der erst in der Pause dazukommt', await panel.isVisible() && await clock() === 'Stimm ab, noch 12 s', await clock());
+await load('case=win&gl=0'); ok('Gegen Bots gibt es keine', !await panel.isVisible() && await page.locator('.hu-ende button', { hasText: 'Nochmal' }).isVisible());
+// Wer noch spielt, stimmt nicht aus Versehen ab
+await load('case=poll&gl=0'); const reopen = (sec) => page.evaluate((sec) => { demo.calls.length = 0; demo.show('pause'); demo.show('end'); return demo.step(sec); }, sec);
+await reopen(0.1); await hit(tile('Freibad')); const rash = await sent(); await step(0.5); await hit(tile('Freibad')); ok('Gleich beim Aufgehen zählt noch kein Klick, danach schon', rash === '[]' && await sent() === '[{"map":"freibad"}]', `${rash} ${await sent()}`);
+await reopen(0.7); await K.down('KeyW'); await step(0.1); await hit(tile('Bahnhof')); const run = await sent(); await K.up('KeyW'); ok('Auch nicht, solange noch eine Taste gedrückt ist', run === '[]', run);
+await reopen(0.3); await K.press('Tab'); ok('Tab aus dem Spiel heraus landet nicht auf dem Stimmzettel', !await page.evaluate(() => !!document.activeElement.closest('.hu-stimmen')));
+
+/* Tastatur: Tab führt zu jeder der beiden Fragen, Pfeile wandern, erst Leertaste oder Eingabe stimmt ab. Sonst ginge jeder Schritt an alle. */
+await reopen(1.2); const stops = []; for (let i = 0; i < 9; i++) { await K.press('Tab'); stops.push(await page.evaluate(() => { const e = document.activeElement; return e.closest('[role=radiogroup]')?.getAttribute('aria-label') ?? e.getAttribute('aria-label') ?? e.textContent; })); }
+ok('Mit Tab kommt man an alles', ['Dein Name', 'Zufälligen Namen würfeln', 'Nochmal dasselbe', 'Spielart', 'Karte', 'Menü'].every((n) => stops.includes(n)) && stops.filter((n) => n === 'Karte').length === 1, stops.join());
+await reopen(1.2); await page.evaluate(() => { demo.poll(20); }); for (let i = 0; i < 9 && await page.evaluate(() => document.activeElement.closest('[role=radiogroup]')?.getAttribute('aria-label')) !== 'Karte'; i++) await K.press('Tab');
+await K.press('ArrowRight'); await K.press('ArrowRight'); const moved = await at(); ok('Pfeile wandern nur', moved.name.startsWith('Trockendock') && await sent() === '[]', JSON.stringify(moved));
+await K.press('Space'); await heard(); ok('Die Leertaste stimmt ab, der Fokus bleibt', await sent() === '[{"map":"trockendock"}]' && (await at()).name.startsWith('Trockendock') && (await sheet()).Trockendock.mine, await sent());
+await page.evaluate(() => { demo.show('game'); return demo.step(0.1); }); ok('Mit der nächsten Runde ist der Fokus weg, sonst stimmte die Leertaste beim Hüpfen weiter ab', await page.evaluate(() => document.activeElement === document.body));
+
+/* In jedem Fenster ganz zu sehen, lesbar, nichts übereinander, und für die Sieger bleibt Platz */
+const LONG4 = '&set={"name":"WWWWWWWWWWWWWWWW"}';
+const only = process.env.NUR?.split('x').map(Number);
+for (const [w, h] of only ? [only] : [[1600, 900], [1280, 720], [2560, 1080], [1024, 768], [900, 500], [800, 600], [640, 360], [760, 500], [1000, 1000], [620, 900], [420, 780], [360, 640]]) for (const query of ['case=poll', 'case=poll,voted,photo,clip', 'case=poll,voted,drawn,photo,deeds']) {
+  await page.setViewportSize({ width: w, height: h }); await load(query + '&gl=0' + LONG4); if (!query.includes('drawn')) await page.evaluate(() => { for (const f of demo.foes()) demo.vote(f.id, { map: 'nacht', rules: 'kartoffel' }); return demo.step(0.1); });
+  await page.waitForFunction(() => !document.querySelector('.hu-stimmen .hu-leer'), null, { timeout: 8000 }).catch(() => {});
+  const r = await page.evaluate(() => {
+    const R = (x) => x.getBoundingClientRect(), all = (q) => [...document.querySelectorAll(q)].filter((e) => e.getClientRects().length), p = document.querySelector('.hu-stimmen'), P = R(p), F = demo.ui.free, bad = [], lies = (a, b, e = 0.5) => a.left < b.right - e && a.right > b.left + e && a.top < b.bottom - e && a.bottom > b.top + e;
+    const tiles = all('.hu-stimmen [role=radio]'), parts = all('.hu-stimmen [role=radio], .hu-stimmen header > *, .hu-stimmen h3');
+    for (const e of parts) { const q = R(e); if (q.left < P.left - 0.5 || q.right > P.right + 0.5 || q.top < P.top - 0.5 || q.bottom > P.bottom + 0.5) bad.push(`ragt heraus: ${e.textContent}`); if (!tiles.includes(e) && e.scrollWidth > e.clientWidth + 1) bad.push(`abgeschnitten: ${e.textContent}`); }
+    parts.forEach((a, i) => parts.slice(i + 1).forEach((b) => { if (lies(R(a), R(b))) bad.push(`übereinander: ${a.textContent} / ${b.textContent}`); }));
+    for (const e of tiles) { const n = e.querySelector('b'), q = R(n), t = R(e), c = document.createRange(); c.selectNodeContents(n); const x = R(c); if (n.scrollWidth > n.clientWidth + 1 || x.left < t.left || x.right > t.right + 0.5 || q.top < t.top || q.bottom > t.bottom + 0.5) bad.push(`Name passt nicht: ${n.textContent}`); for (const s of e.querySelectorAll('.hu-stapel i, .hu-stapel + u, .hu-stempel')) { const z = R(s); if (!z.width) continue; if (!s.matches('.map .hu-stempel') && lies(z, q)) bad.push(`Stimme auf dem Namen: ${n.textContent}`); if (z.left < t.left - 1 || z.right > t.right + 1 || z.top < t.top - 1 || z.bottom > t.bottom + 1) bad.push(`Stimme ragt heraus: ${n.textContent} ${s.className || s.tagName}`); } if (t.height < 20) bad.push('zu flach'); }
+    for (const e of all('.hu-ende h1, .hu-ende .hu-tab, .hu-ende .hu-schein, .hu-ende .hu-reihe button, .hu-layer.an .hu-blitz')) if (!p.contains(e) && lies(R(e), P)) bad.push(`unter dem Zettel: ${e.className || e.tagName}`);
+    for (const a of all('.hu-layer.an .hu-blitz')) for (const e of all('.hu-ende h1, .hu-ende .hu-tab')) if (lies(R(a), R(e))) bad.push(`unter dem Foto: ${e.className || e.tagName}`);
+    const fonts = all('.hu-stimmen *').filter((e) => [...e.childNodes].some((n) => n.nodeType === 3 && n.data.trim())).map((e) => parseFloat(getComputedStyle(e).fontSize)), E = R(document.querySelector('.hu-ende')), name = R(document.querySelector('.hu-ende input')), view = R(document.querySelector('.hu-ende .hu-scroll')), head = document.querySelector('.hu-ende thead').offsetHeight;
+    if (P.left < 0 || P.top < 0 || P.right > innerWidth || P.bottom > innerHeight || E.top < 0 || E.bottom > innerHeight) bad.push('nicht im Bild');
+    return { bad: [...new Set(bad)].slice(0, 4), font: Math.round(Math.min(...fonts) * 10) / 10, name: name.width > 80 && name.bottom <= innerHeight, rows: Math.round((view.height - head) / document.querySelector('.hu-ende tbody tr').offsetHeight * 10) / 10, free: [F.x, F.y, F.w, F.h].map(Math.round).join(), part: Math.round(F.w * F.h / innerWidth / innerHeight * 100), panel: `${Math.round(P.width)}×${Math.round(P.height)}` };
+  });
+  const [fx, fy, fw, fh] = r.free.split(',').map(Number), small = h < 400 || w < 400;
+  ok(`Stimmzettel in ${w}×${h}, ${query}`, !r.bad.length && r.font >= 12 && r.name && r.rows >= (h < 400 ? 1.2 : 1.9) && r.part >= (small ? 9 : 11) && fh >= (small ? 70 : 100) && fw >= 140 && fx >= 0 && fy >= 0, JSON.stringify(r));
+}
+await page.setViewportSize({ width: 1280, height: 720 }); await load('case=poll,voted,photo&gl=0'); for (const w of [620, 1280]) { await page.setViewportSize({ width: w, height: 900 }); await page.evaluate(() => new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok)))); }
+ok('Nach dem Ziehen am Fenster liegt der Zettel wieder daneben', await page.evaluate(() => { const a = document.querySelector('.hu-ende').getBoundingClientRect(), b = document.querySelector('.hu-stimmen').getBoundingClientRect(); return b.left > a.right && b.width > 300; }));
+// Sechzehn Leute, alle für dasselbe
+await page.setViewportSize({ width: 1280, height: 720 }); await load('case=poll&gl=0&bots=15'); await page.evaluate(() => { while (demo.game.fighters.length < 16) demo.guest(); const ids = demo.game.fighters.map((f) => f.id); demo.bus.emit('votes', { maps: ['kranplatz', 'freibad', 'nacht'], modes: ['ffa', 'kartoffel'], map: { nacht: ids }, rules: { kartoffel: ids }, voters: 16, left: 9, next: null }); return demo.step(0.1); });
+const crowd = await page.evaluate(() => [...document.querySelectorAll('.hu-stimmen [role=radio]')].filter((e) => e.querySelector('.hu-stapel i')).map((e) => { const t = e.getBoundingClientRect(), b = e.querySelector('b').getBoundingClientRect(); return [e.querySelectorAll('.hu-stapel i').length, e.querySelector('u').textContent, [...e.querySelectorAll('.hu-stapel i')].every((i) => { const q = i.getBoundingClientRect(); return q.width >= 3 && q.top >= t.top && q.bottom <= t.bottom && q.right <= t.right && !(q.left < b.right && q.right > b.left && q.top < b.bottom && q.bottom > b.top); })].join(); })); ok('Auch sechzehn Stimmen passen in ein Feld', crowd.join(' | ') === '16,16,true | 16,16,true', crowd.join(' | '));
+// Der Stempel knallt nur, wenn Bewegung gewünscht ist, und er klingt
+await load('case=poll,voted&gl=0'); const heardStamp = await page.evaluate(() => { const list = []; demo.bus.on('ui', (d) => list.push(d.what)); demo.vote('b2', { rules: 'kartoffel' }); demo.step(25); return list.join(); }); ok('Beim Ergebnis fallen hörbar zwei Stempel, einer je Frage', heardStamp === 'stamp,stamp', heardStamp);
 }
 
 if (part === 'fenster') {
@@ -1385,7 +1539,7 @@ ok('Auch die gesperrt: Der Link steht zum Markieren da', await board.getByText(h
 await board.getByRole('button', { name: 'Fertig' }).click();
 await page.evaluate(() => { delete navigator.share; Object.defineProperty(navigator, 'share', { value: undefined }); }); await how({}); await go.click(); await page.waitForTimeout(80); ok('Ganz ohne Teilen-Fenster wird kopiert', (await sent()).includes('copy') && /Link kopiert$/.test(await go.textContent()));
 await load(`state=menu&gl=0&home=${home}`); await how({ share: 'NotAllowedError', copy: 'NotAllowedError' }); await go.click(); await board.waitFor(); ok('Kein Rahmen, auch nicht beim allerersten Antippen', await page.evaluate(() => !document.activeElement.matches(':focus-visible'))); await board.getByRole('button', { name: 'Fertig' }).click(); await sent();
-await page.getByLabel('Dein Name', { exact: true }).click(); await page.keyboard.press('Enter'); ok('Die Eingabetaste im Namen schickt nichts los', await sent() === '[]' && await idle());
+await page.locator('.hu-stack').getByLabel('Dein Name', { exact: true }).click(); await page.keyboard.press('Enter'); ok('Die Eingabetaste im Namen schickt nichts los', await sent() === '[]' && await idle());
 const done = () => board.getByRole('button', { name: 'Fertig' }).click(); // schmal liegt die Tafel über dem Turm
 await box('^Karte').click(); await board.getByRole('radio', { name: 'Freibad' }).click(); await done(); await box('Figur').click(); await board.getByRole('radio').nth(2).click(); await done(); ok('Karte und Figur kann man trotzdem aussuchen', await S('map') === 'freibad' && await S('skin') === 2);
 await box('Stempelkarte').click(); ok('Die Stempelkarte geht auf', await board.locator('.hu-stempel').count() > 0); await done(); await box('Optionen').click(); ok('Optionen auch', await board.getByRole('tab').count() === 6);
@@ -1467,6 +1621,21 @@ ok('Endtafel: Solange ein Knopf gehalten wird, zündet nichts', await page.locat
 await device(true); await page.evaluate(() => demo.step(1.2)); a = await at(); const starts = (await calls('onPlay')).length;
 ok('danach sind die Knöpfe scharf', await page.locator('.hu-reihe.scharf').count() === 1, a.name); await page.evaluate(() => document.activeElement.blur()); a = await nav('right'); await ring(); await nav('ok');
 ok('und ok startet', (await calls('onPlay')).length === starts + 1, a.name);
+/* Abstimmung auf der Endtafel */
+{ const sent = () => page.evaluate(() => JSON.stringify(demo.calls.filter((c) => c[0] === 'onVote').map((c) => c[1]))), again = (sec) => page.evaluate((sec) => { demo.step(0.1); demo.calls.length = 0; demo.show('pause'); demo.show('end'); demo.poll(20); return demo.step(sec); }, sec), voted = (key) => page.evaluate((key) => document.querySelector(`.hu-zettel.${key} [aria-checked=true] b`)?.textContent ?? '', key);
+  // Von jedem Knopf aus in alle vier Richtungen: Was davon nie an die Reihe kommt, ist ohne Maus nicht zu bedienen
+  const missed = () => page.evaluate(() => { const end = document.querySelector('.hu-layer.an:has(.hu-ende)'), all = [...end.querySelectorAll('button, input')].filter((e) => e.getClientRects().length && getComputedStyle(e).visibility === 'visible'), seen = new Set(); document.activeElement.blur(); demo.ui.nav('down'); const todo = [document.activeElement]; while (todo.length) { const e = todo.pop(); if (seen.has(e) || !all.includes(e)) continue; seen.add(e); for (const way of ['up', 'down', 'left', 'right']) { e.focus(); demo.ui.nav(way); todo.push(document.activeElement); } } return [all.length, all.filter((e) => !seen.has(e)).map((e) => e.getAttribute('aria-label') || e.textContent || e.tagName).join()]; });
+  await page.evaluate(() => localStorage.clear()); await load('case=poll&gl=0'); await device(true); await again(1.2); a = await nav('ok'); ok('Abstimmung: Der erste Druck landet auf dem Stimmzettel und stimmt noch nicht ab', a.name === 'Frei für alle' && a.group === 'Spielart' && await ring() && await sent() === '[]', JSON.stringify(a));
+  a = await nav('right'); ok('Wandern stimmt nicht ab', a.name === 'Waffenleiter' && await sent() === '[]', a.name); await nav('ok'); await page.waitForTimeout(80); await page.evaluate(() => demo.step(0.1)); a = await at();
+  ok('ok stimmt ab, der Rahmen bleibt stehen', await sent() === '[{"rules":"leiter"}]' && await voted('rules') === 'Waffenleiter' && /^Waffenleiter/.test(a.name) && await ring(), `${await sent()} ${a.name}`);
+  a = await nav('down', 'down'); ok('Darunter kommen die Karten', a.group === 'Karte', JSON.stringify(a)); await nav('ok'); await page.waitForTimeout(80); await page.evaluate(() => demo.step(0.1)); const pick = await voted('map'); ok('auch da stimmt ok ab', pick !== '' && (await at()).name.startsWith(pick), pick);
+  a = await nav('up', 'up', 'up'); ok('Über den Spielarten liegt „Nochmal dasselbe“', a.name === 'Nochmal dasselbe', a.name); await nav('ok'); await page.waitForTimeout(80); await page.evaluate(() => demo.step(0.1)); ok('und wählt beides', await voted('rules') === 'Frei für alle' && await voted('map') === 'Kranplatz', `${await voted('rules')} ${await voted('map')}`);
+  await page.evaluate(() => { demo.vote('me', { rules: 'kartoffel' }); document.activeElement.blur(); return demo.step(0.1); }); ok('Wer schon gewählt hat, steht zuerst auf seiner Wahl', /^Heiße Kartoffel/.test((await nav('ok')).name), (await at()).name);
+  await again(0.1); await nav('ok', 'ok', 'ok'); const spam = await sent(); await page.evaluate(() => demo.step(1)); await nav('ok'); ok('Wer beim Aufgehen noch A drückt, hat nicht abgestimmt', spam === '[]' && await sent() === '[{"rules":"ffa"}]', `${spam} ${await sent()}`);
+  await again(0.6); await nav('down', 'right', 'ok'); ok('Wer dorthin gewandert ist, meint es ernst und muss nicht warten', await sent() === '[{"rules":"leiter"}]', await sent());
+  await again(0.6); await nav('down'); await page.evaluate(() => { for (const f of demo.game.fighters) demo.vote(f.id, { map: 'freibad', rules: 'leiter' }); demo.calls.length = 0; return demo.step(4); }); const late = [(await nav('ok')).name]; await page.evaluate(() => document.activeElement.blur()); late.push((await nav('ok')).name); ok('Ist entschieden, stimmt ok nicht mehr ab, und der nächste Druck landet auf „Menü“', await sent() === '[]' && /^Frei für alle/.test(late[0]) && late[1] === 'Menü', late.join());
+  for (const [w, h] of [[1280, 720], [900, 500], [640, 360], [360, 640]]) { await page.setViewportSize({ width: w, height: h }); for (const query of ['case=poll,voted,photo,clip', 'state=end&case=online,win,clip', 'case=win,clip']) { await load(query + '&gl=0'); await device(true); await page.evaluate(() => demo.step(1.2)); const [n, rest] = await missed(); ok(`Alles auf der Endtafel erreichbar in ${w}×${h}, ${query}`, n > (query.includes('poll') ? 17 : 3) && !rest, `${n} Knöpfe, nie erreicht: ${rest}`); } }
+  await page.setViewportSize({ width: 1280, height: 720 }); }
 /* Der Weg durch lange Seiten: hoch kommt man an denselben Zeilen vorbei wie runter, erst ganz oben stehen die Reiter */
 const open = (t) => page.evaluate((t) => { [...document.querySelectorAll('.hu-layer.an .hu-box')].find((e) => e.textContent.startsWith(t)).click(); return Promise.all(document.querySelector('.hu-board').getAnimations().map((a) => a.finished)).then(() => 0); }, t);
 const walk = (way, n = 60) => page.evaluate(([way, n]) => { const body = document.querySelector('.hu-board .hu-body'), out = []; for (let i = 0; i < n; i++) { const was = document.activeElement, top = body.scrollTop; demo.ui.nav(way); const e = document.activeElement; if (e === was && Math.abs(body.scrollTop - top) < 1) break; if (e !== was) out.push(e.closest('.hu-zeile, .hu-taste')?.firstChild.textContent ?? e.textContent); } return out; }, [way, n]);

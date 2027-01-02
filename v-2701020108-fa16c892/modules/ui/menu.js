@@ -19,7 +19,16 @@ export const kind = (m) => (SECTIONS[m?.group] ? m.group : m?.mode === 'parkour'
 export const SCHOOL = 'fahrschule';
 // „Karte, 3 neu“: So viele davon hat man noch nie gestartet
 const counted = (label, list, played) => { const n = list.filter((m) => unplayed(played, m.id)).length; return n ? `${label}, ${n} neu` : label; };
-const SIGNS = { ffa: ICONS.skull, leiter: ICONS.ladder, paket: ICONS.parcel, lotse: ICONS.scope, kartoffel: ICONS.potato, sonder: ICONS.dice, scheiben: ICONS.target };
+export const SIGNS = { ffa: ICONS.skull, leiter: ICONS.ladder, paket: ICONS.parcel, lotse: ICONS.scope, kartoffel: ICONS.potato, sonder: ICONS.dice, scheiben: ICONS.target };
+
+// Feld und Würfel für den eigenen Namen, hier und auf der Endtafel. Einen gewürfelten Namen überschreibt man gleich.
+export function nameField(roll) {
+  const input = h('input'), dice = button('hu-dice', '', roll);
+  dice.append(ICONS.dice()); dice.title = 'Anderer Name'; dice.setAttribute('aria-label', 'Zufälligen Namen würfeln');
+  input.maxLength = 16; input.spellcheck = false; input.autocomplete = 'off'; input.setAttribute('aria-label', 'Dein Name'); input.placeholder = 'Dein Name';
+  input.addEventListener('focus', () => { if (isRandomName(input.value)) input.select(); });
+  return { input, dice };
+}
 
 export function createMenu(cx) {
   const { settings: S, maps, weapons, skins, pics } = cx, ui = cx.ui;
@@ -28,12 +37,9 @@ export function createMenu(cx) {
   let open = null, opener = null, C = null;
 
   /* -------------------------------------------------------- Stapel */
-  const name = h('input'), dice = button('hu-dice', '', () => { S.name = randomName(S.name); name.value = S.name; cx.sound('click'); cx.changed('name'); });
-  dice.append(ICONS.dice()); dice.title = 'Anderer Name'; dice.setAttribute('aria-label', 'Zufälligen Namen würfeln');
-  name.maxLength = 16; name.spellcheck = false; name.autocomplete = 'off'; name.setAttribute('aria-label', 'Dein Name'); name.placeholder = 'Dein Name';
+  const { input: name, dice } = nameField(() => { S.name = randomName(S.name); name.value = S.name; cx.sound('click'); cx.changed('name'); });
   name.value = S.name;
   name.addEventListener('input', () => { S.name = cleanName(name.value); cx.changed('name'); });
-  name.addEventListener('focus', () => { if (isRandomName(name.value)) name.select(); });
   name.addEventListener('blur', () => { S.name = cleanName(name.value) || randomName(); name.value = S.name; cx.changed('name'); });
   name.addEventListener('keydown', (e) => { if (e.key === 'Enter') { if (cx.phone) name.blur(); else start(); } });
   const plate = h('div', 'hu-box weiss ganz hu-namebox', h('span', 'hu-front', h('small', '', 'Dein Name'), name), dice);

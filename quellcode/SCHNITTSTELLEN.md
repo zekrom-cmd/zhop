@@ -199,6 +199,9 @@ Auf Parcourskarten hast du (`kind: 'me'`) dazu `f.course = { n /* erreichte Chec
 | `match` | `{ phase: 'play' \| 'end', left }`, im Parcours ist `left` 0 und die Runde endet nie |
 | `ui` | `{ what: 'hover' \| 'click' \| 'back' \| 'start' \| 'count' \| 'stamp' }`, das Menü bittet um einen Ton |
 | `net` | `{ state: 'off' \| 'connecting' \| 'online' \| 'lost', room?, link?, ping?, error? }`, Stand der Verbindung. Das Menü hört zu, melden soll es das Netzmodul |
+| `rename` | `{ id, name, was }`, jemand heißt jetzt anders, `f.name` stimmt dann schon |
+| `votes` | `{ maps, modes, map: { bahnhof: [ids] }, rules: { leiter: [ids] }, voters, left, next /* null \| { map, rules } */ }`, Abstimmung über die nächste Runde, nur online im eigenen Raum: der ganze Stand gleich nach `match` mit `phase: 'end'`, dann bei jeder Änderung. `left` zählt ihr selbst herunter. Steht `next` drin, ist entschieden |
+| `next` | `{ map, rules }`, online zieht der ganze Raum um, meistens nach der Abstimmung, aber auch mitten in der Runde. `js/main.js` lädt dann die Karte und steigt neu ein. Bis dahin steht das alte Bild da |
 
 **Wiederholungen** (`js/show.js`): Nach der Runde läuft der „Kill der Runde“. Dafür gehen die aufgenommenen Ereignisse noch einmal über den Bus,
 mit `replay: true` und Ids, die mit `'r:'` anfangen (auch deine: `'r:me'`). Bilder, Effekte und Töne dürfen darauf ganz normal reagieren,
@@ -247,12 +250,12 @@ Waffenbild, Sound und Figuren bekommen bei jeder neuen Karte `setWorld({ world, 
   Bitte Instancing nutzen, 8 bis 16 Figuren dürfen kaum Draw Calls kosten. Gegner müssen vor bunten Containern sofort auffallen (Warnwesten, Helme).
 - **ui**: `createUI({ root, bus, settings, maps, weapons, skins, levels, modes, deeds, features })`: `update(dt, { me, map, fighters, match, speed, topSpeed, camera, time, w, respawn, hud, input, rules, goal })`,
   `show('menu' | 'game' | 'replay' | 'end' | 'pause')`, `error(text)`, `free` = `{ x, y, w, h }` in Pixeln (die Fläche, die Menü oder Endtafel frei lassen, dorthin rückt die Kamera ihr Motiv),
-  Callbacks `onPlay(opts)`, `onSettings(settings, key)`, `onResume`, `onLeave`, `onRespawn`,
+  Callbacks `onPlay(opts)`, `onSettings(settings, key)` (bei `'name'` mitten im Spiel bekommt der Kämpfer den neuen Namen gleich), `onResume`, `onLeave`, `onRespawn`, `onVote({ map, rules })`,
   dazu ruft ihr `ui.onFullscreen()` für einen Vollbild-Knopf auf (Taste F geht auch, im Vollbild sind Esc und Strg+W abgefangen). Einzelheiten stehen in `modules/ui/README.md`.
   Bei `'replay'` bitte alles ausblenden, Titel und Text macht `js/show.js`. Bei `'end'` steht die Siegerehrung in der rechten Bildhälfte, die Endtafel gehört nach links.
   Tempo in km/h anzeigen. Einstellungen: Maus-Empfindlichkeit wie in CS (0,022 Grad pro Punkt), Sichtfeld, Lautstärke, Grafik, Bots und Schwierigkeit.
   Für Musik ist `settings.music` da (0 bis 1, Vorgabe 0,5, 0 = aus). Der Regler erscheint in den Optionen, sobald `js/main.js` `features.music` mitgibt.
-- **net**: `createNet({ bus, settings })` mit `await join({ name, skin, room })` -> `{ map }`, `game({ map, world, weapons })` -> dasselbe wie `createGame()` samt `online: true`, `leave()`. Aufbau und Regeln: `modules/net/README.md` und `DESIGN.md`.
+- **net**: `createNet({ bus, settings })` mit `await join({ name, skin, room })` -> `{ map }`, `game({ map, world, weapons })` -> dasselbe wie `createGame()` samt `online: true`, `rename(name)`, `vote({ map, rules })`, `leave()`, `at` = `{ map, rules }`, was im Raum gerade läuft. Aufbau und Regeln: `modules/net/README.md` und `DESIGN.md`.
   Die Adresse des Servers steht in `globalThis.HOPS_SERVER`. Ohne sie meldet das Modul `off`, und im Menü taucht online gar nicht auf. Zweiter Weg ohne Server: `globalThis.HOPS_DIRECT = true` verbindet die Browser direkt, Einzelheiten in `modules/net/README.md`. Neue Spielarten, die online nicht gehen, bekommen in `js/modes.js` `online: false`. Zum Ausprobieren: `node modules/net/server/node.mjs 8080`. Der Server gehört nie mit in den Link.
 - **music** (`modules/music/index.js`): `createMusic({ sound, bus, settings, G })` mit `update(dt, d)`, `setScene('menu' | 'match' | 'pause' | 'replay' | 'podium')`, `dispose()`.
 - **maps** (`modules/maps/index.js`): `MAPS`, siehe nächster Abschnitt.

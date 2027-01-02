@@ -1,4 +1,4 @@
-// Online-Modus. createNet({ bus, settings }) gibt { join, game, leave, dispose, rooms, state, room, link, ping }.
+// Online-Modus. createNet({ bus, settings }) gibt { join, game, leave, rename, vote, dispose, rooms, state, room, at, link, ping }.
 // Was gerade los ist, steht im Ereignis 'net': { state, room, link, ping, error?, direct? }
 //   off         kein Server da, das Menü zeigt online gar nicht erst an
 //   ready       Server da, aber gerade in keiner Runde (error = Text, falls etwas schiefging)
@@ -6,6 +6,8 @@
 //   online      im Raum
 //   lost        Leitung weg, wird neu aufgebaut, das Spiel läuft solange weiter
 //   gone        endgültig weg. Wer das Spiel steuert, ruft jetzt leave().
+// Stimmen die Leute nach einer Runde für eine andere Karte oder Spielart, zieht der ganze Raum um. Das sagt das Ereignis 'next': { map, rules }.
+// Wer das Spiel steuert, lädt dann die Karte und ruft noch einmal game(). Alle bleiben dabei im Raum.
 // direct: true heißt, es gibt keinen Server. Dann läuft der Raum im Browser von einem der Spieler, und offene Runden gibt es nicht.
 import { Client } from './client/client.js';
 import { createNetGame } from './client/game.js';
@@ -16,7 +18,6 @@ const UPDATE = 'Das Spiel hat ein Update bekommen, lade die Seite neu.';
 const TEXT = {
   lost: 'Der Server antwortet nicht.', full: 'Der Raum ist voll.', busy: 'Gerade ist überall voll.', left: 'Abgebrochen.',
   version: UPDATE, old: UPDATE, map: 'Die Karte in diesem Raum kennt dein Spiel noch nicht, lade die Seite neu.',
-  moved: 'Im Raum läuft jetzt eine andere Karte.', rules: 'Im Raum läuft jetzt eine andere Spielart.',
   timeout: 'Die Verbindung ist abgerissen.', idle: 'Du warst zu lange weg.', replaced: 'Du spielst schon in einem anderen Fenster.',
   closed: 'Der Server hat die Runde beendet.', limit: 'Für heute ist der Server voll ausgelastet, morgen geht es wieder.',
   // nur ohne Server, siehe client/direct.js
@@ -45,7 +46,7 @@ function codeOf(x) {
 export function createNet({ bus, settings = {}, server, direct, link = wsLink, now = () => performance.now(), fetch = (...a) => globalThis.fetch(...a) } = {}) {
   let state = 'off', there = false, done = false;   // there: Server ist da, das wissen wir sicher
   let client = null, trying = null, G = null;       // trying: noch ohne welcome
-  let room = '', who = {}, asked = {}, tagged = false;
+  let room = '', who = {}, asked = {}, at = null, tagged = false; // at: was im Raum läuft, { map, rules }, nach jedem Umzug ein neues
   let ticket = found(), guest = false;              // guest: Wir sind mit einem fremden Code gekommen
   let turn = 0, beat = 0, wait = 0;                 // turn zählt hoch, sobald alles Laufende hinfällig ist
   let way = { link, stuck: STUCK, quick: QUICK, patience: PATIENCE }, peer = false; // peer: Es gibt keinen Server, die Browser verbinden sich direkt
@@ -97,23 +98,32 @@ export function createNet({ bus, settings = {}, server, direct, link = wsLink, n
   // Dazwischen könnte die Leitung schon wieder weg sein.
   function connect(code, options, patience, ok, no) {
     const q = new URLSearchParams(Object.entries(options).filter(([, v]) => v !== undefined && v !== '')).toString();
-    const c = trying = new Client(way.link(`${base().replace(/^http/, 'ws')}/ws/${code}${q && '?' + q}`), { ...who, token: ticket.room === code ? ticket.token : '', now });
+    const c = trying = new Client(way.link(`${base().replace(/^http/, 'ws')}/ws/${code}${q && '?' + q}`), { ...who, token: ticket.room === code ? ticket.token : '', now }), { name } = who;
     const late = setTimeout(() => c.end('lost'), patience), settled = () => { clearTimeout(late); trying = null; };
     c.onclose = (why) => { settled(); no(fail(why)); };
     c.onwelcome = (w) => {
       settled(); use(c); there = true; ticket = keep({ room: code, token: w.token });
       c.onclose = (why) => dropped(c, why);
+      c.onwelcome = move; // kommt es noch einmal, ist der Raum umgezogen
+      if (who.name !== name) c.event('rename', { name: who.name }); // inzwischen umbenannt
       ok(w);
     };
   }
+  // So ist der Raum jetzt. asked: Hat der Server zwischendurch neu gestartet, machen wir ihn beim Wiederkommen genauso wieder auf.
+  function note(w, options = asked) {
+    at = { map: w.map, rules: w.mode };
+    asked = { map: w.map, level: w.level ?? options.level, fill: w.fill ?? options.fill, ...(w.mode !== 'ffa' && { rules: w.mode }) };
+  }
+  // Im Raum läuft jetzt etwas anderes. Das alte Spiel ist vorbei, sein Bild bleibt stehen, bis game() mit der neuen Karte kommt.
+  function move(w) {
+    note(w); guest = false;
+    G?.dispose(); G = null;
+    if (state === 'lost') set('online');
+    bus.emit('next', at);
+  }
   function use(c) { client = c; clearInterval(beat); if (c) beat = setInterval(() => c.idle(), 200); }
 
-  // asked: So ist der Raum. Hat der Server zwischendurch neu gestartet, machen wir ihn beim Wiederkommen genauso wieder auf.
-  const enter = (code, options) => new Promise((ok, no) => connect(code, options, way.stuck, (w) => {
-    room = w.room; asked = { map: w.map, level: w.level ?? options.level, fill: w.fill ?? options.fill };
-    if (w.mode !== 'ffa') asked.rules = w.mode;
-    ok(w);
-  }, no));
+  const enter = (code, options) => new Promise((ok, no) => connect(code, options, way.stuck, (w) => { room = w.room; note(w, options); ok(w); }, no));
   // Nächste offene Runde mit Platz, sonst eine neue
   async function anywhere(options, mine) {
     const list = (await rooms()) ?? [], used = new Set(list.map((r) => r.code)), codes = list.filter((r) => r.players < r.max).map((r) => r.code);
@@ -134,8 +144,7 @@ export function createNet({ bus, settings = {}, server, direct, link = wsLink, n
   function again(until, last) {
     if (now() >= until) return gone(last === 'nat' ? last : 'timeout');
     connect(room, asked, way.quick, (w) => {
-      if (w.map !== asked.map) return gone('moved'); // der Raum war leer, und jemand hat ihn mit einer anderen Karte neu aufgemacht
-      if (w.mode !== G.mode.id) return gone('rules');
+      if (w.map !== at.map || w.mode !== at.rules) return move(w); // der Raum ist ohne uns umgezogen, oder jemand hat ihn inzwischen anders aufgemacht
       G.enter(client);
       set('online');
     }, ({ why }) => {
@@ -170,7 +179,7 @@ export function createNet({ bus, settings = {}, server, direct, link = wsLink, n
   })().catch((e) => console.warn('Direkte Verbindung geht nicht:', e));
 
   return {
-    get state() { return state; }, get room() { return room; }, get link() { return invite(); }, get ping() { return client?.ping ?? 0; }, get client() { return client; },
+    get state() { return state; }, get room() { return room; }, get at() { return at; }, get link() { return invite(); }, get ping() { return client?.ping ?? 0; }, get client() { return client; },
     rooms, base,
 
     // room: '' = nächste offene Runde, 'NEU' = eigener Raum, sonst ein Code oder ein Einladungslink. Wirft einen Error mit deutschem Text und why.
@@ -213,6 +222,11 @@ export function createNet({ bus, settings = {}, server, direct, link = wsLink, n
       if (why) dropped(c, why); else set('online');
       return G;
     },
+
+    // Neuer Name, jederzeit. Alle im Raum erfahren ihn über das Ereignis 'rename', auch wir selbst: Gibt es ihn dort schon, hängt eine Zahl dran.
+    rename(name) { who.name = cleanName(name); client?.event('rename', { name: who.name }); },
+    // Stimme für die nächste Runde, { map } oder { rules } oder beides. '' nimmt sie zurück. Der Stand kommt als Ereignis 'votes', siehe server/match.js.
+    vote({ map, rules } = {}) { client?.event('vote', { map, rules }); },
 
     leave() {
       const was = state;

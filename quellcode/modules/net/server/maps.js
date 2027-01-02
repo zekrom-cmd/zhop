@@ -6,6 +6,7 @@ import { navFor } from '../../bots/index.js';
 const HOME = { id: 'kranplatz', mode: 'ffa', load: () => import('../../../js/map.js') };
 const NACHT = { id: 'nacht', mode: 'ffa', load: () => import('../../../js/night.js') };
 const more = () => import('../../maps/index.js').then((m) => [NACHT, ...m.MAPS], () => [NACHT]);
+export const mapIds = async () => [HOME, ...await more()].filter((m) => m.mode === 'ffa').map((m) => m.id);
 const find = async (id) => (id === HOME.id ? null : (await more()).find((m) => m.id === id && m.mode === 'ffa')) ?? HOME;
 
 // Fertig gebaute Karten ändern sich nicht mehr, deshalb teilen sich alle Räume Körper und Wegenetz (Bauen dauert rund eine halbe Sekunde)

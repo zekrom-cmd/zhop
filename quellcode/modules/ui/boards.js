@@ -3,8 +3,10 @@ import { RULES } from '../../js/game.js';
 import { LEVELS } from '../../js/flow.js';
 import { LADDER } from '../../js/modes.js';
 import { h, button, text, on, css, num, times, clock, still, fit } from './dom.js';
-import { kind, SCHOOL } from './menu.js';
+import { kind, nameField, SCHOOL } from './menu.js';
+import { cleanName, randomName } from './settings.js';
 import { ICONS, gun, setGun } from './icons.js';
+import { createVotes } from './votes.js';
 import { byRank, kmh, ticks } from './hud.js';
 import { capOf } from './keys.js';
 import { PAD } from '../../js/pad.js';
@@ -24,8 +26,10 @@ function table(cx) {
     const tr = h('tr', '', cells);
     return (rows[i] = Object.assign(tr, { tab, name: name, cells_: cells }));
   }
+  let shown = [];
   return {
     el,
+    names() { shown.forEach((f, i) => text(rows[i].name, f.name)); }, // jemand heißt jetzt anders, sonst bleibt alles stehen
     fill(fighters, me, over) {
       const list = [...fighters].sort(byRank), net = list.some((f) => Number.isFinite(f.ping));
       const [head, count] = COUNTS[cx.rules] ?? ['Kills', (f) => String(f.kills)];
@@ -40,7 +44,7 @@ function table(cx) {
         c[7].hidden = !net;
       });
       for (let i = list.length; i < rows.length; i++) rows[i].remove();
-      return list;
+      return (shown = list);
     },
   };
 }
@@ -146,18 +150,20 @@ function createPhoto(cx) {
   }
   return {
     el,
-    // Läuft in jedem Bild der Endtafel mit und tut nur etwas, wenn ein anderes Foto kommt
+    rename(d) { if (old.p?.id === d.id) text(name, d.name); },
+    // Läuft in jedem Bild der Endtafel mit und tut nur etwas, wenn ein anderes Foto kommt. Dann true
     set(p, me, again) {
       p ??= null;
-      if (!again && p === old.p && p?.kmh === old.kmh && p?.name === old.name) return;
+      if (!again && p === old.p && p?.kmh === old.kmh && p?.name === old.name) return false;
       old = { p, kmh: p?.kmh, name: p?.name };
       el.hidden = !p || !copy(p.canvas);
-      if (el.hidden) return;
+      if (el.hidden) return true;
       const who = String(p.name ?? '') || 'Jemand', v = Math.round(p.kmh) || 0, max = Math.round(p.limit) || 0;
       text(info, max ? `erlaubt ${max}` : cx.mapName()); text(speed, `${v} km/h`); text(name, who);
       el.classList.toggle('ich', !!me && (p.id === undefined ? p.name === me.name : p.id === me.id));
       el.setAttribute('aria-label', `Blitzerfoto: ${who} mit ${v} km/h${max ? `, erlaubt sind ${max}` : ''}`);
       el.classList.remove('neu'); void el.offsetWidth; el.classList.add('neu'); // blitzt noch einmal auf
+      return true;
     },
   };
 }
@@ -166,16 +172,45 @@ function createPhoto(cx) {
 const QUIET = 0.7, STUCK = 4; // Sekunden. Eine Taste ohne jedes Lebenszeichen gilt nach STUCK als hängengeblieben.
 function createHands() {
   // early: Was hier noch gedrückt ist, war es schon, als die Knöpfe scharf wurden. Loslassen darf dann nichts auslösen.
-  const down = new Set(), H = { down, idle: 0, early: false };
+  // key: Sekunden seit dem letzten Lebenszeichen der Tastatur. playing: Jemand läuft noch.
+  const down = new Set(), H = { down, idle: 0, key: 0, early: false, playing: () => H.key < STUCK && [...down].some((c) => c !== 'Mouse') };
   const hear = (type, fn) => addEventListener(type, (e) => { if (fn(e) !== false) H.idle = 0; }, true);
   const press = (code) => { down.add(code); H.early = false; };
-  hear('keydown', (e) => { if (!e.repeat) press(e.code); });
-  hear('keyup', (e) => { if (e.key === 'Meta') down.clear(); else down.delete(e.code); }); // neben Cmd meldet macOS das Loslassen anderer Tasten nicht
+  hear('keydown', (e) => { H.key = 0; if (!e.repeat) press(e.code); });
+  hear('keyup', (e) => { H.key = 0; if (e.key === 'Meta') down.clear(); else down.delete(e.code); }); // neben Cmd meldet macOS das Loslassen anderer Tasten nicht
   hear('mousedown', () => press('Mouse'));
   hear('mouseup', (e) => { if (!e.buttons) down.delete('Mouse'); });
   hear('mousemove', (e) => (e.buttons ? down.has('Mouse') : down.delete('Mouse'))); // nach einem Rechtsklickmenü kommt kein mouseup
   hear('blur', (e) => { if (e.target !== globalThis) return false; down.clear(); });
   return H;
+}
+
+// Der eigene Name unten auf dem Lieferschein. Gemeldet wird er erst, wenn er fertig ist, denn online geht jede Änderung an alle: done nach dem Melden, enter bei der Eingabetaste.
+function createName(cx, done, enter) {
+  const { input, dice } = nameField(() => { cx.sound('click'); set(randomName(shown)); }), mine = new Set();
+  const el = h('div', 'hu-namen', h('label', '', h('span', '', 'Dein Name'), input, ICONS.pen()), dice);
+  let shown = '';
+  function set(v) {
+    const name = cleanName(v);
+    if (name && name !== shown) { shown = cx.settings.name = name; cx.changed('name'); done(); }
+    input.value = shown;
+  }
+  input.addEventListener('focus', () => mine.clear());
+  input.addEventListener('blur', () => { if (document.activeElement !== input) set(input.value); }); // ein anderes Fenster ist nicht „fertig“
+  input.addEventListener('keydown', (e) => {
+    if (!e.repeat) mine.add(e.code); else if (!mine.has(e.code)) e.preventDefault(); // W war schon gedrückt, bevor es hier hineinging
+    if (e.isComposing || (e.key !== 'Enter' && e.key !== 'Escape')) return;
+    e.preventDefault(); // sonst drückt dieselbe Eingabetaste gleich noch den Knopf, der danach den Fokus hat
+    if (e.key === 'Escape') input.value = shown;
+    input.blur();
+    if (e.key === 'Enter') enter();
+  });
+  return {
+    el, input,
+    show(name) { shown = name; if (document.activeElement !== input) input.value = name; },
+    finish() { if (document.activeElement === input) { set(input.value); input.blur(); } },
+    tab(v) { input.tabIndex = dice.tabIndex = v ? 0 : -1; },
+  };
 }
 
 // Wohin es nach einem Kampf weitergeht: reihum zur nächsten Kampf-Karte, zuerst zu einer, die man noch nie gestartet hat
@@ -186,7 +221,8 @@ function nextMap({ maps, mapId, progress }) {
 const CLIP = { bereit: 'Clip speichern', sichert: 'Wird gespeichert', fertig: 'Gespeichert' };
 
 export function createEnd(cx) {
-  const T = table(cx), head = h('h1'), side = h('span'), list = h('dl'), fresh = h('div', 'hu-frisch'), title = h('h3', '', 'Dein Lieferschein'), note = h('section', 'hu-schein', title, fresh, list);
+  const T = table(cx), head = h('h1'), side = h('span'), list = h('dl'), fresh = h('div', 'hu-frisch'), title = h('h3', '', 'Dein Lieferschein');
+  const sign = createName(cx, T.names, () => { hands.early = true; if (!again.hidden) again.focus({ preventScroll: true }); }), note = h('section', 'hu-schein', title, fresh, list, sign.el);
   // Wer am Rundenende noch hüpft oder schießt, soll nichts auslösen: Die Knöpfe zünden erst, wenn QUIET lang nichts gedrückt war. So lange füllen sie sich mit Farbe.
   const hands = createHands(), key = (cls, name, fn) => button('hu-knopf ' + cls, name, () => { if (armed && !hands.early) fn(); });
   // Diese drei gibt es nur gegen Bots. Dabei bleibt es, auch wenn im Menü noch Online gewählt ist.
@@ -202,52 +238,73 @@ export function createEnd(cx) {
   const count = () => { const left = RULES.endTime - (Date.now() - over) / 1000; text(soon, left >= 1 ? `Nächste Runde in ${Math.ceil(left)} s` : 'Gleich geht es weiter'); };
   const row = h('div', 'hu-reihe', soon, again, onward, other, clip, menu); clip.hidden = true;
   row.addEventListener('mousedown', (e) => { if (!armed) e.preventDefault(); }); // sonst läge danach der Fokus auf „Menü“
-  let armed = false, calm = false, level = null, there = null;
+  let armed = false, calm = false, age = 0, level = null, there = null, net = false;
   function arm(v) {
-    armed = v; on(row, 'scharf', v);
+    armed = v; on(row, 'scharf', v); sign.tab(v); votes.tab(v);
     for (const b of row.querySelectorAll('button')) b.setAttribute('aria-disabled', String(!v));
     hands.early = v && hands.down.size > 0;
-    if (v && !again.hidden && !row.contains(document.activeElement)) again.focus({ preventScroll: true }); // wer schon mit Tab auf „Menü“ steht, bleibt dort
+    if (v && !again.hidden && !el.contains(document.activeElement)) again.focus({ preventScroll: true }); // wer schon mit Tab auf „Menü“ steht oder seinen Namen tippt, bleibt dort
   }
+  // Den Namen ändern geht sofort. Ein Klick gilt nur dann nicht, wenn die Tafel gerade erst aufgeht oder jemand noch läuft: Dann war er für den Gegner gedacht. Ohne Maus (detail 0) zählt, ob die Knöpfe scharf sind.
+  const mind = (e) => { for (const t of ['mousedown', 'click']) e.addEventListener(t, (ev) => { if (ev.detail ? age < 0.5 || hands.playing() : !armed) { ev.preventDefault(); ev.stopImmediatePropagation(); } }, true); };
+  const votes = createVotes(cx, () => { if (cx.mode === 'end') { layout(); cx.ui.free = area(); } });
+  mind(sign.el); mind(T.el); mind(votes.el);
+  sign.input.addEventListener('focus', () => { if (!armed) arm(true); });
+  T.el.addEventListener('click', (e) => { if (e.target.closest('.ich')) sign.input.focus({ preventScroll: true }); });
+  cx.bus.on('rename', (d) => { T.names(); photo.rename(d); if (d.id === 'me') sign.show(d.name); });
   const photo = createPhoto(cx);
   const scroll = h('div', 'hu-scroll', T.el), tab = h('section', 'hu-tab', h('header', '', h('h2', '', 'Endstand'), side), scroll);
   const box = h('div', 'hu-ende', head, tab, note, row);
   const el = h('div', 'hu-layer', box, photo.el);
   // Passen nicht alle Zeilen hin, hört die Tabelle an einer ganzen Zeile auf. Die eigene bleibt beim Scrollen stehen.
   function layout() {
+    // Der Stimmzettel liegt rechts unten neben der Tafel, im schmalen Fenster mitten darin
+    on(el, 'wahl', votes.on); soon.hidden = !net || votes.on;
+    if (votes.el.parentNode !== (cx.narrow ? box : el)) {
+      const at = document.activeElement;
+      if (cx.narrow) row.before(votes.el); else el.append(votes.el);
+      if (votes.el.contains(at)) at.focus({ preventScroll: true }); // beim Umhängen geht er sonst verloren
+    }
     fit(head);
     cx.stamps?.place(fresh, note.clientWidth - title.offsetWidth - 60 * cx.u);
     tab.style.maxHeight = '';
-    const row = T.el.tBodies[0].rows[0], over = scroll.scrollHeight - scroll.clientHeight;
-    if (row && over >= 2) {
-      const top = T.el.tHead.offsetHeight, one = row.offsetHeight, n = Math.max(2, Math.floor((scroll.clientHeight - top) / one));
+    const line = T.el.tBodies[0].rows[0], over = scroll.scrollHeight - scroll.clientHeight;
+    if (line && over >= 2) {
+      const top = T.el.tHead.offsetHeight, one = line.offsetHeight, n = Math.max(2, Math.floor((scroll.clientHeight - top) / one));
       tab.style.maxHeight = `${tab.offsetHeight - scroll.clientHeight + top + n * one}px`;
     }
   }
+  // Fläche, die die Endtafel frei lässt: daneben, im schmalen Fenster darüber. Bei einer Abstimmung ist es die Ecke zwischen Tafel, Blitzerfoto und Stimmzettel
+  function area() {
+    const r = cx.root.getBoundingClientRect(), b = box.getBoundingClientRect(), x = b.right - r.left + 20 * cx.u;
+    if (cx.narrow) return { x: 0, y: 0, w: r.width, h: Math.max(80, b.top - r.top) };
+    const end = votes.on && photo.el.getClientRects().length ? photo.el.getBoundingClientRect().left - r.left - 10 * cx.u : r.width;
+    return { x, y: 0, w: Math.max(80, end - x), h: votes.on ? Math.max(80, votes.el.getBoundingClientRect().top - r.top) : r.height };
+  }
   return {
     el, fit: layout,
+    steer() { if (!armed && age >= 0.5) arm(true); }, // wer mit dem Controller wandert, spielt nicht mehr
+    main: () => votes.main() ?? [...row.querySelectorAll('button')].find((b) => !b.hidden),
     update(dt, d) {
-      photo.set(d.photo, d.me); // darf auch erst kommen, wenn die Tafel schon steht
+      age += dt; hands.key += dt;
+      if (photo.set(d.photo, d.me) && votes.on) cx.ui.free = area(); // darf auch erst kommen, wenn die Tafel schon steht
       offer(d);
-      if (!soon.hidden) count();
+      if (votes.on) votes.clock(); else if (!soon.hidden) count();
       if (armed) { if (!hands.down.size) hands.early = false; return; }
       hands.idle = PAD.held ? 0 : hands.idle + dt; // der Controller meldet keine Ereignisse, dafür stimmt PAD.held immer
       const held = PAD.held || (hands.down.size > 0 && hands.idle < STUCK);
       css(row, '--q', held || calm ? '0' : Math.min(1, hands.idle / QUIET).toFixed(2));
       if (!held && hands.idle >= QUIET) arm(true);
     },
-    // Fläche, die die Endtafel frei lässt: daneben, im schmalen Fenster darüber
-    area() {
-      const r = cx.root.getBoundingClientRect(), b = box.getBoundingClientRect(), x = b.right - r.left + 20 * cx.u;
-      return cx.narrow ? { x: 0, y: 0, w: r.width, h: Math.max(80, b.top - r.top) } : { x, y: 0, w: Math.max(80, r.width - x), h: r.height };
-    },
+    area,
+    close() { sign.finish(); if (el.contains(document.activeElement)) document.activeElement.blur(); }, // sonst landet WASD im Namen
     open(d) {
       if (!d) return;
       offer(d);
       const order = T.fill(d.fighters, d.me, true), me = d.me, i = order.indexOf(me);
       text(head, i === 0 ? 'Du hast geliefert' : i > 0 && i < 3 ? 'Fast geliefert' : i === order.length - 1 ? 'Hops gegangen' : `Platz ${i + 1} von ${order.length}`);
       text(side, [cx.ruleName(), cx.mapName()].filter(Boolean).join(', '));
-      note.hidden = !me;
+      note.hidden = !me; if (me) sign.show(me.name);
       const best = cx.progress.best ??= {};
       if (me) {
         const beat = (id, v) => { if (me.twist?.stamps === false) return false; const old = best[id] ?? 0; if (v > old) best[id] = v; return v > old && old > 0; };
@@ -260,8 +317,8 @@ export function createEnd(cx) {
       }
       cx.stamps?.row(fresh);
       photo.set(d.photo, me, true);
-      const net = !!d.online || cx.net?.state === 'online';
-      again.hidden = net; soon.hidden = !net;
+      net = !!d.online || cx.net?.state === 'online';
+      again.hidden = net;
       if (net) count();
       // Gegen Bots: Wer gewinnt, darf eine Stufe hoch, wer Letzter wird, eine runter
       const up = i === 0 ? 1 : i === order.length - 1 ? -1 : 0, steps = cx.levels.filter((l) => l.id !== 'auto'), at = steps.findIndex((l) => l.id === cx.settings.difficulty), solo = !net && order.some((f) => f.kind === 'bot');
@@ -273,8 +330,8 @@ export function createEnd(cx) {
       there = solo ? nextMap(cx) : null;
       onward.hidden = !there;
       if (there) text(onward, `Weiter: ${there.name}`);
-      if (row.contains(document.activeElement)) document.activeElement.blur(); // noch von der letzten Runde
-      hands.idle = 0; calm = still(); css(row, '--q', '0'); arm(false);
+      if (el.contains(document.activeElement)) document.activeElement.blur(); // noch von der letzten Runde
+      hands.idle = hands.key = age = 0; calm = still(); css(row, '--q', '0'); arm(false);
       layout();
     },
   };

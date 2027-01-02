@@ -175,9 +175,11 @@ check('Beitreten: Wunsch in der Adresse, Antwort nennt die Spielart des Raums, n
   assert.deepEqual([calls[0].ask, G.mode.id], ['leiter', 'leiter']);
   calls[0].onclose('lost'); assert.equal(net.state, 'lost'); await until(() => net.state === 'online');
   assert.deepEqual([calls.length, calls[1].ask], [2, 'leiter']);
-  // Der Raum war leer, und jemand hat ihn mit einer anderen Spielart neu aufgemacht
-  mode = 'paket'; calls[1].onclose('lost'); await until(() => net.state === 'ready');
-  assert.deepEqual(said.slice(-3), [['lost', undefined], ['gone', undefined], ['ready', 'Im Raum läuft jetzt eine andere Spielart.']]);
+  // Inzwischen läuft dort eine andere Spielart: Wir spielen mit, das Spiel muss nur noch einmal game() rufen
+  const next = []; bus.on('next', (d) => next.push(d));
+  mode = 'paket'; calls[1].onclose('lost'); await until(() => next.length);
+  assert.deepEqual([said.slice(-2), next, net.at], [[['lost', undefined], ['online', undefined]], [{ map: 'platte', rules: 'paket' }], { map: 'platte', rules: 'paket' }]);
+  assert.equal(net.game({ map, world, weapons: logic }).mode.id, 'paket');
 
   // Es gilt die Spielart des Raums. In offenen Runden wird gar nicht erst gefragt, und aus settings kommt nichts.
   assert.equal((await net.join({ name: 'Anna', room: 'TREFF' })).rules, 'paket'); assert.equal(calls.at(-1).ask, null);

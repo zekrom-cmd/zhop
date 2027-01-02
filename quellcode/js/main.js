@@ -182,8 +182,11 @@ for (const type of ['dragover', 'drop']) removeEventListener(type, catchFile);
 if (fell) duell.drop(fell);
 
 /* ------------------------------------------------------------------ Runde */
+let trip = 0; // zählt hoch, wenn jemand den Raum verlässt. Was für diesen Raum noch lädt, hört dann einfach auf
+const inTime = (mine) => { if (mine !== trip) throw Object.assign(new Error('Inzwischen verlassen'), { why: 'left' }); };
+const entryOf = (id) => MAPS.find((m) => m.id === id);
 async function openMap(id, track = null) { // track = fertige Karte aus einem Duell, die Tagestour kann dann auch von einem anderen Tag sein
-  const entry = MAPS.find((m) => m.id === id) ?? MAPS[0];
+  const entry = entryOf(id) ?? MAPS[0], mine = trip;
   if (map?.id === entry.id && map && (!map.day || map.day === (track?.day ?? today()))) return map; // die Tagestour wechselt erst mit der nächsten Runde
   // Ohne Vorläufer geht es auch, er ist nur Beiwerk
   const [data, light, guide] = await Promise.all([track ?? entry.load(), entry.light(), Promise.resolve(entry.ghost?.()).catch(() => null), fontIn]);
@@ -195,7 +198,7 @@ async function openMap(id, track = null) { // track = fertige Karte aus einem Du
   if (next.mode !== 'parkour') try { await botMod.navFor?.(next, space); } catch (e) { console.error('Wegenetz:', e); } // dann können die Bots vom ersten Schritt an alles
   await air();
   const mesh = buildMesh(next);
-  await air();
+  await air(); inTime(mine);
   map = next; world = space; // erst jetzt: Bis hier fliegt die Kamera im Menü noch durch die alte Karte
   stage.setMap(map, light, FONT, mesh); light.later?.(stage, map);
   fx.setMap(map);
@@ -244,17 +247,44 @@ function newRound({ withMe, rival = null }) { // rival = Gegner im Duell (js/due
 
 // Online rechnet der Server Schaden, Bots und Zeit. Hier läuft nur die eigene Bewegung.
 async function joinRound(room) {
-  const info = await net.join({ name: settings.name, skin: settings.skin, rules: settings.rules, room });
+  await net.join({ name: settings.name, skin: settings.skin, rules: settings.rules, room });
   await first; // die erste Karte entsteht vielleicht noch
-  await openMap(info.map ?? settings.map);
-  sweep();
-  bots = null; ears = [];
-  view.reset(); topSpeed = 0; acc = 0;
-  ghost?.dispose(); ghost = null;
-  G = net.game({ map, world, weapons: logic.tick ? logic : null });
-  me = G.byId.get('me') ?? null;
-  // Der Startplatz stand schon fest, bevor wir me kannten: jetzt noch einmal für Waffe, HUD und Blick
-  if (me) { me.slot = settings.slot ?? 0; bus.emit('spawn', { id: 'me', x: me.s.x, y: me.s.y, z: me.s.z }); }
+  await enterRound();
+}
+// Karte laden und einsteigen: beim Beitreten und jedes Mal, wenn der ganze Raum umzieht. Zieht er dabei schon wieder um, gleich hinterher.
+async function enterRound() {
+  const mine = trip;
+  for (let at; at !== net.at;) {
+    at = net.at;
+    await openMap(at.map);
+    if (at !== net.at) continue;
+    film.stop(); rec.stop(); sweep();
+    bots = show = over = null; ears = [];
+    view.reset(); topSpeed = 0; acc = 0;
+    ghost?.dispose(); ghost = null;
+    G = net.game({ map, world, weapons: logic.tick ? logic : null });
+    me = G.byId.get('me') ?? null;
+    // Der Startplatz stand schon fest, bevor wir me kannten: jetzt noch einmal für Waffe, HUD und Blick
+    if (me) { me.slot = settings.slot ?? 0; bus.emit('spawn', { id: 'me', x: me.s.x, y: me.s.y, z: me.s.z }); }
+    await settle();
+    for (const end = performance.now() + 2000; mine === trip && !G.known && performance.now() < end;) await painted(); // wer alles da ist, kommt einen Moment später
+    inTime(mine);
+  }
+}
+// Was die ersten Bilder der Runde anhalten würde, passiert vorher: Shader übersetzen, Hallräume einbauen
+async function settle() {
+  if (!globalThis.HOPS) await figures(); // Klick, bevor alles geladen ist
+  await Promise.all([stage.warm.ready((k) => progress(0.9 + 0.1 * k)), sound.settled?.()]);
+}
+// Wer online zwischen zwei Runden dazukommt, landet auf der Endtafel, denn dort wird abgestimmt
+function begin() { if (G.online && G.match.phase === 'end') podium(); else setMode('game'); }
+async function failed(e, online) {
+  if (e?.why !== 'left') console.error('Start fehlgeschlagen:', e); // left: Du hast das Verbinden mit Esc abgebrochen
+  if (online) guard('net.leave', () => net?.leave()); // etwa wenn die Karte nicht geladen hat
+  await first; // Verbinden abgebrochen, bevor die erste Karte steht
+  newRound({ withMe: false }); // auf der Karte von vorher, die ist noch da
+  setMode('menu');
+  guard('ui.error', () => (online ? ui.error?.(e?.why ? e.message : 'Das Laden hat nicht geklappt.') : ui.error?.('Die Karte lädt gerade nicht. Prüf dein Internet und versuch es noch mal.', '')));
 }
 
 async function play({ mode: kind, online = kind === 'online', room = '', rival = null, ...opts } = {}) {
@@ -266,25 +296,16 @@ async function play({ mode: kind, online = kind === 'online', room = '', rival =
   guard('sound', () => sound.unlock());
   if (busy) return;
   busy = online && net ? 'online' : 'solo';
+  const mine = trip;
   try {
     if (!online && room && net) { // Einladungslink, aber beim Klick sucht net noch nach einem Server: kurz abwarten
       for (const end = performance.now() + 2000; net.state === 'off' && performance.now() < end;) await painted();
       if (net.state !== 'off') { online = true; busy = 'online'; }
     }
     if (online && net) await joinRound(room);
-    else { await first; await openMap(rival?.map ?? settings.map, rival?.track); newRound({ withMe: true, rival }); }
-    if (!globalThis.HOPS) await figures(); // Klick, bevor alles geladen ist
-    await Promise.all([stage.warm.ready((k) => progress(0.9 + 0.1 * k)), sound.settled?.()]); // Shader übersetzt, Hallräume eingebaut: Beides würde die ersten Bilder der Runde anhalten
-    setMode('game');
-  } catch (e) {
-    if (e?.why !== 'left') console.error('Start fehlgeschlagen:', e); // left: Du hast das Verbinden mit Esc abgebrochen
-    if (online) guard('net.leave', () => net?.leave()); // etwa wenn die Karte nicht geladen hat
-    await first; // Verbinden abgebrochen, bevor die erste Karte steht
-    newRound({ withMe: false }); // auf der Karte von vorher, die ist noch da
-    setMode('menu');
-    guard('ui.error', () => (online ? ui.error?.(e?.why ? e.message : 'Das Laden hat nicht geklappt.') : ui.error?.('Die Karte lädt gerade nicht. Prüf dein Internet und versuch es noch mal.', '')));
-    return;
-  } finally { busy = ''; }
+    else { await first; await openMap(rival?.map ?? settings.map, rival?.track); newRound({ withMe: true, rival }); await settle(); }
+    begin();
+  } catch (e) { if (mine === trip) await failed(e, online); return; } finally { if (mine === trip) busy = ''; }
   if (!await locked && input.denied) noMouse();
   if (PAD.on && navigator.userActivation?.hasBeenActive === false) { mute = true; tips.say('Kein Ton? Klick einmal ins Spiel, danach geht alles mit dem Controller.', 7); }
 }
@@ -339,7 +360,9 @@ function resume() {
 }
 function leave() {
   if (G?.online || busy === 'online') guard('net.leave', () => net.leave());
-  if (busy !== 'online') { newRound({ withMe: false }); setMode('menu'); } // sonst hat Esc das Verbinden abgebrochen, dann räumt play() selbst auf
+  if (busy === 'online' && !G?.online) return; // Esc hat das Verbinden abgebrochen, dann räumt play() selbst auf
+  if (busy) { trip++; busy = ''; } // der Raum zieht gerade um, aber ohne uns
+  newRound({ withMe: false }); setMode('menu');
 }
 function face() { input.yaw = lastYaw = me.yaw; input.pitch = lastPitch = 0; view.reset(); }
 function respawn() { if (me && !me.alive && G.time - me.deadT > 0.5 && G.match.phase === 'play') { if (map.course && G.backToCheckpoint) G.backToCheckpoint(me); else G.spawn(me); } }
@@ -379,7 +402,7 @@ async function fullscreen() {
   } catch (e) { console.warn('Vollbild geht hier nicht:', e?.message ?? e); }
 }
 
-ui.onPlay = play; ui.onResume = resume; ui.onLeave = leave; ui.onRespawn = respawn; ui.onClip = shoot;
+ui.onPlay = play; ui.onResume = resume; ui.onLeave = leave; ui.onRespawn = respawn; ui.onClip = shoot; ui.onVote = (v) => net?.vote(v);
 ui.onSettings = (s, key) => apply(key);
 function apply(key) {
   if (!key || key === 'quality') stage.setQuality({ low: 'niedrig', medium: 'mittel', high: 'hoch' }[settings.quality] ?? settings.quality ?? 'mittel');
@@ -388,6 +411,11 @@ function apply(key) {
   if (!key || key === 'keys' || key === 'padKeys') input.bind();
   if (key === 'padKeys') bus.emit('device', { pad: PAD.on, there: PAD.there, kind: PAD.kind }); // ein Tipp, der gerade dasteht, nennt den neuen Knopf
   if (!key || key === 'fps') stats.on = !!settings.fps || params.has('fps');
+  // Neuer Name mitten im Spiel. Online sagt ihn das Match allen, auch uns selbst
+  if (key === 'name') {
+    if (G?.online || busy === 'online') net.rename(settings.name);
+    else if (me && me.name !== (settings.name || 'Du')) { const was = me.name; bus.emit('rename', { id: 'me', name: me.name = settings.name || 'Du', was }); }
+  }
 }
 
 /* -------------------------------------------------------------- Ereignisse */
@@ -410,11 +438,23 @@ bus.on('spawn', (d) => { if (d.id === 'me' && me) { face(); input.mute(); } }); 
 bus.on('match', (d) => {
   if (d.phase === 'play') { if (me) rec.start(); else rec.stop(); }
   if (d.phase === 'end') { guard('bots.level', keepLevel); const clip = rec.stop(); if (mode === 'game') { if (G.online || !me?.alive) startShow(clip); else over = { t: 0, clip }; } } // in der Pause bleibt online die Pause stehen
-  if (d.phase === 'play' && (mode === 'end' || mode === 'replay') && G.online) { topSpeed = 0; input.active = true; input.lock(); setMode('game'); }
+  if (d.phase === 'play' && (mode === 'end' || mode === 'replay') && G.online && !busy) { topSpeed = 0; input.active = true; input.lock(); setMode('game'); }
+});
+
+// Der ganze Raum zieht auf eine andere Karte oder Spielart um, meistens nach der Abstimmung auf der Endtafel. Bis sie geladen ist, bleibt alles stehen, wie es ist.
+bus.on('votes', ({ next }) => { if (next) for (const k of ['load', 'light']) entryOf(next.map)?.[k]().catch(() => {}); }); // das Ergebnis steht zwei Sekunden da, so lange kann der Browser die Dateien schon holen
+bus.on('next', async () => {
+  if (busy) return; // enterRound() läuft schon und nimmt dann gleich das Neue
+  const mine = trip;
+  busy = 'online';
+  try {
+    await enterRound();
+    if (mode !== 'pause') { input.active = true; input.lock(); begin(); }
+  } catch (e) { if (mine === trip) await failed(e, true); } finally { if (mine === trip) busy = ''; }
 });
 
 // Verbindung endgültig weg: zurück ins Menü, der Grund steht dort oben
-bus.on('net', (d) => { if (d.state === 'gone' && G?.online && !busy) leave(); });
+bus.on('net', (d) => { if (d.state === 'gone' && G?.online) leave(); });
 
 /* ------------------------------------------------------------ Bildschleife */
 const stats = { on: params.has('fps'), n: 0, t: 0, el: null };
@@ -427,7 +467,7 @@ function ticks(dt) {
     const inputs = (bots && guard('bots.update', () => bots.update(M.tick, G.fighters, G.time))) || new Map();
     if (me) {
       const inp = input.take(me.slot, 5, !me.s.ground);
-      if (mode !== 'game' || waiting || over) Object.assign(inp, { f: 0, r: 0, jump: false, jumpTap: false, fire: false, fireTap: false, slide: false, hook: false, hookTap: false, sticker: false });
+      if (mode !== 'game' || waiting || over || busy) Object.assign(inp, { f: 0, r: 0, jump: false, jumpTap: false, fire: false, fireTap: false, slide: false, hook: false, hookTap: false, sticker: false });
       // Drehung über die Ticks eines Bildes verteilen, dann fühlen sich Air-Strafes bei 60 Bildern an wie bei 240. Schuss und Haken gehen genau dorthin, wo du beim Drücken hingeschaut hast.
       if (!inp.exact) { inp.yaw = lastYaw + wrap(inp.yaw - lastYaw) * (i / n); inp.pitch = lerp(lastPitch, inp.pitch, i / n); }
       if (map.course || G.mode?.solo) again(inp.reload && mode === 'game');
@@ -654,5 +694,5 @@ progress(1);
 $('#boot').classList.add('weg');
 setTimeout(() => $('#boot')?.remove(), 600);
 
-globalThis.HOPS = { film, duell, tips, coach, pad, assist, radar, sticker, life, silvester, stage, scene, camera, input, bus, view, fx, ui, sound, music, chars, weaponView, settings, logic, MAPS, advance, play, pause, resume, leave, respawn, fullscreen, speedOf, get G() { return G; }, get ghost() { return ghost; }, deeds, get me() { return me; }, get mode() { return mode; }, get show() { return show; }, rec, get world() { return world; }, get map() { return map; }, get bots() { return bots; } };
+globalThis.HOPS = { film, duell, tips, coach, pad, assist, radar, sticker, life, silvester, stage, scene, camera, input, bus, view, fx, ui, sound, music, chars, weaponView, settings, logic, MAPS, advance, play, pause, resume, leave, respawn, fullscreen, speedOf, get G() { return G; }, get ghost() { return ghost; }, get net() { return net; }, deeds, get me() { return me; }, get mode() { return mode; }, get show() { return show; }, rec, get world() { return world; }, get map() { return map; }, get bots() { return bots; } };
 if (!params.has('hand')) requestAnimationFrame((t) => { last = t; frame(t); });

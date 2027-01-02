@@ -22,6 +22,7 @@ export const ICONS = {
   target: draw('48 48', '<circle cx="24" cy="24" r="21" fill="#ffc02e" stroke="#1a2229" stroke-width="6" paint-order="stroke"/><circle cx="24" cy="24" r="17" fill="#e04a2f"/><circle cx="24" cy="24" r="12" fill="#fdf9f2"/><circle cx="24" cy="24" r="6.500" fill="#e04a2f"/>'),
   arrow: draw('20 24', '<path d="M3 3l14 9L3 21z" fill="#ff3d8b" stroke="#1a2229" stroke-width="5" paint-order="stroke" stroke-linejoin="round"/>'),
   note: draw('24 24', '<path d="M8 3.500L22 .5v17.300a4.200 3.400 0 1 1-3-3.200V6.800l-8 1.700v11.800a4.200 3.400 0 1 1-3-3.200z"/>'),
+  pen: draw('24 24', '<path d="M2 22l1.500-6.500L15 4l5 5L8.500 20.500zM16.500 2.500L18 1a1.500 1.500 0 0 1 2 0l3 3a1.500 1.500 0 0 1 0 2l-1.500 1.500z"/>'),
   up: draw('24 16', '<path d="M12 0l12 12-4 4-8-8-8 8-4-4z"/>'),
 };
 
